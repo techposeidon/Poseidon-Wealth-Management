@@ -6,15 +6,28 @@ import Navbar from '../components/Layout/Navbar';
 import Footer from '../components/Layout/Footer';
 import { toast } from 'react-hot-toast';
 
+// ML API Configuration
+const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'http://localhost:8001';
+
 const ClientDashboard = () => {
   const navigate = useNavigate();
   const { client, clientLogout, updateClient } = useClientAuth();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [prediction, setPrediction] = useState(null);
+  const [predicting, setPredicting] = useState(false);
+  const [predictionError, setPredictionError] = useState(null);
 
   useEffect(() => {
     fetchProfile();
   }, []);
+
+  // Auto-predict when profile is complete and client data is loaded
+  useEffect(() => {
+    if (client && client.profileComplete && !prediction && !predicting) {
+      handlePrediction();
+    }
+  }, [client]);
 
   const fetchProfile = async () => {
     try {
@@ -39,6 +52,66 @@ const ClientDashboard = () => {
   const handleLogout = async () => {
     await clientLogout();
     navigate('/');
+  };
+
+  const handlePrediction = async () => {
+    if (!client) {
+      toast.error('Please complete your profile first');
+      return;
+    }
+
+    // Check if profile is complete
+    if (!client.profileComplete && client.status !== 'Active') {
+      toast.error('Please complete your profile first to get recommendations');
+      return;
+    }
+
+    setPredicting(true);
+    setPredictionError(null);
+    
+    try {
+      // Prepare data for ML prediction
+      const predictionData = {
+        age: client.age || 30,
+        annual_income: client.annualIncome || 0,
+        total_net_worth: client.totalNetWorth || 0,
+        investment_amount: client.investmentAmount || 0,
+        debt_loan_amount: client.debtLoanAmount || 0,
+        asset_real_estate: client.assetRealEstate || 0,
+        asset_equity: client.assetEquity || 0,
+        asset_alternatives: client.assetAlternatives || 0,
+        asset_fixed_income: client.assetFixedIncomeAndCash || 0,
+        education_level: client.educationLevel || 'Graduate',
+        professional_qualification: client.professionalQualification || 'None',
+        client_type: client.clientType || 'Retail',
+        income_types: client.incomeTypes || []
+      };
+
+      // Call ML API
+      const response = await fetch(`${ML_API_URL}/api/ml/predict`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(predictionData),
+      });
+
+      const result = await response.json();
+      
+      if (result.success) {
+        setPrediction(result);
+        toast.success('Investment recommendation generated!');
+      } else {
+        setPredictionError(result.message || 'Prediction failed');
+        toast.error(result.message || 'Failed to get prediction');
+      }
+    } catch (error) {
+      console.error('Prediction error:', error);
+      setPredictionError('Could not connect to ML service. Please try again later.');
+      toast.error('Failed to get prediction. Please try again.');
+    } finally {
+      setPredicting(false);
+    }
   };
 
   if (loading) {
@@ -76,9 +149,149 @@ const ClientDashboard = () => {
     );
   }
 
-  const assets = client.assets || {};
-  const totalInvestments = Object.values(assets).reduce((sum, val) => sum + (val || 0), 0);
   const isProfileComplete = client.profileComplete || client.status === 'Active';
+
+  // Investment Recommendation Card Component
+  const PredictionCard = () => {
+    if (predicting) {
+      return (
+        <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-primary-light">
+          <div className="flex items-center justify-center py-8">
+            <div className="text-center">
+              <div className="w-12 h-12 border-4 border-primary-light border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <p className="mt-4 text-gray-600">Analyzing your financial profile...</p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (predictionError) {
+      return (
+        <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-red-500">
+          <div className="text-center py-4">
+            <div className="text-4xl mb-2">⚠️</div>
+            <h3 className="font-bold text-red-600">Unable to Generate Recommendation</h3>
+            <p className="text-sm text-gray-600 mt-2">{predictionError}</p>
+            <button
+              onClick={handlePrediction}
+              className="mt-4 px-4 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors"
+            >
+              Try Again
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (!prediction) {
+      return (
+        <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-primary-light">
+          <div className="text-center py-4">
+            <div className="text-4xl mb-2">🔮</div>
+            <h3 className="font-bold text-primary-dark">Get AI Recommendation</h3>
+            <p className="text-sm text-gray-600 mt-2">
+              Click the button below to get personalized investment recommendations
+            </p>
+            <button
+              onClick={handlePrediction}
+              disabled={predicting}
+              className="mt-4 px-6 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Get Recommendation
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    const confidencePercent = (prediction.confidence * 100).toFixed(1);
+    const confidenceColor = 
+      prediction.confidence > 0.8 ? 'text-green-600' :
+      prediction.confidence > 0.6 ? 'text-yellow-600' : 'text-red-600';
+
+    return (
+      <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-primary-light">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-primary-dark">
+              📊 Investment Recommendation
+            </h3>
+            <p className="text-xs text-gray-500 mt-1">
+              Based on your financial profile
+            </p>
+          </div>
+          <div className="text-right">
+            <span className={`text-sm font-semibold ${confidenceColor}`}>
+              Confidence: {confidencePercent}%
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-4 p-4 bg-primary-light/10 rounded-lg">
+          <div className="flex items-start gap-3">
+            <div className="text-2xl">💡</div>
+            <div>
+              <p className="font-bold text-primary-dark text-lg">
+                {prediction.prediction || 'No prediction available'}
+              </p>
+              {prediction.recommendation && (
+                <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                  {prediction.recommendation}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {prediction.probabilities && (
+          <div className="mt-4">
+            <p className="text-xs text-gray-500 mb-2">Probability Distribution</p>
+            <div className="space-y-1.5">
+              {Object.entries(prediction.probabilities).map(([key, value]) => {
+                const percentage = (value * 100).toFixed(1);
+                const barColor = 
+                  parseFloat(percentage) > 60 ? 'bg-green-500' :
+                  parseFloat(percentage) > 30 ? 'bg-yellow-500' : 'bg-red-400';
+                
+                return (
+                  <div key={key} className="flex items-center gap-2">
+                    <span className="text-xs text-gray-600 w-24 truncate">{key.replace('Class_', '')}</span>
+                    <div className="flex-1 h-2.5 bg-gray-200 rounded-full overflow-hidden">
+                      <div 
+                        className={`h-full ${barColor} rounded-full transition-all duration-700`}
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                    <span className="text-xs text-gray-500 w-12 text-right">
+                      {percentage}%
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={handlePrediction}
+          disabled={predicting}
+          className="mt-4 px-4 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+        >
+          {predicting ? (
+            <>
+              <span className="animate-spin">⏳</span>
+              Analyzing...
+            </>
+          ) : (
+            <>
+              🔄 Refresh Recommendation
+            </>
+          )}
+        </button>
+      </div>
+    );
+  };
 
   return (
     <>
@@ -127,13 +340,15 @@ const ClientDashboard = () => {
               </p>
             </div>
             <div className="bg-white p-6 rounded-xl shadow-md">
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total Investments</p>
-              <p className="text-xl font-bold text-primary-dark mt-1">₹{totalInvestments.toLocaleString()}</p>
+              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Annual Income</p>
+              <p className="text-xl font-bold text-primary-dark mt-1">
+                ₹{(client.annualIncome || 0).toLocaleString()}
+              </p>
             </div>
             <div className="bg-white p-6 rounded-xl shadow-md">
               <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Net Worth</p>
               <p className="text-xl font-bold text-primary-dark mt-1">
-                ₹{client.totalNetWorth?.toLocaleString() || 'N/A'}
+                ₹{(client.totalNetWorth || 0).toLocaleString()}
               </p>
             </div>
           </div>
@@ -145,7 +360,7 @@ const ClientDashboard = () => {
                 <div>
                   <h3 className="font-bold text-yellow-800">Complete Your Profile</h3>
                   <p className="text-sm text-yellow-700">
-                    Please complete your financial profile to access all features.
+                    Please complete your financial profile to access AI-powered recommendations.
                   </p>
                 </div>
                 <button
@@ -158,10 +373,11 @@ const ClientDashboard = () => {
             </div>
           )}
 
-          {/* Main Content */}
+          {/* Main Content - Two Column Layout */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Profile Card */}
+            {/* Left Column - Profile & Investment Summary */}
             <div className="lg:col-span-2">
+              {/* Profile Card */}
               <div className="bg-white rounded-xl shadow-md p-6">
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-xl font-bold text-primary-dark">Your Profile</h2>
@@ -212,75 +428,55 @@ const ClientDashboard = () => {
                   )}
                 </div>
               </div>
+
+              {/* Investment Summary Card - Only show when profile is complete */}
+              {isProfileComplete && (
+                <div className="bg-white rounded-xl shadow-md p-6 mt-6">
+                  <h2 className="text-xl font-bold text-primary-dark mb-4">Investment Summary</h2>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="p-3 bg-gray-50 rounded-lg">
+                      <p className="text-xs text-gray-500">Real Estate</p>
+                      <p className="font-bold text-primary-dark">
+                        ₹{(client.assetRealEstate || 0).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="p-3 bg-gray-50 rounded-lg">
+                      <p className="text-xs text-gray-500">Equity</p>
+                      <p className="font-bold text-primary-dark">
+                        ₹{(client.assetEquity || 0).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="p-3 bg-gray-50 rounded-lg">
+                      <p className="text-xs text-gray-500">Alternatives</p>
+                      <p className="font-bold text-primary-dark">
+                        ₹{(client.assetAlternatives || 0).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="p-3 bg-gray-50 rounded-lg">
+                      <p className="text-xs text-gray-500">Fixed Income</p>
+                      <p className="font-bold text-primary-dark">
+                        ₹{(client.assetFixedIncomeAndCash || 0).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 pt-4 border-t-2 border-primary-light flex justify-between">
+                    <span className="font-bold text-primary-dark">Total Investments</span>
+                    <span className="font-bold text-primary-dark">
+                      ₹{(
+                        (client.assetRealEstate || 0) +
+                        (client.assetEquity || 0) +
+                        (client.assetAlternatives || 0) +
+                        (client.assetFixedIncomeAndCash || 0)
+                      ).toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Investment Summary Card */}
+            {/* Right Column - ML Prediction Card */}
             <div className="lg:col-span-1">
-              <div className="bg-white rounded-xl shadow-md p-6">
-                <h2 className="text-xl font-bold text-primary-dark mb-4">Investment Summary</h2>
-                
-                {isProfileComplete ? (
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-center border-b border-gray-100 pb-2">
-                      <span className="text-sm text-gray-600">Real Estate</span>
-                      <span className="font-semibold">₹{(assets.realEstate || 0).toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between items-center border-b border-gray-100 pb-2">
-                      <span className="text-sm text-gray-600">Equity</span>
-                      <span className="font-semibold">₹{(assets.equity || 0).toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between items-center border-b border-gray-100 pb-2">
-                      <span className="text-sm text-gray-600">Alternatives</span>
-                      <span className="font-semibold">₹{(assets.alternatives || 0).toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between items-center border-b border-gray-100 pb-2">
-                      <span className="text-sm text-gray-600">Fixed Income & Cash</span>
-                      <span className="font-semibold">₹{(assets.fixedIncomeAndCash || 0).toLocaleString()}</span>
-                    </div>
-                    <div className="flex justify-between items-center pt-3 border-t-2 border-primary-light">
-                      <span className="font-bold text-primary-dark">Total</span>
-                      <span className="font-bold text-primary-dark">₹{totalInvestments.toLocaleString()}</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-center py-6">
-                    <p className="text-gray-500 text-sm">Complete your profile to see your investment summary</p>
-                    <button
-                      onClick={() => navigate('/client-profile/complete')}
-                      className="mt-4 px-4 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:shadow-lg transition-all text-sm"
-                    >
-                      Complete Profile
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Quick Actions */}
-              <div className="bg-white rounded-xl shadow-md p-6 mt-6">
-                <h2 className="text-xl font-bold text-primary-dark mb-4">Quick Actions</h2>
-                <div className="space-y-2">
-                  <button
-                    onClick={() => navigate('/client-profile/edit')}
-                    className="w-full text-left px-4 py-2 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-sm font-medium"
-                  >
-                    ✏️ Edit Profile
-                  </button>
-                  {!isProfileComplete && (
-                    <button
-                      onClick={() => navigate('/client-profile/complete')}
-                      className="w-full text-left px-4 py-2 bg-yellow-50 rounded-lg hover:bg-yellow-100 transition-colors text-sm font-medium text-yellow-800"
-                    >
-                      📝 Complete Profile
-                    </button>
-                  )}
-                  <button
-                    onClick={() => navigate('/')}
-                    className="w-full text-left px-4 py-2 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors text-sm font-medium"
-                  >
-                    🏠 Home
-                  </button>
-                </div>
-              </div>
+              <PredictionCard />
             </div>
           </div>
         </div>
