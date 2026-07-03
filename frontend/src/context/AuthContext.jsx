@@ -15,35 +15,34 @@ export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
+    // ✅ Check if admin user exists in localStorage
+    const storedUser = localStorage.getItem('adminUser');
+    if (storedUser) {
+      try {
+        const parsedUser = JSON.parse(storedUser);
+        setUser(parsedUser);
+        setIsAuthenticated(true);
+        setLoading(false);
+        return;
+      } catch (error) {
+        console.error('Error parsing admin user:', error);
+        localStorage.removeItem('adminUser');
+      }
+    }
     checkAuth();
   }, []);
 
   const checkAuth = async () => {
     try {
       const userData = await getCurrentUser();
-      setUser(userData);
-      setIsAuthenticated(true);
-    } catch (error) {
-      // Access token likely expired (401) — try a silent refresh
-      // using the httpOnly refresh token cookie before giving up.
-      if (error.response?.status === 401) {
-        try {
-          await axios.post(`${API_URL}/api/auth/refresh`, {}, { withCredentials: true });
-          // Refresh succeeded — retry fetching the user once
-          const userData = await getCurrentUser();
-          setUser(userData);
-          setIsAuthenticated(true);
-          setLoading(false);
-          return;
-        } catch (refreshError) {
-          // Refresh token itself is invalid/expired — genuinely logged out
-          setUser(null);
-          setIsAuthenticated(false);
-          setLoading(false);
-          return;
-        }
+      if (userData) {
+        localStorage.setItem('adminUser', JSON.stringify(userData));
+        setUser(userData);
+        setIsAuthenticated(true);
       }
-
+    } catch (error) {
+      console.log('🔍 Auth check failed:', error.message);
+      localStorage.removeItem('adminUser');
       setUser(null);
       setIsAuthenticated(false);
     } finally {
@@ -51,25 +50,36 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // For unified login - accepts user data from API response
+  // ✅ Login function for unified login
   const login = (userData) => {
-    setUser(userData);
-    setIsAuthenticated(true);
-    toast.success('Admin login successful!');
+    
+    if (userData && typeof userData === 'object' && userData.id) {
+      localStorage.setItem('adminUser', JSON.stringify(userData));
+      setUser(userData);
+      setIsAuthenticated(true);
+      toast.success('Admin login successful!');
+    } else {
+      console.error('❌ Invalid user data for login:', userData);
+      toast.error('Login failed: Invalid user data');
+    }
   };
 
   const adminLogin = async (email, password) => {
     try {
       const data = await loginApi({ email, password });
+      
       if (data && data.user) {
+        localStorage.setItem('adminUser', JSON.stringify(data.user));
         setUser(data.user);
         setIsAuthenticated(true);
-        toast.success('Admin login successful!');
+        toast.success('Welcome Admin! 🎉');
         return data;
       }
       throw new Error('Invalid response from server');
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Login failed');
+      console.error('❌ adminLogin error:', error);
+      const message = error.response?.data?.message || 'Login failed. Please try again.';
+      toast.error(message);
       throw error;
     }
   };
@@ -80,6 +90,11 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
+      localStorage.removeItem('adminUser');
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('clientUser');
+      localStorage.removeItem('clientToken');
       setUser(null);
       setIsAuthenticated(false);
       toast.success('Logged out successfully');
@@ -92,7 +107,7 @@ export const AuthProvider = ({ children }) => {
     loading,
     isAuthenticated,
     setIsAuthenticated,
-    login, // For unified login
+    login,
     adminLogin,
     logout,
     checkAuth
@@ -104,3 +119,5 @@ export const AuthProvider = ({ children }) => {
     </AuthContext.Provider>
   );
 };
+
+export default AuthContext;

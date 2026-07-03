@@ -7,7 +7,7 @@ const TestimonialPage = () => {
       name: 'Radhika Chitale',
       role: 'Business Owner',
       content: 'He has shown outstanding returns even during global market crashes. Nearly got 8.5 percent returns in just 1 month of investing',
-      rating: 4.5
+      rating: 4
     },
     {
       name: 'Achyut Godbole ',
@@ -33,7 +33,8 @@ const TestimonialPage = () => {
     <div className="pt-[80px] min-h-screen">
       <section className="section-pad bg-primary-dark text-white">
         <div className="container-custom text-center">
-          <AnimatedSection>
+          {/* Replace AnimatedSection with div */}
+          <div>
             <div className="inline-flex px-4 py-1.5 rounded-full bg-primary-light text-primary-dark text-[0.75rem] font-bold uppercase tracking-wide mb-6">
               Testimonials
             </div>
@@ -41,7 +42,7 @@ const TestimonialPage = () => {
             <p className="text-lg md:text-xl text-gray-300 max-w-3xl mx-auto">
               Real stories from real clients who have experienced the Poseidon difference
             </p>
-          </AnimatedSection>
+          </div>
         </div>
       </section>
 
@@ -49,7 +50,8 @@ const TestimonialPage = () => {
         <div className="container-custom">
           <div className="grid md:grid-cols-2 gap-8">
             {testimonials.map((testimonial, index) => (
-              <AnimatedSection key={index} delay={index * 0.1}>
+              // Replace AnimatedSection with div
+              <div key={index}>
                 <div className="bg-gray-50 p-8 rounded-2xl hover:shadow-lg transition-all duration-300">
                   <div className="flex text-primary-light mb-4">
                     {[...Array(testimonial.rating)].map((_, i) => (
@@ -62,13 +64,13 @@ const TestimonialPage = () => {
                     <p className="text-sm text-gray-500">{testimonial.role}</p>
                   </div>
                 </div>
-              </AnimatedSection>
+              </div>
             ))}
           </div>
         </div>
       </section>
     </div>
-  )
-}
+  );
+};
 
 export default TestimonialPage

@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
-import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api'; // Use the api instance instead of raw axios
 import Navbar from '../components/Layout/Navbar';
 import Footer from '../components/Layout/Footer';
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -29,17 +27,11 @@ const AdminLogin = () => {
     setLoading(true);
 
     try {
-      // withCredentials is REQUIRED — the backend sets the JWT as an httpOnly
-      // cookie, and axios will not send/receive cookies cross-origin unless
-      // this is explicitly set on every request.
-      const response = await axios.post(
-        `${API_URL}/api/auth/login`,
-        {
-          email: credentials.email,
-          password: credentials.password,
-        },
-        { withCredentials: true }
-      );
+      // Use the api instance which already has withCredentials: true
+      const response = await api.post('/auth/login', {
+        email: credentials.email,
+        password: credentials.password,
+      });
 
       const { user } = response.data;
 
@@ -49,20 +41,14 @@ const AdminLogin = () => {
         return;
       }
 
-      // Update AuthContext immediately — this is the fix for the
-      // "login 3 times" bug. Without this, isAuthenticated stays false
-      // in context until the next full page reload triggers checkAuth(),
-      // so ProtectedRoute bounces you straight back to /admin-login even
-      // though the backend already set a valid session cookie.
+      // Update AuthContext
       setUser(user);
       setIsAuthenticated(true);
 
       localStorage.setItem('adminEmail', user.email);
       toast.success('Welcome Admin! 🎉');
 
-      // First-ever login (bootstrap .env credentials, never changed yet):
-      // route to the one-time setup screen instead of the dashboard.
-      // This branch never fires again once setup is completed.
+      // Redirect based on setup status
       if (!user.setupComplete) {
         navigate('/admin-setup');
       } else {

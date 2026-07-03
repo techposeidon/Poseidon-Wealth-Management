@@ -2,13 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useClientAuth } from '../context/ClientAuthContext';
-import { login, clientLogin } from '../services/api';
 import { toast } from 'react-hot-toast';
 
 const UnifiedLogin = () => {
   const navigate = useNavigate();
-  const { login: adminLogin, isAuthenticated: isAdminAuth } = useAuth();
-  const { login: clientLoginContext, isAuthenticated: isClientAuth } = useClientAuth();
+  const { adminLogin, isAuthenticated: isAdminAuth, user: adminUser } = useAuth();
+  const { clientLogin, isAuthenticated: isClientAuth } = useClientAuth();
   
   const [loginMode, setLoginMode] = useState('admin');
   const [email, setEmail] = useState('');
@@ -16,19 +15,35 @@ const UnifiedLogin = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // Redirect if already logged in
+  // ✅ Redirect if already logged in
   useEffect(() => {
+    
     if (isAdminAuth) {
-      navigate('/dashboard');
+      
+      if (adminUser) {
+        // ✅ Check if setup is complete
+        const setupComplete = adminUser.setupComplete;
+        
+        if (setupComplete === false) {
+          console.log('⚠️ Admin setup incomplete, redirecting to setup page');
+          navigate('/admin-setup');
+        } else {
+          console.log('✅ Admin setup complete, redirecting to dashboard');
+          navigate('/dashboard');
+        }
+      } else {
+        console.log('⚠️ Admin user object is null or undefined');
+        navigate('/dashboard');
+      }
     } else if (isClientAuth) {
+      console.log('👤 Client authenticated, redirecting to client dashboard');
       navigate('/client-dashboard');
     }
-  }, [isAdminAuth, isClientAuth, navigate]);
+  }, [isAdminAuth, isClientAuth, adminUser, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    // Validate inputs
     if (!email || !password) {
       toast.error('Please fill in all fields');
       return;
@@ -37,39 +52,28 @@ const UnifiedLogin = () => {
     setLoading(true);
     try {
       if (loginMode === 'admin') {
-        // Admin Login - login function expects { email, password }
-        const response = await login({ email, password });
-        if (response.user) {
-          adminLogin(response.user);
-          toast.success('Admin login successful!');
-          navigate('/dashboard');
+        const response = await adminLogin(email, password);
+        
+        if (response && response.user) {
+          const setupComplete = response.user.setupComplete;
+          
+          // ✅ Check if setup is needed
+          if (setupComplete === false) {
+            navigate('/admin-setup');
+          } else {
+            navigate('/dashboard');
+          }
         }
       } else {
-        // Client Login - clientLogin expects email, password as separate params
-        console.log('Attempting client login with:', { email });
         const response = await clientLogin(email, password);
-        console.log('Client login response:', response);
-        if (response.user) {
-          clientLoginContext(response.user);
-          toast.success('Client login successful!');
+        
+        if (response && response.user) {
           navigate('/client-dashboard');
         }
       }
     } catch (error) {
-      console.error('Login error:', error);
-      // Get more specific error message
-      let errorMsg = 'Login failed. Please try again.';
-      if (error.response) {
-        // The request was made and the server responded with a status code
-        // that falls out of the range of 2xx
-        errorMsg = error.response.data?.message || errorMsg;
-        console.log('Server response:', error.response.data);
-      } else if (error.request) {
-        // The request was made but no response was received
-        errorMsg = 'No response from server. Please check your connection.';
-        console.log('No response:', error.request);
-      }
-      toast.error(errorMsg);
+      console.error('❌ Login error:', error);
+      // Toast is already shown in the context
     } finally {
       setLoading(false);
     }
@@ -205,7 +209,6 @@ const UnifiedLogin = () => {
             </button>
           </div>
 
-          {/* Additional links based on login mode */}
           <div className="text-center text-sm">
             {loginMode === 'client' ? (
               <p className="text-gray-600">
@@ -222,7 +225,6 @@ const UnifiedLogin = () => {
           </div>
         </form>
 
-        {/* Footer note */}
         <div className="text-center text-xs text-gray-500 mt-8">
           <p>PlanPoseidon - Financial Client Management Platform</p>
         </div>

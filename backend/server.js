@@ -196,7 +196,9 @@ const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-// ============ NEW SCHEMA with all changes ============
+// ============ CREATE BASE TABLES ============
+console.log('📦 Setting up database schema...');
+
 db.exec(`
   -- Users table (unchanged)
   CREATE TABLE IF NOT EXISTS users (
@@ -219,14 +221,14 @@ db.exec(`
     updatedAt TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
-  -- NEW clients table with nullable fields + password + new statuses
+  -- Clients table with base schema
   CREATE TABLE IF NOT EXISTS clients (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     phone TEXT NOT NULL,
     preferredContactTime TEXT,
-    password TEXT,  -- NULL until client registers
+    password TEXT,
     age INTEGER CHECK(age >= 18 AND age <= 120),
     panCardNumber TEXT,
     aadharNumber TEXT,
@@ -271,7 +273,77 @@ db.exec(`
   );
 `);
 
-console.log('✅ SQLite connected with new schema:', DB_PATH);
+console.log('✅ Base tables created');
+
+// ============ RUN MIGRATION ============
+function runMigrations() {
+  console.log('🔍 Checking for database migrations...');
+  
+  try {
+    // Get current columns
+    const tableInfo = db.prepare("PRAGMA table_info(clients)").all();
+    const existingColumns = tableInfo.map(col => col.name);
+    
+    const newColumns = [
+      { name: 'occupation', type: 'TEXT' },
+      { name: 'activeIncome', type: 'REAL' },
+      { name: 'passiveIncome', type: 'REAL' },
+      { name: 'cashFlowStatus', type: 'TEXT' }
+    ];
+
+    let migrationRan = false;
+
+    // Add missing columns
+    for (const col of newColumns) {
+      if (!existingColumns.includes(col.name)) {
+        try {
+          db.exec(`ALTER TABLE clients ADD COLUMN ${col.name} ${col.type}`);
+          migrationRan = true;
+        } catch (error) {
+          console.error(`❌ Failed to add column ${col.name}:`, error.message);
+        }
+      } else {
+        console.log(`⏭️ Column already exists: ${col.name}`);
+      }
+    }
+
+    // Add indexes if they don't exist
+    const indexes = [
+      { name: 'idx_clients_occupation', column: 'occupation' },
+      { name: 'idx_clients_cashFlowStatus', column: 'cashFlowStatus' }
+    ];
+    
+    for (const idx of indexes) {
+      try {
+        const exists = db.prepare(
+          "SELECT name FROM sqlite_master WHERE type='index' AND name=?"
+        ).get(idx.name);
+        if (!exists) {
+          db.exec(`CREATE INDEX IF NOT EXISTS ${idx.name} ON clients(${idx.column})`);
+          console.log(`✅ Migration: Created index ${idx.name}`);
+          migrationRan = true;
+        }
+      } catch (error) {
+        console.error(`❌ Failed to create index ${idx.name}:`, error.message);
+      }
+    }
+
+    if (!migrationRan) {
+      console.log('✅ No migrations needed - database is up to date');
+    } else {
+      console.log('✅ Migrations completed successfully');
+    }
+  } catch (error) {
+    console.error('❌ Migration error:', error);
+    throw error;
+  }
+}
+
+// Run migrations after table creation
+runMigrations();
+
+// Verify columns after migration
+const verifyColumns = db.prepare("PRAGMA table_info(clients)").all();
 
 // ============ HELPER: ROW <-> DTO TRANSFORMS ============
 
@@ -289,12 +361,16 @@ function clientRowToDTO(row) {
     aadharNumber: row.aadharNumber ? decrypt(row.aadharNumber) : null,
     educationLevel: row.educationLevel,
     professionalQualification: row.professionalQualification,
+    occupation: row.occupation,
     clientType: row.clientType,
     debtLoanAmount: row.debtLoanAmount,
     investmentAmount: row.investmentAmount,
     incomeTypes: row.incomeTypes ? JSON.parse(row.incomeTypes) : [],
     annualIncome: row.annualIncome,
+    activeIncome: row.activeIncome,
+    passiveIncome: row.passiveIncome,
     totalNetWorth: row.totalNetWorth,
+    cashFlowStatus: row.cashFlowStatus,
     assets: {
       realEstate: row.assetRealEstate || 0,
       equity: row.assetEquity || 0,
@@ -324,8 +400,12 @@ function clientRowToAdminDTO(row) {
     age: row.age,
     panCardNumber: pan ? pan.slice(0, 5) + '****' + pan.slice(-1) : null,
     aadharNumber: aadhar ? aadhar.slice(0, 4) + '****' + aadhar.slice(-4) : null,
+    educationLevel: row.educationLevel,
+    professionalQualification: row.professionalQualification,
+    occupation: row.occupation,
     clientType: row.clientType,
     status: row.status,
+    cashFlowStatus: row.cashFlowStatus,
     profileComplete: !!row.profileComplete,
     submittedAt: row.submittedAt,
     registeredAt: row.registeredAt,
@@ -368,7 +448,7 @@ const stmts = {
       loginAttempts = 0, lockUntil = NULL, updatedAt = datetime('now') WHERE id = ?
   `),
 
-  // Clients - NEW
+  // Clients
   insertLead: db.prepare(`
     INSERT INTO clients (id, name, email, phone, preferredContactTime, ipAddress, userAgent)
     VALUES (@id, @name, @email, @phone, @preferredContactTime, @ipAddress, @userAgent)
@@ -407,22 +487,25 @@ const stmts = {
       aadharHash = @aadharHash,
       educationLevel = @educationLevel,
       professionalQualification = @professionalQualification,
+      occupation = @occupation,
       clientType = @clientType,
       debtLoanAmount = @debtLoanAmount,
       investmentAmount = @investmentAmount,
       incomeTypes = @incomeTypes,
       annualIncome = @annualIncome,
+      activeIncome = @activeIncome,
+      passiveIncome = @passiveIncome,
       totalNetWorth = @totalNetWorth,
       assetRealEstate = @assetRealEstate,
       assetEquity = @assetEquity,
       assetAlternatives = @assetAlternatives,
       assetFixedIncomeAndCash = @assetFixedIncomeAndCash,
+      cashFlowStatus = @cashFlowStatus,
       profileComplete = 1,
       status = 'Active'
     WHERE id = @id
   `),
   
-  // Update client profile (for edits)
   // Update client profile (for edits)
   updateClientProfile: db.prepare(`
     UPDATE clients SET 
@@ -432,16 +515,20 @@ const stmts = {
       age = @age,
       educationLevel = @educationLevel,
       professionalQualification = @professionalQualification,
+      occupation = @occupation,
       clientType = @clientType,
       debtLoanAmount = @debtLoanAmount,
       investmentAmount = @investmentAmount,
       incomeTypes = @incomeTypes,
       annualIncome = @annualIncome,
+      activeIncome = @activeIncome,
+      passiveIncome = @passiveIncome,
       totalNetWorth = @totalNetWorth,
       assetRealEstate = @assetRealEstate,
       assetEquity = @assetEquity,
       assetAlternatives = @assetAlternatives,
-      assetFixedIncomeAndCash = @assetFixedIncomeAndCash
+      assetFixedIncomeAndCash = @assetFixedIncomeAndCash,
+      cashFlowStatus = @cashFlowStatus
     WHERE id = @id
   `),
   
@@ -529,7 +616,6 @@ const verifyClientToken = (req, res, next) => {
     const client = stmts.findClientById.get(decoded.id);
     if (!client) return res.status(401).json({ message: 'Client not found' });
 
-    // Check if client is registered (has password)
     if (!client.password) return res.status(401).json({ message: 'Account not fully registered' });
 
     req.client = decoded;
@@ -559,7 +645,7 @@ const sessionTimeout = (req, res, next) => {
   next();
 };
 
-// ============ ADMIN AUTH ROUTES (unchanged) ============
+// ============ ADMIN AUTH ROUTES ============
 
 app.post('/api/auth/register', async (req, res) => {
   try {
@@ -820,12 +906,11 @@ app.get('/api/auth/me', verifyToken, sessionTimeout, (req, res) => {
   }
 });
 
-// ============ NEW: LEAD SUBMISSION (lightweight) ============
+// ============ LEAD SUBMISSION ============
 app.post('/api/leads/submit', (req, res) => {
   try {
     const { name, email, phone, preferredContactTime } = req.body;
 
-    // Validate required fields
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Name is required' });
     }
@@ -838,7 +923,6 @@ app.post('/api/leads/submit', (req, res) => {
 
     const normalizedEmail = email.toLowerCase();
 
-    // Check for duplicate
     const existing = stmts.findClientDuplicate.get(normalizedEmail, phone);
     if (existing) {
       return res.status(400).json({
@@ -873,7 +957,7 @@ app.post('/api/leads/submit', (req, res) => {
   }
 });
 
-// ============ NEW: ADMIN APPROVE LEAD ============
+// ============ ADMIN APPROVE LEAD ============
 app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
   try {
     const { notes } = req.body;
@@ -910,9 +994,8 @@ app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeou
   }
 });
 
-// ============ NEW: CLIENT AUTH ROUTES ============
+// ============ CLIENT AUTH ROUTES ============
 
-// Client Registration (set password after approval)
 app.post('/api/client-auth/register', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -947,7 +1030,6 @@ app.post('/api/client-auth/register', async (req, res) => {
     }
 
     if (client.status === 'Scheduled') {
-      // Check if already has password (shouldn't happen, but safety)
       if (client.password) {
         return res.status(400).json({ message: 'This account is already registered. Please login.' });
       }
@@ -968,7 +1050,6 @@ app.post('/api/client-auth/register', async (req, res) => {
       if (client.password) {
         return res.status(400).json({ message: 'This account is already registered. Please login.' });
       }
-      // Shouldn't happen, but if status is Registered/Active without password, fix it
       const hashedPassword = await bcrypt.hash(password, 12);
       stmts.registerClient.run(hashedPassword, client.id);
       return res.json({ message: 'Account activated. You can now login.' });
@@ -981,7 +1062,6 @@ app.post('/api/client-auth/register', async (req, res) => {
   }
 });
 
-// Client Login
 app.post('/api/client-auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -1026,7 +1106,6 @@ app.post('/api/client-auth/login', async (req, res) => {
   }
 });
 
-// Client Logout
 app.post('/api/client-auth/logout', verifyClientToken, (req, res) => {
   try {
     res.clearCookie('client_accessToken');
@@ -1038,7 +1117,6 @@ app.post('/api/client-auth/logout', verifyClientToken, (req, res) => {
   }
 });
 
-// Client Refresh Token
 app.post('/api/client-auth/refresh', (req, res) => {
   try {
     const refreshToken = req.cookies.client_refreshToken;
@@ -1062,7 +1140,6 @@ app.post('/api/client-auth/refresh', (req, res) => {
   }
 });
 
-// Client Me
 app.get('/api/client-auth/me', verifyClientToken, (req, res) => {
   try {
     const client = stmts.findClientById.get(req.client.id);
@@ -1074,9 +1151,8 @@ app.get('/api/client-auth/me', verifyClientToken, (req, res) => {
   }
 });
 
-// ============ NEW: CLIENT PROFILE ROUTES ============
+// ============ CLIENT PROFILE ROUTES ============
 
-// Complete profile (first time - from Registered to Active)
 app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
   try {
     const client = stmts.findClientById.get(req.client.id);
@@ -1088,16 +1164,16 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
 
     const {
       age, panCardNumber, aadharNumber, educationLevel, professionalQualification,
-      clientType, debtLoanAmount, investmentAmount, incomeTypes, annualIncome,
-      totalNetWorth, assets
+      occupation, clientType, debtLoanAmount, investmentAmount, incomeTypes,
+      annualIncome, activeIncome, passiveIncome, totalNetWorth, 
+      cashFlowStatus, assets
     } = req.body;
 
-    // Validate required fields for profile completion
     if (!age || !panCardNumber || !aadharNumber || !educationLevel || !clientType ||
-        !investmentAmount || !annualIncome || !totalNetWorth) {
+        !investmentAmount || !totalNetWorth) {
       return res.status(400).json({
         success: false,
-        message: 'All financial fields are required to complete your profile.'
+        message: 'All required fields must be filled to complete your profile.'
       });
     }
 
@@ -1105,17 +1181,18 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid client type.' });
     }
 
-    // Validate PAN format
+    if (cashFlowStatus && !['positive', 'negative', 'neutral'].includes(cashFlowStatus)) {
+      return res.status(400).json({ success: false, message: 'Invalid cash flow status.' });
+    }
+
     if (!panCardNumber.match(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/)) {
       return res.status(400).json({ success: false, message: 'Invalid PAN card format (e.g., ABCDE1234F)' });
     }
 
-    // Validate Aadhar format
     if (!aadharNumber.match(/^[0-9]{12}$/)) {
       return res.status(400).json({ success: false, message: 'Aadhar must be 12 digits' });
     }
 
-    // Check for duplicate PAN/Aadhar (exclude self)
     const panHash = hashForLookup(panCardNumber);
     const aadharHash = hashForLookup(aadharNumber);
     const existing = db.prepare(`
@@ -1141,16 +1218,20 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
       aadharHash: aadharHash,
       educationLevel,
       professionalQualification: professionalQualification || null,
+      occupation: occupation || null,
       clientType,
       debtLoanAmount: Number(debtLoanAmount) || 0,
       investmentAmount: Number(investmentAmount),
       incomeTypes: JSON.stringify(incomeTypes || []),
-      annualIncome: Number(annualIncome),
+      annualIncome: Number(annualIncome) || 0,
+      activeIncome: Number(activeIncome) || 0,
+      passiveIncome: Number(passiveIncome) || 0,
       totalNetWorth: Number(totalNetWorth),
       assetRealEstate: Number(a.realEstate) || 0,
       assetEquity: Number(a.equity) || 0,
       assetAlternatives: Number(a.alternatives) || 0,
       assetFixedIncomeAndCash: Number(a.fixedIncomeAndCash) || 0,
+      cashFlowStatus: cashFlowStatus || null,
     });
 
     const updated = stmts.findClientById.get(id);
@@ -1167,7 +1248,6 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
   }
 });
 
-// Update profile (editable fields)
 app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
   try {
     const client = stmts.findClientById.get(req.client.id);
@@ -1175,8 +1255,9 @@ app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
 
     const {
       name, phone, preferredContactTime, age, educationLevel,
-      professionalQualification, clientType, debtLoanAmount,
-      investmentAmount, incomeTypes, annualIncome, totalNetWorth, assets
+      professionalQualification, occupation, clientType, debtLoanAmount,
+      investmentAmount, incomeTypes, annualIncome, activeIncome, passiveIncome,
+      totalNetWorth, cashFlowStatus, assets
     } = req.body;
 
     if (!name || !name.trim()) {
@@ -1189,6 +1270,10 @@ app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
       return res.status(400).json({ success: false, message: 'Age must be between 18 and 120' });
     }
 
+    if (cashFlowStatus && !['positive', 'negative', 'neutral'].includes(cashFlowStatus)) {
+      return res.status(400).json({ success: false, message: 'Invalid cash flow status.' });
+    }
+
     const a = assets || {};
 
     stmts.updateClientProfile.run({
@@ -1199,16 +1284,20 @@ app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
       age: age || null,
       educationLevel: educationLevel || null,
       professionalQualification: professionalQualification || null,
+      occupation: occupation || null,
       clientType: clientType || null,
       debtLoanAmount: Number(debtLoanAmount) || 0,
       investmentAmount: investmentAmount !== undefined ? Number(investmentAmount) : null,
       incomeTypes: JSON.stringify(incomeTypes || []),
       annualIncome: annualIncome !== undefined ? Number(annualIncome) : null,
+      activeIncome: activeIncome !== undefined ? Number(activeIncome) : null,
+      passiveIncome: passiveIncome !== undefined ? Number(passiveIncome) : null,
       totalNetWorth: totalNetWorth !== undefined ? Number(totalNetWorth) : null,
       assetRealEstate: Number(a.realEstate) || 0,
       assetEquity: Number(a.equity) || 0,
       assetAlternatives: Number(a.alternatives) || 0,
       assetFixedIncomeAndCash: Number(a.fixedIncomeAndCash) || 0,
+      cashFlowStatus: cashFlowStatus || null,
     });
 
     const updated = stmts.findClientById.get(client.id);
@@ -1225,9 +1314,8 @@ app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
   }
 });
 
-// ============ UPDATED ADMIN CLIENT ROUTES ============
+// ============ ADMIN CLIENT ROUTES ============
 
-// Get all clients (with new statuses)
 app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
   try {
     const rows = stmts.findAllClients.all();
@@ -1240,7 +1328,6 @@ app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, (req, res)
   }
 });
 
-// Get client detail (full view - only admin can see decrypted data)
 app.get('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
   try {
     const row = stmts.findClientById.get(req.params.id);
@@ -1255,7 +1342,6 @@ app.get('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, (req, res)
   }
 });
 
-// Update client status (admin)
 app.put('/api/clients/:id/status', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
   try {
     const { status, notes } = req.body;
@@ -1286,7 +1372,6 @@ app.put('/api/clients/:id/status', verifyToken, verifyAdmin, sessionTimeout, (re
   }
 });
 
-// Delete client
 app.delete('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
   try {
     const existing = stmts.findClientById.get(req.params.id);
@@ -1302,7 +1387,6 @@ app.delete('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, (req, r
   }
 });
 
-// Stats (updated with new statuses)
 app.get('/api/clients/stats/summary', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
   try {
     const total = stmts.countAllClients.get().c;
@@ -1325,6 +1409,18 @@ app.get('/api/clients/stats/summary', verifyToken, verifyAdmin, sessionTimeout, 
   }
 });
 
+app.get('/api/admin/logs', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 100;
+    const rows = stmts.findLogs.all(limit);
+    const data = rows.map(r => ({ ...r, details: r.details ? JSON.parse(r.details) : null }));
+    res.json({ success: true, data });
+  } catch (error) {
+    console.error('Error fetching logs:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
 // ============ CSV EXPORT ============
 app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
   try {
@@ -1334,27 +1430,24 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (re
       return res.status(404).json({ success: false, message: 'No clients to export' });
     }
 
-    // Define CSV headers
     const headers = [
       'Name', 'Email', 'Phone', 'Age', 'PAN Card', 'Aadhar Number', 
-      'Education Level', 'Professional Qualification', 'Client Type',
-      'Debt/Loan Amount', 'Investment Amount', 'Income Types', 'Annual Income', 
-      'Total Net Worth', 'Real Estate Assets', 'Equity Assets', 
+      'Education Level', 'Professional Qualification', 'Occupation',
+      'Client Type', 'Debt/Loan Amount', 'Investment Amount', 'Income Types',
+      'Annual Income', 'Active Income', 'Passive Income', 'Total Net Worth',
+      'Cash Flow Status', 'Real Estate Assets', 'Equity Assets', 
       'Alternative Assets', 'Fixed Income & Cash', 'Status', 
       'Profile Complete', 'Submitted At', 'Registered At'
     ];
 
-    // Build CSV rows
     const csvRows = [];
     csvRows.push(headers.join(','));
 
     rows.forEach(row => {
-      // Decrypt sensitive data for export
       const pan = row.panCardNumber ? decrypt(row.panCardNumber) : '';
       const aadhar = row.aadharNumber ? decrypt(row.aadharNumber) : '';
       const incomeTypes = row.incomeTypes ? JSON.parse(row.incomeTypes).join('; ') : '';
       
-      // Escape fields that might contain commas
       const escape = (value) => {
         if (value === null || value === undefined) return '';
         const str = String(value);
@@ -1373,12 +1466,16 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (re
         escape(aadhar),
         escape(row.educationLevel),
         escape(row.professionalQualification),
+        escape(row.occupation),
         escape(row.clientType),
         escape(row.debtLoanAmount),
         escape(row.investmentAmount),
         escape(incomeTypes),
         escape(row.annualIncome),
+        escape(row.activeIncome),
+        escape(row.passiveIncome),
         escape(row.totalNetWorth),
+        escape(row.cashFlowStatus),
         escape(row.assetRealEstate),
         escape(row.assetEquity),
         escape(row.assetAlternatives),
@@ -1391,16 +1488,13 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (re
       csvRows.push(csvRow.join(','));
     });
 
-    // Create CSV content with BOM for Excel compatibility
     const csvContent = '\uFEFF' + csvRows.join('\n');
     
-    // Log the export
     logActivity(req.user.id, 'EXPORT_CSV', { 
       count: rows.length,
       exportedBy: req.user.email 
     }, req);
 
-    // Set response headers for CSV download
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename=clients_${new Date().toISOString().split('T')[0]}.csv`);
     res.setHeader('Cache-Control', 'no-cache');
@@ -1411,37 +1505,6 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (re
   } catch (error) {
     console.error('CSV export error:', error);
     res.status(500).json({ success: false, message: 'Error generating CSV export' });
-  }
-});
-
-// ============ START SERVER ============
-const PORT = process.env.PORT || 8000;
-const server = app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-  console.log(`🔒 Environment: ${process.env.NODE_ENV || 'development'}`);
-  createDefaultAdmin();
-});
-
-process.on('SIGTERM', () => {
-  console.log('SIGTERM signal received: closing HTTP server');
-  server.close(() => {
-    db.close();
-    console.log('SQLite connection closed');
-    process.exit(0);
-  });
-});
-
-
-// Admin logs (unchanged)
-app.get('/api/admin/logs', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
-  try {
-    const limit = parseInt(req.query.limit) || 100;
-    const rows = stmts.findLogs.all(limit);
-    const data = rows.map(r => ({ ...r, details: r.details ? JSON.parse(r.details) : null }));
-    res.json({ success: true, data });
-  } catch (error) {
-    console.error('Error fetching logs:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -1466,6 +1529,23 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ success: false, message: err.message || 'Internal server error' });
 });
 
+// ============ START SERVER ============
+const PORT = process.env.PORT || 8000;
+const server = app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+  console.log(`🔒 Environment: ${process.env.NODE_ENV || 'development'}`);
+  createDefaultAdmin();
+});
+
+process.on('SIGTERM', () => {
+  console.log('SIGTERM signal received: closing HTTP server');
+  server.close(() => {
+    db.close();
+    console.log('SQLite connection closed');
+    process.exit(0);
+  });
+});
+
 // ============ CREATE DEFAULT ADMIN ============
 function createDefaultAdmin() {
   try {
@@ -1482,7 +1562,7 @@ function createDefaultAdmin() {
 
     bcrypt.hash(adminPassword, 12).then((hashedPassword) => {
       stmts.insertUser.run(randomUUID(), 'Super Admin', adminEmail.toLowerCase(), hashedPassword, 'admin');
-      console.log('Default admin created from .env credentials');
+      console.log('✅ Default admin created from .env credentials');
     });
   } catch (error) {
     console.error('Error creating default admin:', error);

@@ -60,7 +60,6 @@ const ClientDashboard = () => {
       return;
     }
 
-    // Check if profile is complete
     if (!client.profileComplete && client.status !== 'Active') {
       toast.error('Please complete your profile first to get recommendations');
       return;
@@ -72,20 +71,26 @@ const ClientDashboard = () => {
     try {
       // Prepare data for ML prediction
       const predictionData = {
-        age: client.age || 30,
-        annual_income: client.annualIncome || 0,
-        total_net_worth: client.totalNetWorth || 0,
-        investment_amount: client.investmentAmount || 0,
-        debt_loan_amount: client.debtLoanAmount || 0,
-        asset_real_estate: client.assetRealEstate || 0,
-        asset_equity: client.assetEquity || 0,
-        asset_alternatives: client.assetAlternatives || 0,
-        asset_fixed_income: client.assetFixedIncomeAndCash || 0,
-        education_level: client.educationLevel || 'Graduate',
-        professional_qualification: client.professionalQualification || 'None',
-        client_type: client.clientType || 'Retail',
-        income_types: client.incomeTypes || []
+        age: Number(client.age) || 30,
+        active_income: Number(client.activeIncome) || 0,
+        passive_income: Number(client.passiveIncome) || 0,
+        annual_income: Number(client.annualIncome) || 0,
+        total_net_worth: Number(client.totalNetWorth) || 0,
+        investment_amount: Number(client.investmentAmount) || 0,
+        debt_loan_amount: Number(client.debtLoanAmount) || 0,
+        asset_real_estate: Number(client.assetRealEstate) || 0,
+        asset_equity: Number(client.assetEquity) || 0,
+        asset_alternatives: Number(client.assetAlternatives) || 0,
+        asset_fixed_income: Number(client.assetFixedIncomeAndCash) || 0,
+        education_level: String(client.educationLevel || 'Graduate'),
+        professional_qualification: String(client.professionalQualification || 'None'),
+        occupation: String(client.occupation || 'Professional'),
+        client_type: String(client.clientType || 'Retail'),
+        cash_flow_status: String(client.cashFlowStatus || 'neutral'),
+        income_types: Array.isArray(client.incomeTypes) ? client.incomeTypes : []
       };
+
+      console.log('📤 Sending prediction data:', predictionData);
 
       // Call ML API
       const response = await fetch(`${ML_API_URL}/api/ml/predict`, {
@@ -97,18 +102,21 @@ const ClientDashboard = () => {
       });
 
       const result = await response.json();
+      console.log('📥 Prediction result:', result);
       
-      if (result.success) {
+      if (result.success && result.prediction) {
         setPrediction(result);
         toast.success('Investment recommendation generated!');
       } else {
-        setPredictionError(result.message || 'Prediction failed');
-        toast.error(result.message || 'Failed to get prediction');
+        const errorMsg = result.message || 'Prediction failed';
+        setPredictionError(errorMsg);
+        toast.error(errorMsg);
       }
     } catch (error) {
       console.error('Prediction error:', error);
-      setPredictionError('Could not connect to ML service. Please try again later.');
-      toast.error('Failed to get prediction. Please try again.');
+      const errorMsg = error.message || 'Could not connect to ML service. Please try again later.';
+      setPredictionError(errorMsg);
+      toast.error(errorMsg);
     } finally {
       setPredicting(false);
     }
@@ -150,6 +158,27 @@ const ClientDashboard = () => {
   }
 
   const isProfileComplete = client.profileComplete || client.status === 'Active';
+
+  // Get cash flow status display
+  const getCashFlowDisplay = (status) => {
+    if (!status) return 'N/A';
+    const labels = {
+      positive: '💰 Positive',
+      neutral: '⚖️ Neutral',
+      negative: '📉 Negative'
+    };
+    return labels[status] || status;
+  };
+
+  const getCashFlowColor = (status) => {
+    if (!status) return 'bg-gray-100 text-gray-800';
+    const colors = {
+      positive: 'bg-green-100 text-green-800',
+      neutral: 'bg-yellow-100 text-yellow-800',
+      negative: 'bg-red-100 text-red-800'
+    };
+    return colors[status] || 'bg-gray-100 text-gray-800';
+  };
 
   // Investment Recommendation Card Component
   const PredictionCard = () => {
@@ -340,7 +369,7 @@ const ClientDashboard = () => {
               </p>
             </div>
             <div className="bg-white p-6 rounded-xl shadow-md">
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Annual Income</p>
+              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total Annual Income</p>
               <p className="text-xl font-bold text-primary-dark mt-1">
                 ₹{(client.annualIncome || 0).toLocaleString()}
               </p>
@@ -406,6 +435,7 @@ const ClientDashboard = () => {
                     <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Preferred Contact Time</p>
                     <p className="text-gray-900 font-medium mt-1">{client.preferredContactTime || 'Not specified'}</p>
                   </div>
+                  
                   {isProfileComplete && (
                     <>
                       <div>
@@ -423,6 +453,28 @@ const ClientDashboard = () => {
                       <div>
                         <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Qualification</p>
                         <p className="text-gray-900 font-medium mt-1">{client.professionalQualification || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Occupation</p>
+                        <p className="text-gray-900 font-medium mt-1">{client.occupation || 'N/A'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Cash Flow Status</p>
+                        <p className="text-gray-900 font-medium mt-1">
+                          {client.cashFlowStatus ? (
+                            <span className={`px-2 py-1 rounded-full text-xs font-semibold inline-block ${getCashFlowColor(client.cashFlowStatus)}`}>
+                              {getCashFlowDisplay(client.cashFlowStatus)}
+                            </span>
+                          ) : 'N/A'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Active Income</p>
+                        <p className="text-gray-900 font-medium mt-1">₹{(client.activeIncome || 0).toLocaleString()}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Passive Income</p>
+                        <p className="text-gray-900 font-medium mt-1">₹{(client.passiveIncome || 0).toLocaleString()}</p>
                       </div>
                     </>
                   )}
@@ -469,6 +521,24 @@ const ClientDashboard = () => {
                         (client.assetFixedIncomeAndCash || 0)
                       ).toLocaleString()}
                     </span>
+                  </div>
+
+                  {/* Income Summary */}
+                  <div className="mt-4 pt-4 border-t border-gray-200 grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-xs text-gray-500">Total Annual Income</p>
+                      <p className="font-bold text-primary-dark">₹{(client.annualIncome || 0).toLocaleString()}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Cash Flow Status</p>
+                      <p className="font-bold">
+                        {client.cashFlowStatus ? (
+                          <span className={`px-2 py-1 rounded-full text-xs font-semibold inline-block ${getCashFlowColor(client.cashFlowStatus)}`}>
+                            {getCashFlowDisplay(client.cashFlowStatus)}
+                          </span>
+                        ) : 'N/A'}
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}

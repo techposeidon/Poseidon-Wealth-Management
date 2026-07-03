@@ -6,11 +6,38 @@ const API_BASE_URL = import.meta.env.VITE_API_URL
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true,
+  withCredentials: true, // ✅ CRITICAL: This ensures cookies are sent
   headers: {
     'Content-Type': 'application/json'
   }
 });
+
+// ✅ Add request interceptor for debugging
+api.interceptors.request.use(
+  (config) => {
+    return config;
+  },
+  (error) => {
+    console.error('📤 Request Error:', error);
+    return Promise.reject(error);
+  }
+);
+
+// ✅ Add response interceptor for debugging
+api.interceptors.response.use(
+  (response) => {
+    return response;
+  },
+  (error) => {
+    console.error('📥 Response Error:', {
+      url: error.config?.url,
+      status: error.response?.status,
+      data: error.response?.data,
+      message: error.message
+    });
+    return Promise.reject(error);
+  }
+);
 
 // ============ ADMIN AUTH APIs ============
 export const register = async (userData) => {
@@ -19,6 +46,7 @@ export const register = async (userData) => {
 };
 
 export const login = async (credentials) => {
+  // ✅ Uses api instance with withCredentials: true
   const response = await api.post('/auth/login', credentials);
   return response.data;
 };
@@ -34,6 +62,7 @@ export const getCurrentUser = async () => {
 };
 
 export const completeAdminSetup = async (newEmail, newPassword) => {
+  // ✅ Uses api instance with withCredentials: true
   const response = await api.post('/auth/complete-admin-setup', { newEmail, newPassword });
   return response.data;
 };
@@ -48,7 +77,7 @@ export const resetPassword = async (token, newPassword) => {
   return response.data;
 };
 
-// ============ LEAD SUBMISSION (Lightweight) ============
+// ============ LEAD SUBMISSION ============
 export const submitLead = async (leadData) => {
   const response = await api.post('/leads/submit', leadData);
   return response.data;
@@ -92,7 +121,6 @@ export const clientRegister = async (email, password) => {
 };
 
 export const clientLogin = async (email, password) => {
-  // Make sure it accepts email and password as separate parameters
   const response = await api.post('/client-auth/login', { email, password });
   return response.data;
 };
@@ -107,13 +135,11 @@ export const getClientProfile = async () => {
   return response.data;
 };
 
-// Complete profile (first time - from Registered to Active)
 export const completeClientProfile = async (profileData) => {
   const response = await api.put('/client-auth/profile/complete', profileData);
   return response.data;
 };
 
-// Update profile (editable fields)
 export const updateClientProfile = async (profileData) => {
   const response = await api.put('/client-auth/profile', profileData);
   return response.data;
@@ -122,7 +148,7 @@ export const updateClientProfile = async (profileData) => {
 // ============ CSV EXPORT ============
 export const exportClientsCSV = async () => {
   const response = await api.get('/clients/export/csv', {
-    responseType: 'blob', // Important: tells axios to treat response as binary data
+    responseType: 'blob',
   });
   return response.data;
 };

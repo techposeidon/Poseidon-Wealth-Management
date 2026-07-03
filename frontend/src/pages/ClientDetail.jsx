@@ -128,7 +128,19 @@ const ClientDetail = () => {
     { label: 'Aadhar Number', value: client.aadharNumber || 'Not provided' },
     { label: 'Education Level', value: client.educationLevel || 'N/A' },
     { label: 'Professional Qualification', value: client.professionalQualification || 'N/A' },
+    { label: 'Occupation', value: client.occupation || 'N/A' }, // NEW
     { label: 'Client Type', value: client.clientType || 'Not set' },
+    { label: 'Cash Flow Status', value: client.cashFlowStatus ? (
+      <span className={`px-2 py-1 rounded-full text-xs font-semibold inline-block ${
+        client.cashFlowStatus === 'positive' ? 'bg-green-100 text-green-800' :
+        client.cashFlowStatus === 'negative' ? 'bg-red-100 text-red-800' :
+        'bg-yellow-100 text-yellow-800'
+      }`}>
+        {client.cashFlowStatus.charAt(0).toUpperCase() + client.cashFlowStatus.slice(1)}
+      </span>
+    ) : 'N/A' }, // NEW
+    { label: 'Active Income', value: client.activeIncome ? `₹${client.activeIncome.toLocaleString()}` : 'N/A' }, // NEW
+    { label: 'Passive Income', value: client.passiveIncome ? `₹${client.passiveIncome.toLocaleString()}` : 'N/A' }, // NEW
     { label: 'Debt/Loan Amount', value: client.debtLoanAmount ?? 'N/A' },
     { label: 'Amount for Investments', value: client.investmentAmount ?? 'N/A' },
     { label: 'Income Type/s', value: incomeTypesDisplay },

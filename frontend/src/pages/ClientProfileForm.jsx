@@ -11,233 +11,169 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
   const { client, updateClient } = useClientAuth();
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(true);
-
-  // Form state
   const [formData, setFormData] = useState({
-    // Personal Info
+    // Personal
+    name: '',
+    phone: '',
+    preferredContactTime: '',
     age: '',
+    // Education & Occupation
     educationLevel: '',
     professionalQualification: '',
     occupation: '', // NEW
     clientType: 'Retail',
-    
-    // Income & Assets
+    // Financial
+    debtLoanAmount: '',
+    investmentAmount: '',
+    incomeTypes: [],
+    annualIncome: '',
     activeIncome: '', // NEW
     passiveIncome: '', // NEW
-    investmentAmount: '',
     totalNetWorth: '',
-    debtLoanAmount: '',
-    
-    // Cash Flow (NEW)
-    cashFlowStatus: 'Positive',
-    
-    // Asset Allocation
+    cashFlowStatus: '', // NEW
+    // Assets
     assets: {
       realEstate: '',
       equity: '',
       alternatives: '',
       fixedIncomeAndCash: ''
-    },
-    
-    // Income Types
-    incomeTypes: []
+    }
   });
 
-  const [incomeTypeInput, setIncomeTypeInput] = useState('');
-
-  // Education Level options (UPDATED)
+  // Updated education options
   const educationOptions = [
     'Primary School',
-    'Secondary School',
-    'Undergraduate'
+    'Secondary School', 
+    'Undergraduate',
+    'Graduate',
+    'Post Graduate',
+    'Doctorate',
+    'Other'
   ];
-
-  // Cash Flow Status options (NEW)
+  
+  const incomeTypeOptions = ['Salary', 'Business', 'Investments', 'Rental', 'Pension', 'Other'];
+  
+  // Cash flow status options
   const cashFlowOptions = [
-    'Positive',
-    'Negative',
-    'Neutral'
+    { value: 'positive', label: '💰 Positive' },
+    { value: 'neutral', label: '⚖️ Neutral' },
+    { value: 'negative', label: '📉 Negative' }
   ];
 
-  // Client Type options
-  const clientTypeOptions = [
-    'Retail',
-    'Corporate'
-  ];
-
-  // Occupation options (NEW)
-  const occupationOptions = [
-    'Consultant',
-    'Mechanical Engineer',
-    'Software Engineer',
-    'Teacher',
-    'Project Manager',
-    'Sales Executive',
-    'Business Owner',
-    'Doctor',
-    'Lawyer',
-    'Accountant',
-    'Architect',
-    'Civil Engineer',
-    'Electrical Engineer',
-    'IT Professional',
-    'Marketing Professional',
-    'Financial Analyst',
-    'HR Professional',
-    'Operations Manager',
-    'Entrepreneur',
-    'Student',
-    'Retired',
-    'Other'
-  ];
-
-  // Income Types options
-  const incomeTypeOptions = [
-    'Salary',
-    'Salary & Bonus',
-    'Business',
-    'Business Income',
-    'Daily Wage',
-    'No Income',
-    'Investment Income',
-    'Rental Income',
-    'Pension',
-    'Freelance',
-    'Commission',
-    'Dividend Income',
-    'Interest Income',
-    'Capital Gains',
-    'Royalty Income',
-    'Other'
-  ];
-
-  // Load existing profile data for edit mode
   useEffect(() => {
-    const loadProfile = async () => {
-      if (mode === 'edit' && client) {
-        try {
-          const response = await getClientProfile();
-          const data = response.data || response;
-          
-          setFormData({
-            age: data.age || '',
-            educationLevel: data.educationLevel || '',
-            professionalQualification: data.professionalQualification || '',
-            occupation: data.occupation || '', // NEW
-            clientType: data.clientType || 'Retail',
-            activeIncome: data.activeIncome || '', // NEW
-            passiveIncome: data.passiveIncome || '', // NEW
-            investmentAmount: data.investmentAmount || '',
-            totalNetWorth: data.totalNetWorth || '',
-            debtLoanAmount: data.debtLoanAmount || '',
-            cashFlowStatus: data.cashFlowStatus || 'Positive', // NEW
-            assets: {
-              realEstate: data.assetRealEstate || '',
-              equity: data.assetEquity || '',
-              alternatives: data.assetAlternatives || '',
-              fixedIncomeAndCash: data.assetFixedIncomeAndCash || ''
-            },
-            incomeTypes: data.incomeTypes || []
-          });
-        } catch (error) {
-          console.error('Error loading profile:', error);
-          toast.error('Failed to load profile data');
-        }
-      }
-      setFetching(false);
-    };
-
     loadProfile();
-  }, [mode, client]);
+  }, []);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  const handleAssetChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      assets: {
-        ...prev.assets,
-        [name]: value
+  const loadProfile = async () => {
+    try {
+      const data = await getClientProfile();
+      if (data) {
+        setFormData({
+          name: data.name || '',
+          phone: data.phone || '',
+          preferredContactTime: data.preferredContactTime || '',
+          age: data.age || '',
+          educationLevel: data.educationLevel || '',
+          professionalQualification: data.professionalQualification || '',
+          occupation: data.occupation || '', // NEW
+          clientType: data.clientType || 'Retail',
+          debtLoanAmount: data.debtLoanAmount || '',
+          investmentAmount: data.investmentAmount || '',
+          incomeTypes: data.incomeTypes || [],
+          annualIncome: data.annualIncome || '',
+          activeIncome: data.activeIncome || '', // NEW
+          passiveIncome: data.passiveIncome || '', // NEW
+          totalNetWorth: data.totalNetWorth || '',
+          cashFlowStatus: data.cashFlowStatus || '', // NEW
+          assets: {
+            realEstate: data.assets?.realEstate || '',
+            equity: data.assets?.equity || '',
+            alternatives: data.assets?.alternatives || '',
+            fixedIncomeAndCash: data.assets?.fixedIncomeAndCash || ''
+          }
+        });
       }
-    }));
-  };
-
-  const handleAddIncomeType = () => {
-    if (incomeTypeInput && !formData.incomeTypes.includes(incomeTypeInput)) {
-      setFormData(prev => ({
-        ...prev,
-        incomeTypes: [...prev.incomeTypes, incomeTypeInput]
-      }));
-      setIncomeTypeInput('');
+    } catch (error) {
+      console.error('Error loading profile:', error);
+      toast.error('Failed to load profile data');
+    } finally {
+      setFetching(false);
     }
   };
 
-  const handleRemoveIncomeType = (type) => {
-    setFormData(prev => ({
-      ...prev,
-      incomeTypes: prev.incomeTypes.filter(t => t !== type)
-    }));
+  const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    
+    if (name.includes('.')) {
+      const [parent, child] = name.split('.');
+      setFormData(prev => ({
+        ...prev,
+        [parent]: {
+          ...prev[parent],
+          [child]: value
+        }
+      }));
+    } else if (type === 'checkbox') {
+      setFormData(prev => ({
+        ...prev,
+        incomeTypes: checked 
+          ? [...prev.incomeTypes, value]
+          : prev.incomeTypes.filter(item => item !== value)
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        [name]: value
+      }));
+    }
   };
 
   const validateForm = () => {
-    const {
-      age, educationLevel, clientType,
-      activeIncome, passiveIncome, investmentAmount, totalNetWorth,
-      assets, cashFlowStatus
-    } = formData;
+    // For edit mode, only validate what's filled
+    if (mode === 'edit') {
+      return true;
+    }
 
-    if (!age || age < 18 || age > 120) {
-      toast.error('Please enter a valid age between 18 and 120');
+    // For complete mode, validate all required fields
+    const required = [
+      'age', 'educationLevel', 'clientType', 
+      'investmentAmount', 'totalNetWorth', 'cashFlowStatus'
+    ];
+    
+    for (let field of required) {
+      if (!formData[field]) {
+        toast.error(`Please fill in ${field.replace(/([A-Z])/g, ' $1').toLowerCase()}`);
+        return false;
+      }
+    }
+
+    // PAN and Aadhar are required for complete mode
+    if (!formData.panCardNumber) {
+      toast.error('PAN Card number is required');
+      return false;
+    }
+    if (!formData.aadharNumber) {
+      toast.error('Aadhar number is required');
       return false;
     }
 
-    if (!educationLevel) {
-      toast.error('Please select your education level');
+    // Age validation
+    if (parseInt(formData.age) < 18 || parseInt(formData.age) > 120) {
+      toast.error('Age must be between 18 and 120');
       return false;
     }
 
-    if (!clientType) {
-      toast.error('Please select client type');
+    // PAN validation
+    const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
+    if (!panRegex.test(formData.panCardNumber.toUpperCase())) {
+      toast.error('Please enter a valid PAN card number (e.g., ABCDE1234F)');
       return false;
     }
 
-    if (!activeIncome || parseFloat(activeIncome) < 0) {
-      toast.error('Please enter a valid active income');
-      return false;
-    }
-
-    if (!passiveIncome || parseFloat(passiveIncome) < 0) {
-      toast.error('Please enter a valid passive income');
-      return false;
-    }
-
-    if (!investmentAmount || parseFloat(investmentAmount) < 0) {
-      toast.error('Please enter a valid investment amount');
-      return false;
-    }
-
-    if (!totalNetWorth || parseFloat(totalNetWorth) < 0) {
-      toast.error('Please enter a valid net worth');
-      return false;
-    }
-
-    if (!cashFlowStatus) {
-      toast.error('Please select cash flow status');
-      return false;
-    }
-
-    const totalAssets = Object.values(assets).reduce(
-      (sum, val) => sum + (parseFloat(val) || 0), 0
-    );
-    if (totalAssets === 0) {
-      toast.error('Please enter at least one asset value');
+    // Aadhar validation
+    const aadharRegex = /^[0-9]{12}$/;
+    if (!aadharRegex.test(formData.aadharNumber)) {
+      toast.error('Please enter a valid 12-digit Aadhar number');
       return false;
     }
 
@@ -248,55 +184,46 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
     e.preventDefault();
     
     if (!validateForm()) return;
-
+    
     setLoading(true);
-    try {
-      const {
-        age, educationLevel, professionalQualification,
-        occupation, clientType, activeIncome, passiveIncome,
-        investmentAmount, totalNetWorth, debtLoanAmount,
-        cashFlowStatus, assets, incomeTypes
-      } = formData;
 
-      const payload = {
-        age: parseInt(age),
-        educationLevel,
-        professionalQualification: professionalQualification || null,
-        occupation: occupation || null, // NEW
-        clientType,
-        activeIncome: parseFloat(activeIncome) || 0, // NEW
-        passiveIncome: parseFloat(passiveIncome) || 0, // NEW
-        investmentAmount: parseFloat(investmentAmount) || 0,
-        totalNetWorth: parseFloat(totalNetWorth) || 0,
-        debtLoanAmount: parseFloat(debtLoanAmount) || 0,
-        cashFlowStatus, // NEW
+    try {
+      const submitData = {
+        ...formData,
+        age: parseInt(formData.age) || null,
+        panCardNumber: formData.panCardNumber?.toUpperCase(),
+        debtLoanAmount: parseFloat(formData.debtLoanAmount) || 0,
+        investmentAmount: parseFloat(formData.investmentAmount) || 0,
+        annualIncome: parseFloat(formData.annualIncome) || 0,
+        activeIncome: parseFloat(formData.activeIncome) || 0, // NEW
+        passiveIncome: parseFloat(formData.passiveIncome) || 0, // NEW
+        totalNetWorth: parseFloat(formData.totalNetWorth) || 0,
         assets: {
-          realEstate: parseFloat(assets.realEstate) || 0,
-          equity: parseFloat(assets.equity) || 0,
-          alternatives: parseFloat(assets.alternatives) || 0,
-          fixedIncomeAndCash: parseFloat(assets.fixedIncomeAndCash) || 0
-        },
-        incomeTypes
+          realEstate: parseFloat(formData.assets.realEstate) || 0,
+          equity: parseFloat(formData.assets.equity) || 0,
+          alternatives: parseFloat(formData.assets.alternatives) || 0,
+          fixedIncomeAndCash: parseFloat(formData.assets.fixedIncomeAndCash) || 0
+        }
       };
 
       let response;
       if (mode === 'complete') {
-        response = await completeClientProfile(payload);
+        response = await completeClientProfile(submitData);
         toast.success('Profile completed successfully!');
       } else {
-        response = await updateClientProfile(payload);
+        response = await updateClientProfile(submitData);
         toast.success('Profile updated successfully!');
       }
 
       // Update client context
-      if (response && response.data) {
+      if (response.data) {
         updateClient(response.data);
       }
 
-      // Navigate to dashboard
+      // Navigate back to dashboard
       navigate('/client-dashboard');
     } catch (error) {
-      console.error('Error saving profile:', error);
+      console.error('Profile submission error:', error);
       toast.error(error.response?.data?.message || 'Failed to save profile');
     } finally {
       setLoading(false);
@@ -318,409 +245,434 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
     );
   }
 
-  const isEditMode = mode === 'edit';
-  const title = isEditMode ? 'Edit Profile' : 'Complete Your Profile';
-  const subtitle = isEditMode 
-    ? 'Update your financial information' 
-    : 'Please provide your financial details to complete your profile';
+  const isCompleteMode = mode === 'complete';
+  const title = isCompleteMode ? 'Complete Your Profile' : 'Edit Profile';
+  const subtitle = isCompleteMode 
+    ? 'Fill in your financial details to complete your profile' 
+    : 'Update your personal and financial information';
 
   return (
     <>
       <Navbar />
-      <div className="min-h-screen bg-gray-50 pt-[80px] pb-12">
+      <div className="min-h-screen bg-gray-50 pt-20 pb-12">
         <div className="container-custom max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-white rounded-2xl shadow-lg overflow-hidden">
-            {/* Header */}
-            <div className="bg-gradient-to-r from-primary-dark to-primary-dark/90 px-6 py-8 md:px-8">
-              <h1 className="text-2xl md:text-3xl font-extrabold text-white">
+          <div className="bg-white rounded-2xl shadow-xl p-6 md:p-10">
+            <div className="text-center mb-8">
+              <h1 className="text-3xl md:text-4xl font-extrabold text-primary-dark">
                 {title}
               </h1>
-              <p className="text-gray-300 mt-1 text-sm">{subtitle}</p>
+              <p className="text-text-muted mt-2">{subtitle}</p>
             </div>
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-8">
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Client Type Selection - Only in complete mode */}
+              {isCompleteMode && (
+                <div className="bg-primary-dark/5 rounded-xl p-6">
+                  <label className="block text-sm font-semibold text-primary-dark mb-3">
+                    I am a * 
+                  </label>
+                  <div className="flex gap-4 flex-wrap">
+                    {['Retail', 'Corporate'].map((type) => (
+                      <label key={type} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="clientType"
+                          value={type}
+                          checked={formData.clientType === type}
+                          onChange={handleChange}
+                          className="w-4 h-4 text-primary-light"
+                        />
+                        <span className="font-medium">{type} Client</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Personal Information */}
-              <div>
-                <h2 className="text-lg font-bold text-primary-dark mb-4 flex items-center gap-2">
-                  <span className="text-2xl">👤</span>
-                  Personal Information
-                </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="Enter your full name"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Phone Number *
+                  </label>
+                  <input
+                    type="tel"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="9876543210"
+                    maxLength="10"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Preferred Contact Time
+                  </label>
+                  <input
+                    type="text"
+                    name="preferredContactTime"
+                    value={formData.preferredContactTime}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="e.g., Weekday evenings"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Age {isCompleteMode && '*'}
+                  </label>
+                  <input
+                    type="number"
+                    name="age"
+                    value={formData.age}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="Enter your age"
+                    min="18"
+                    max="120"
+                    required={isCompleteMode}
+                  />
+                </div>
+              </div>
+
+              {/* PAN & Aadhar - Only in complete mode */}
+              {isCompleteMode && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Age <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      name="age"
-                      value={formData.age}
-                      onChange={handleChange}
-                      min="18"
-                      max="120"
-                      required
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                      placeholder="Enter your age"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Education Level <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="educationLevel"
-                      value={formData.educationLevel}
-                      onChange={handleChange}
-                      required
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent bg-white"
-                    >
-                      <option value="">Select education level</option>
-                      {educationOptions.map(option => (
-                        <option key={option} value={option}>{option}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Professional Qualification
+                    <label className="block text-sm font-semibold text-primary-dark mb-2">
+                      PAN Card Number *
                     </label>
                     <input
                       type="text"
-                      name="professionalQualification"
-                      value={formData.professionalQualification}
+                      name="panCardNumber"
+                      value={formData.panCardNumber || ''}
                       onChange={handleChange}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                      placeholder="e.g., MBA, PhD, CA"
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent uppercase"
+                      placeholder="ABCDE1234F"
+                      maxLength="10"
+                      required
                     />
+                    <p className="text-xs text-text-muted mt-1">🔒 Encrypted for security</p>
                   </div>
-
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Occupation <span className="text-red-500">*</span>
+                    <label className="block text-sm font-semibold text-primary-dark mb-2">
+                      Aadhar Number *
                     </label>
-                    <select
-                      name="occupation"
-                      value={formData.occupation}
+                    <input
+                      type="text"
+                      name="aadharNumber"
+                      value={formData.aadharNumber || ''}
                       onChange={handleChange}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                      placeholder="Enter 12-digit Aadhar number"
+                      maxLength="12"
                       required
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent bg-white"
-                    >
-                      <option value="">Select occupation</option>
-                      {occupationOptions.map(option => (
-                        <option key={option} value={option}>{option}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Client Type <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="clientType"
-                      value={formData.clientType}
-                      onChange={handleChange}
-                      required
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent bg-white"
-                    >
-                      {clientTypeOptions.map(option => (
-                        <option key={option} value={option}>{option}</option>
-                      ))}
-                    </select>
+                    />
+                    <p className="text-xs text-text-muted mt-1">🔒 Encrypted for security</p>
                   </div>
                 </div>
-              </div>
+              )}
 
-              {/* Income & Financials */}
-              <div>
-                <h2 className="text-lg font-bold text-primary-dark mb-4 flex items-center gap-2">
-                  <span className="text-2xl">💰</span>
-                  Income & Financials
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Active Income (Annual) <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="activeIncome"
-                        value={formData.activeIncome}
-                        onChange={handleChange}
-                        min="0"
-                        step="1000"
-                        required
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 500000"
-                      />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">Annual active income from salary, business, etc.</p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Passive Income (Annual) <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="passiveIncome"
-                        value={formData.passiveIncome}
-                        onChange={handleChange}
-                        min="0"
-                        step="1000"
-                        required
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 50000"
-                      />
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">Annual passive income from investments, rentals, etc.</p>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Investment Amount <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="investmentAmount"
-                        value={formData.investmentAmount}
-                        onChange={handleChange}
-                        min="0"
-                        step="1000"
-                        required
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 1000000"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Total Net Worth <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="totalNetWorth"
-                        value={formData.totalNetWorth}
-                        onChange={handleChange}
-                        min="0"
-                        step="1000"
-                        required
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 5000000"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Debt/Loan Amount
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="debtLoanAmount"
-                        value={formData.debtLoanAmount}
-                        onChange={handleChange}
-                        min="0"
-                        step="1000"
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 500000"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Cash Flow Status <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      name="cashFlowStatus"
-                      value={formData.cashFlowStatus}
-                      onChange={handleChange}
-                      required
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent bg-white"
-                    >
-                      {cashFlowOptions.map(option => (
-                        <option key={option} value={option}>{option}</option>
-                      ))}
-                    </select>
-                  </div>
+              {/* Education, Occupation & Professional */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Education Level {isCompleteMode && '*'}
+                  </label>
+                  <select
+                    name="educationLevel"
+                    value={formData.educationLevel}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    required={isCompleteMode}
+                  >
+                    <option value="">Select education level</option>
+                    {educationOptions.map(opt => (
+                      <option key={opt} value={opt}>{opt}</option>
+                    ))}
+                  </select>
                 </div>
-              </div>
-
-              {/* Asset Allocation */}
-              <div>
-                <h2 className="text-lg font-bold text-primary-dark mb-4 flex items-center gap-2">
-                  <span className="text-2xl">📊</span>
-                  Asset Allocation
-                </h2>
-                <p className="text-sm text-gray-500 mb-4">
-                  Please provide your current asset allocation across different categories
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Real Estate
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="realEstate"
-                        value={formData.assets.realEstate}
-                        onChange={handleAssetChange}
-                        min="0"
-                        step="1000"
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 1000000"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Equity
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="equity"
-                        value={formData.assets.equity}
-                        onChange={handleAssetChange}
-                        min="0"
-                        step="1000"
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 500000"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Alternatives
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="alternatives"
-                        value={formData.assets.alternatives}
-                        onChange={handleAssetChange}
-                        min="0"
-                        step="1000"
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 200000"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Fixed Income & Cash
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2 text-gray-500">₹</span>
-                      <input
-                        type="number"
-                        name="fixedIncomeAndCash"
-                        value={formData.assets.fixedIncomeAndCash}
-                        onChange={handleAssetChange}
-                        min="0"
-                        step="1000"
-                        className="w-full pl-8 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                        placeholder="e.g., 300000"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Income Types */}
-              <div>
-                <h2 className="text-lg font-bold text-primary-dark mb-4 flex items-center gap-2">
-                  <span className="text-2xl">📋</span>
-                  Income Types
-                </h2>
-                <p className="text-sm text-gray-500 mb-4">
-                  Select the types of income you receive
-                </p>
-                <div className="flex flex-wrap gap-2 mb-3">
-                  {formData.incomeTypes.map(type => (
-                    <span
-                      key={type}
-                      className="inline-flex items-center gap-1 px-3 py-1 bg-primary-light/20 text-primary-dark rounded-full text-sm"
-                    >
-                      {type}
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveIncomeType(type)}
-                        className="hover:text-red-500 transition-colors"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-                <div className="flex gap-2">
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Occupation {isCompleteMode && '*'}
+                  </label>
                   <input
                     type="text"
-                    value={incomeTypeInput}
-                    onChange={(e) => setIncomeTypeInput(e.target.value)}
-                    placeholder="Type income source"
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    list="incomeTypeOptions"
+                    name="occupation"
+                    value={formData.occupation}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="e.g., Software Engineer, Business Owner, Doctor"
+                    required={isCompleteMode}
                   />
-                  <datalist id="incomeTypeOptions">
-                    {incomeTypeOptions.map(option => (
-                      <option key={option} value={option} />
-                    ))}
-                  </datalist>
-                  <button
-                    type="button"
-                    onClick={handleAddIncomeType}
-                    className="px-4 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors"
-                  >
-                    Add
-                  </button>
                 </div>
               </div>
 
-              {/* Form Actions */}
-              <div className="flex gap-4 pt-4 border-t border-gray-200">
+              <div>
+                <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  Professional Qualification
+                </label>
+                <input
+                  type="text"
+                  name="professionalQualification"
+                  value={formData.professionalQualification}
+                  onChange={handleChange}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                  placeholder="e.g., CA, MBA, B.Tech"
+                />
+              </div>
+
+              {/* Financial Information */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Debt/Loan Amount (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="debtLoanAmount"
+                    value={formData.debtLoanAmount}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="0"
+                    min="0"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Amount for Investments (₹) {isCompleteMode && '*'}
+                  </label>
+                  <input
+                    type="number"
+                    name="investmentAmount"
+                    value={formData.investmentAmount}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="Enter investment amount"
+                    min="0"
+                    required={isCompleteMode}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  Income Type/s
+                </label>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {incomeTypeOptions.map(type => (
+                    <label key={type} className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        value={type}
+                        checked={formData.incomeTypes.includes(type)}
+                        onChange={handleChange}
+                        className="w-4 h-4 text-primary-light rounded"
+                      />
+                      <span className="text-sm">{type}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Income Split: Active and Passive */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Active Income (₹) {isCompleteMode && '*'}
+                  </label>
+                  <input
+                    type="number"
+                    name="activeIncome"
+                    value={formData.activeIncome}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="Salary, business income"
+                    min="0"
+                    required={isCompleteMode}
+                  />
+                  <p className="text-xs text-text-muted mt-1">💼 Salary, business, freelance income</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Passive Income (₹) {isCompleteMode && '*'}
+                  </label>
+                  <input
+                    type="number"
+                    name="passiveIncome"
+                    value={formData.passiveIncome}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    placeholder="Rental, investment income"
+                    min="0"
+                    required={isCompleteMode}
+                  />
+                  <p className="text-xs text-text-muted mt-1">🏠 Rent, investments, pension</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    Total Annual Income
+                  </label>
+                  <input
+                    type="number"
+                    name="annualIncome"
+                    value={formData.annualIncome}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent bg-gray-100"
+                    placeholder="Auto-calculated"
+                    readOnly
+                  />
+                  <p className="text-xs text-text-muted mt-1">📊 Active + Passive income</p>
+                </div>
+              </div>
+
+              {/* Cash Flow Status */}
+              <div>
+                <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  Cash Flow Status {isCompleteMode && '*'}
+                </label>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {cashFlowOptions.map(option => (
+                    <label key={option.value} className="flex items-center gap-2 cursor-pointer p-3 border rounded-lg hover:bg-gray-50 transition-colors">
+                      <input
+                        type="radio"
+                        name="cashFlowStatus"
+                        value={option.value}
+                        checked={formData.cashFlowStatus === option.value}
+                        onChange={handleChange}
+                        className="w-4 h-4 text-primary-light"
+                        required={isCompleteMode}
+                      />
+                      <span className="text-sm">{option.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-text-muted mt-2">
+                  💰 Positive: Income &gt; Expenses • Neutral: Income ≈ Expenses • Negative: Income &lt; Expenses
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  Total Net Worth (₹) {isCompleteMode && '*'}
+                </label>
+                <input
+                  type="number"
+                  name="totalNetWorth"
+                  value={formData.totalNetWorth}
+                  onChange={handleChange}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                  placeholder="Enter total net worth"
+                  min="0"
+                  required={isCompleteMode}
+                />
+              </div>
+
+              {/* Asset Classes */}
+              <div className="bg-gray-50 rounded-xl p-6">
+                <h3 className="text-lg font-bold text-primary-dark mb-4">Asset Allocation</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-semibold text-primary-dark mb-2">
+                      Real Estate (₹)
+                    </label>
+                    <input
+                      type="number"
+                      name="assets.realEstate"
+                      value={formData.assets.realEstate}
+                      onChange={handleChange}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                      placeholder="0"
+                      min="0"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-primary-dark mb-2">
+                      Equity (₹)
+                    </label>
+                    <input
+                      type="number"
+                      name="assets.equity"
+                      value={formData.assets.equity}
+                      onChange={handleChange}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                      placeholder="0"
+                      min="0"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-primary-dark mb-2">
+                      Alternatives (₹)
+                    </label>
+                    <input
+                      type="number"
+                      name="assets.alternatives"
+                      value={formData.assets.alternatives}
+                      onChange={handleChange}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                      placeholder="0"
+                      min="0"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-primary-dark mb-2">
+                      Fixed Income & Cash (₹)
+                    </label>
+                    <input
+                      type="number"
+                      name="assets.fixedIncomeAndCash"
+                      value={formData.assets.fixedIncomeAndCash}
+                      onChange={handleChange}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                      placeholder="0"
+                      min="0"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Submit Button */}
+              <div className="flex gap-4 flex-wrap">
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex-1 px-6 py-3 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 bg-primary-light text-primary-dark font-bold py-4 px-8 rounded-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {loading ? (
                     <span className="flex items-center justify-center gap-2">
-                      <svg className="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                       </svg>
                       Saving...
                     </span>
                   ) : (
-                    isEditMode ? 'Update Profile' : 'Complete Profile'
+                    isCompleteMode ? 'Complete Profile' : 'Update Profile'
                   )}
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('/client-dashboard')}
-                  className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
+                  className="flex-1 bg-gray-200 text-primary-dark font-bold py-4 px-8 rounded-lg hover:bg-gray-300 transition-all duration-300"
                 >
                   Cancel
                 </button>

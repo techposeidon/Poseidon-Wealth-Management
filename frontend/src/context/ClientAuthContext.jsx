@@ -23,26 +23,41 @@ export const ClientAuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
+    // ✅ Check if client user exists in localStorage
+    const storedUser = localStorage.getItem('clientUser');
+    if (storedUser) {
+      try {
+        const parsedUser = JSON.parse(storedUser);
+        setClient(parsedUser);
+        setIsAuthenticated(true);
+        setLoading(false);
+        return;
+      } catch (error) {
+        console.error('Error parsing client user:', error);
+        localStorage.removeItem('clientUser');
+      }
+    }
     checkAuth();
   }, []);
 
   const checkAuth = async () => {
     try {
       const data = await getClientProfile();
-      // The API returns { success: true, data: {...} }
       if (data && data.data) {
+        localStorage.setItem('clientUser', JSON.stringify(data.data));
         setClient(data.data);
         setIsAuthenticated(true);
       } else if (data && data.id) {
-        // Handle case where API returns user directly
+        localStorage.setItem('clientUser', JSON.stringify(data));
         setClient(data);
         setIsAuthenticated(true);
       } else {
+        localStorage.removeItem('clientUser');
         setClient(null);
         setIsAuthenticated(false);
       }
     } catch (error) {
-      // Not authenticated or error
+      localStorage.removeItem('clientUser');
       setClient(null);
       setIsAuthenticated(false);
     } finally {
@@ -50,18 +65,21 @@ export const ClientAuthProvider = ({ children }) => {
     }
   };
 
-  // For unified login - accepts user data from API response
   const login = (userData) => {
-    setClient(userData);
-    setIsAuthenticated(true);
-    toast.success('Client login successful!');
+    if (userData) {
+      localStorage.setItem('clientUser', JSON.stringify(userData));
+      setClient(userData);
+      setIsAuthenticated(true);
+      toast.success('Client login successful!');
+    }
   };
 
   const clientLogin = async (email, password) => {
     try {
       const data = await apiClientLogin(email, password);
-      // API returns { user: {...} }
+      
       if (data && data.user) {
+        localStorage.setItem('clientUser', JSON.stringify(data.user));
         setClient(data.user);
         setIsAuthenticated(true);
         toast.success('Client login successful!');
@@ -69,6 +87,7 @@ export const ClientAuthProvider = ({ children }) => {
       }
       throw new Error('Invalid response from server');
     } catch (error) {
+      console.error('❌ clientLogin error:', error);
       toast.error(error.response?.data?.message || 'Login failed');
       throw error;
     }
@@ -88,33 +107,36 @@ export const ClientAuthProvider = ({ children }) => {
   const clientLogout = async () => {
     try {
       await apiClientLogout();
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      localStorage.removeItem('clientUser');
+      localStorage.removeItem('clientToken');
+      localStorage.removeItem('refreshToken');
       setClient(null);
       setIsAuthenticated(false);
       toast.success('Logged out successfully');
-    } catch (error) {
-      console.error('Logout error:', error);
-      // Still clear local state even if API call fails
-      setClient(null);
-      setIsAuthenticated(false);
-      toast.error('Logout failed, but local session cleared');
     }
   };
 
   const updateClient = (updatedData) => {
-    setClient(prev => ({ ...prev, ...updatedData }));
+    setClient(prev => {
+      const updated = { ...prev, ...updatedData };
+      localStorage.setItem('clientUser', JSON.stringify(updated));
+      return updated;
+    });
   };
 
   const value = {
     client,
     loading,
     isAuthenticated,
-    login, // For unified login
+    login,
     clientLogin,
     clientRegister,
     clientLogout,
     checkAuth,
     updateClient,
-    // Aliases for backward compatibility
     user: client,
     logout: clientLogout,
     setUser: setClient,
