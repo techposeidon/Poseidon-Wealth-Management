@@ -682,6 +682,30 @@ const sessionTimeout = (req, res, next) => {
 
 // ============ ADMIN AUTH ROUTES ============
 
+// Add this after your middleware setup but before your other routes
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'Poseidon Wealth Planners API is running',
+    version: '1.0.0',
+    endpoints: {
+      health: '/health',
+      auth: '/api/auth',
+      clients: '/api/clients',
+      leads: '/api/leads'
+    }
+  });
+});
+
+// Also add a health check endpoint if you don't have one
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime()
+  });
+});
+
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, email, password } = req.body;
