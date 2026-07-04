@@ -6,7 +6,7 @@ services:
     repo: https://github.com/techposeidon/New-website
     plan: starter
     rootDir: backend
-    buildCommand: npm install
+    buildCommand: npm install && npm run build
     startCommand: npm start
     envVars:
       - key: NODE_ENV

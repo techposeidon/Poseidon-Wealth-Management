@@ -8,7 +8,9 @@
     "dev": "nodemon server.js",
     "prod": "NODE_ENV=production node server.js",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "seed": "node scripts/seed.js"
+    "seed": "node scripts/seed.js",
+    "build": "npm rebuild better-sqlite3",
+    "postinstall": "npm rebuild better-sqlite3"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
