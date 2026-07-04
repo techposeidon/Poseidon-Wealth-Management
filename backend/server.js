@@ -88,6 +88,41 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(xss());
 app.use(compression());
 
+const allowedOrigins = [
+  'https://planposideonfinal-mkhn.vercel.app',
+  'https://planposideonfinal-mkhn-jzo8mbwvu-bhavya-luhanas-projects.vercel.app',
+  'https://planposideonfinal-mkhn-git-*.*.vercel.app', 
+  'http://localhost:5173',
+  'http://localhost:3000'
+];
+
+const corsOptions = {
+  origin: function (origin, callback) {
+    // Allow requests with no origin (like mobile apps or curl requests)
+    if (!origin) return callback(null, true);
+    
+    // Check if origin matches any allowed pattern
+    const isAllowed = allowedOrigins.some(allowed => {
+      // Handle wildcard patterns for Vercel preview URLs
+      if (allowed.includes('*')) {
+        const pattern = allowed.replace(/\*/g, '.*');
+        return new RegExp(pattern).test(origin);
+      }
+      return allowed === origin;
+    });
+    
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+  optionsSuccessStatus: 200
+};
+
+app.use(cors(corsOptions));
+
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
   credentials: true,
