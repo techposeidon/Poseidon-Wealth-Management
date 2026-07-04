@@ -2,8 +2,12 @@ services:
   - type: web
     name: poseidon-backend
     runtime: node
-    repo: https://github.com/your-username/your-repo
+    repo: https://github.com/techposeidon/New-website
     plan: starter
+    # If your backend is in a subfolder, uncomment and set:
+    # rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
     envVars:
       - key: NODE_ENV
         value: production
@@ -13,5 +17,19 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
       - key: CORS_ORIGIN
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
         sync: false
