@@ -91,6 +91,7 @@ app.use(compression());
 const allowedOrigins = [
   'https://planposideonfinal-mkhn.vercel.app',
   'https://planposideonfinal-mkhn-jzo8mbwvu-bhavya-luhanas-projects.vercel.app',
+  'https://planposideonfinal-mkhn-1jtj8jgjl-bhavya-luhanas-projects.vercel.app',
   'https://planposideonfinal-mkhn-git-*.*.vercel.app', 
   'http://localhost:5173',
   'http://localhost:3000'
@@ -99,38 +100,37 @@ const allowedOrigins = [
 const corsOptions = {
   origin: function (origin, callback) {
     // Allow requests with no origin (like mobile apps or curl requests)
-    if (!origin) return callback(null, true);
-    
-    // Check if origin matches any allowed pattern
-    const isAllowed = allowedOrigins.some(allowed => {
-      // Handle wildcard patterns for Vercel preview URLs
-      if (allowed.includes('*')) {
-        const pattern = allowed.replace(/\*/g, '.*');
-        return new RegExp(pattern).test(origin);
-      }
-      return allowed === origin;
-    });
-    
-    if (isAllowed) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
+    if (!origin) {
+      return callback(null, true);
     }
+
+    // Allow all Vercel URLs (production and preview deployments)
+    if (origin.match(/^https:\/\/.*\.vercel\.app$/)) {
+      return callback(null, true);
+    }
+
+    // Allow localhost for development
+    if (origin.match(/^http:\/\/localhost:\d+$/)) {
+      return callback(null, true);
+    }
+
+    // Allow your specific production domain (optional)
+    if (origin === 'https://planposideonfinal-mkhn.vercel.app') {
+      return callback(null, true);
+    }
+
+    // If none of the above match, block the request
+    callback(new Error('CORS not allowed for this origin'));
   },
   credentials: true,
-  optionsSuccessStatus: 200
-};
-
-app.use(cors(corsOptions));
-
-app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
-  credentials: true,
+  optionsSuccessStatus: 200,
   methods: ['GET', 'POST', 'PUT', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   exposedHeaders: ['Content-Range', 'X-Content-Range'],
-  maxAge: 600,
-}));
+  maxAge: 600
+};
+
+app.use(cors(corsOptions));
 app.use(cookieParser());
 
 // ============ ENCRYPTION SETUP ============
@@ -856,7 +856,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 
     stmts.setResetToken.run(resetToken, resetTokenExpiry, user.id);
 
-    const resetUrl = `${process.env.RESET_PASSWORD_URL_BASE || 'http://localhost:5173/reset-password'}?token=${resetToken}`;
+    const resetUrl = `${process.env.RESET_PASSWORD_URL_BASE || 'https://planposideonfinal-mkhn-1jtj8jgjl-bhavya-luhanas-projects.vercel.app/reset-password'}?token=${resetToken}`;
 
     try {
       await sendPasswordResetEmail(user.email, resetUrl);
