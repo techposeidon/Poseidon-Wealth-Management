@@ -5,6 +5,26 @@ import { getAllClients, deleteClient, approveLead, exportClientsCSV } from '../s
 import AnimatedSection from '../components/UI/AnimatedSection';
 import { generateAllClientsPDF } from '../utils/pdfGenerator';
 import { toast } from 'react-hot-toast';
+import {
+  Users,
+  UserPlus,
+  LogOut,
+  FileText,
+  Download,
+  Search,
+  Filter,
+  Eye,
+  CheckCircle,
+  Clock,
+  Calendar,
+  UserCheck,
+  Trash2,
+  ChevronRight,
+  Loader2,
+  BarChart3,
+  ShieldCheck,
+  RefreshCw
+} from 'lucide-react';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -51,7 +71,7 @@ const AdminDashboard = () => {
       try {
         await approveLead(id);
         toast.success(`${name} has been approved for registration`);
-        fetchClients(); // Refresh the list
+        fetchClients();
       } catch (error) {
         console.error('Error approving lead:', error);
         toast.error(error.response?.data?.message || 'Failed to approve lead');
@@ -77,7 +97,6 @@ const AdminDashboard = () => {
       setIsExportingCSV(true);
       const blob = await exportClientsCSV();
       
-      // Create download link
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -98,12 +117,12 @@ const AdminDashboard = () => {
 
   const getStatusColor = (status) => {
     const colors = {
-      'Pending': 'bg-yellow-100 text-yellow-800',
+      'Pending': 'bg-[#191919]/10 text-[#191919]',
       'Scheduled': 'bg-blue-100 text-blue-800',
       'Registered': 'bg-purple-100 text-purple-800',
-      'Active': 'bg-green-100 text-green-800'
+      'Active': 'bg-[#4D5324]/10 text-[#4D5324]'
     };
-    return colors[status] || 'bg-gray-100 text-gray-800';
+    return colors[status] || 'bg-[#191919]/10 text-[#191919]';
   };
 
   const getStatusBadge = (status) => {
@@ -114,6 +133,16 @@ const AdminDashboard = () => {
       'Active': '✅ Active'
     };
     return labels[status] || status;
+  };
+
+  const getStatusIcon = (status) => {
+    const icons = {
+      'Pending': Clock,
+      'Scheduled': Calendar,
+      'Registered': UserCheck,
+      'Active': CheckCircle
+    };
+    return icons[status] || Clock;
   };
 
   const filteredClients = clients.filter(client => {
@@ -139,154 +168,171 @@ const AdminDashboard = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center pt-[80px]">
+      <div className="min-h-screen flex items-center justify-center pt-[80px] bg-[#F6F6F2]">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-primary-light border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading clients...</p>
+          <div className="w-12 h-12 border-4 border-[#4D5324] border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="mt-4 font-sans text-[#191919]/60">Loading clients...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="pt-[80px] min-h-screen bg-gray-50">
-      <section className="section-pad bg-primary-dark text-white">
-        <div className="container-custom">
+    <div className="pt-[80px] min-h-screen bg-[#F6F6F2]">
+      {/* Header */}
+      <header className="bg-[#191919] text-white py-16 px-6 relative">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(77,83,36,0.1),transparent_50%)]" />
+        <div className="max-w-7xl mx-auto relative z-10">
           <div className="flex justify-between items-center flex-wrap gap-4">
             <div>
-              <AnimatedSection>
-                <h1 className="text-3xl md:text-4xl font-extrabold">Admin Dashboard</h1>
-                <p className="text-gray-300 mt-2">Manage all clients and their details</p>
-              </AnimatedSection>
+              <span className="inline-block px-3 py-1 bg-[#4D5324] text-white text-[10px] font-bold uppercase tracking-[0.2em] rounded mb-4">
+                Admin Panel
+              </span>
+              <h1 className="font-serif text-3xl md:text-4xl tracking-tight">Admin Dashboard</h1>
+              <p className="font-sans text-[#AAA] mt-2">Manage all clients and their details</p>
             </div>
-            <div className="flex gap-4 flex-wrap">
+            <div className="flex gap-3 flex-wrap">
               <button
                 onClick={handleExportAll}
-                className="px-6 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors flex items-center gap-2"
+                className="px-4 py-2.5 bg-red-600 text-white rounded-xl font-sans font-semibold text-sm hover:bg-red-700 transition-all hover:shadow-lg flex items-center gap-2"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
+                <FileText size={16} />
                 Export PDF
               </button>
               <button
                 onClick={handleExportCSV}
                 disabled={isExportingCSV}
-                className="px-6 py-2 bg-green-600 text-white rounded-lg font-semibold hover:bg-green-700 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="px-4 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold text-sm hover:bg-[#3d421e] transition-all hover:shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isExportingCSV ? (
                   <>
-                    <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
+                    <Loader2 size={16} className="animate-spin" />
                     Exporting...
                   </>
                 ) : (
                   <>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-                    </svg>
+                    <Download size={16} />
                     Export CSV
                   </>
                 )}
               </button>
               <button
                 onClick={() => navigate('/onboard')}
-                className="px-6 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors"
+                className="px-4 py-2.5 bg-white text-[#191919] rounded-xl font-sans font-semibold text-sm hover:bg-[#F6F6F2] transition-all hover:shadow-lg flex items-center gap-2"
               >
-                + Add Client
+                <UserPlus size={16} />
+                Add Client
               </button>
               <button
                 onClick={async () => {
                   await logout();
                   navigate('/admin-login');
                 }}
-                className="px-6 py-2 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
+                className="px-4 py-2.5 bg-red-600/80 text-white rounded-xl font-sans font-semibold text-sm hover:bg-red-700 transition-all hover:shadow-lg flex items-center gap-2"
               >
+                <LogOut size={16} />
                 Logout
               </button>
             </div>
           </div>
         </div>
-      </section>
+      </header>
 
-      <section className="py-12">
-        <div className="container-custom">
-          <AnimatedSection>
-            {/* Stats */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-              <div className="bg-white p-4 rounded-xl shadow-md">
-                <h3 className="text-xs font-medium text-gray-500">Total</h3>
-                <p className="text-2xl font-bold text-primary-dark">{stats.total}</p>
+      <section className="py-12 px-6">
+        <div className="max-w-7xl mx-auto">
+          {/* Stats */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mb-8">
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
+              <div className="flex items-center gap-2 mb-1">
+                <Users size={14} className="text-[#4D5324]" />
+                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Total</h3>
               </div>
-              <div className="bg-white p-4 rounded-xl shadow-md">
-                <h3 className="text-xs font-medium text-yellow-600">Pending</h3>
-                <p className="text-2xl font-bold text-yellow-600">{stats.pending}</p>
+              <p className="font-serif text-2xl text-[#191919]">{stats.total}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
+              <div className="flex items-center gap-2 mb-1">
+                <Clock size={14} className="text-yellow-600" />
+                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Pending</h3>
               </div>
-              <div className="bg-white p-4 rounded-xl shadow-md">
-                <h3 className="text-xs font-medium text-blue-600">Scheduled</h3>
-                <p className="text-2xl font-bold text-blue-600">{stats.scheduled}</p>
+              <p className="font-serif text-2xl text-yellow-600">{stats.pending}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
+              <div className="flex items-center gap-2 mb-1">
+                <Calendar size={14} className="text-blue-600" />
+                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Scheduled</h3>
               </div>
-              <div className="bg-white p-4 rounded-xl shadow-md">
-                <h3 className="text-xs font-medium text-purple-600">Registered</h3>
-                <p className="text-2xl font-bold text-purple-600">{stats.registered}</p>
+              <p className="font-serif text-2xl text-blue-600">{stats.scheduled}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
+              <div className="flex items-center gap-2 mb-1">
+                <UserCheck size={14} className="text-purple-600" />
+                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Registered</h3>
               </div>
-              <div className="bg-white p-4 rounded-xl shadow-md">
-                <h3 className="text-xs font-medium text-green-600">Active</h3>
-                <p className="text-2xl font-bold text-green-600">{stats.active}</p>
+              <p className="font-serif text-2xl text-purple-600">{stats.registered}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
+              <div className="flex items-center gap-2 mb-1">
+                <CheckCircle size={14} className="text-[#4D5324]" />
+                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Active</h3>
+              </div>
+              <p className="font-serif text-2xl text-[#4D5324]">{stats.active}</p>
+            </div>
+          </div>
+
+          {/* Search and Filter */}
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#191919]/5 mb-8">
+            <div className="flex flex-wrap gap-4">
+              <div className="flex-1 min-w-[200px] relative">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                <input
+                  type="text"
+                  placeholder="Search by name, PAN or email..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans text-sm text-[#191919] placeholder:text-[#191919]/40 focus:ring-2 focus:ring-[#4D5324] focus:border-transparent transition-all"
+                />
+              </div>
+              <div className="min-w-[150px] relative">
+                <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans text-sm text-[#191919] focus:ring-2 focus:ring-[#4D5324] focus:border-transparent transition-all appearance-none"
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="scheduled">Scheduled</option>
+                  <option value="registered">Registered</option>
+                  <option value="active">Active</option>
+                </select>
               </div>
             </div>
+          </div>
 
-            {/* Search and Filter */}
-            <div className="bg-white p-6 rounded-xl shadow-md mb-8">
-              <div className="flex flex-wrap gap-4">
-                <div className="flex-1 min-w-[200px]">
-                  <input
-                    type="text"
-                    placeholder="Search by name, PAN or email..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full p-3 border border-gray-300 rounded-lg focus:border-primary-light focus:ring-2 focus:ring-primary-light/20 transition-colors"
-                  />
-                </div>
-                <div className="min-w-[150px]">
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="w-full p-3 border border-gray-300 rounded-lg focus:border-primary-light focus:ring-2 focus:ring-primary-light/20 transition-colors bg-white"
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="pending">Pending</option>
-                    <option value="scheduled">Scheduled</option>
-                    <option value="registered">Registered</option>
-                    <option value="active">Active</option>
-                  </select>
-                </div>
-              </div>
+          {/* Client Grid */}
+          {filteredClients.length === 0 ? (
+            <div className="bg-white p-12 rounded-2xl shadow-sm border border-[#191919]/5 text-center">
+              <p className="font-sans text-[#191919]/60">No clients found.</p>
             </div>
-
-            {/* Client Grid */}
-            {filteredClients.length === 0 ? (
-              <div className="bg-white p-12 rounded-xl shadow-md text-center">
-                <p className="text-gray-500">No clients found.</p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredClients.map((client) => (
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {filteredClients.map((client) => {
+                const StatusIcon = getStatusIcon(client.status);
+                return (
                   <div
                     key={client.id}
-                    className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-xl transition-shadow"
+                    className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 overflow-hidden hover:shadow-md transition-all hover:border-[#4D5324]/20"
                   >
                     <div className="p-6">
                       <div className="flex items-start justify-between mb-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-full overflow-hidden bg-gray-200 flex-shrink-0 flex items-center justify-center text-xl text-gray-400">
-                            👤
+                          <div className="w-12 h-12 rounded-xl bg-[#4D5324]/10 flex items-center justify-center flex-shrink-0">
+                            <Users className="w-6 h-6 text-[#4D5324]" />
                           </div>
                           <div>
-                            <h3 className="font-bold text-primary-dark">{client.name}</h3>
-                            <span className={`text-xs px-2 py-1 rounded-full ${getStatusColor(client.status)}`}>
+                            <h3 className="font-serif text-lg text-[#191919]">{client.name}</h3>
+                            <span className={`inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full font-semibold ${getStatusColor(client.status)}`}>
+                              <StatusIcon size={12} />
                               {getStatusBadge(client.status)}
                             </span>
                           </div>
@@ -296,34 +342,40 @@ const AdminDashboard = () => {
                             e.stopPropagation();
                             handleDelete(client.id, client.name);
                           }}
-                          className="text-red-500 hover:text-red-700 transition-colors"
+                          className="text-[#191919]/30 hover:text-red-500 transition-colors p-1"
                         >
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </svg>
+                          <Trash2 size={18} />
                         </button>
                       </div>
 
-                      <div className="space-y-1 text-sm">
-                        <p><span className="text-gray-500">Email:</span> {client.email}</p>
-                        <p><span className="text-gray-500">Phone:</span> {client.phone}</p>
-                        <p><span className="text-gray-500">PAN:</span> {client.panCardNumber || 'Not provided'}</p>
+                      <div className="space-y-1.5 font-sans text-sm">
+                        <p><span className="text-[#191919]/40">Email:</span> <span className="text-[#191919]">{client.email}</span></p>
+                        <p><span className="text-[#191919]/40">Phone:</span> <span className="text-[#191919]">{client.phone}</span></p>
+                        <p><span className="text-[#191919]/40">PAN:</span> <span className="text-[#191919]">{client.panCardNumber || 'Not provided'}</span></p>
                         {client.status === 'Pending' && (
-                          <p className="text-xs text-yellow-600 mt-1">⏳ Awaiting approval</p>
+                          <p className="text-xs text-yellow-600 mt-1 flex items-center gap-1">
+                            <Clock size={12} /> Awaiting approval
+                          </p>
                         )}
                         {client.status === 'Scheduled' && (
-                          <p className="text-xs text-blue-600 mt-1">📅 Approved for registration</p>
+                          <p className="text-xs text-blue-600 mt-1 flex items-center gap-1">
+                            <Calendar size={12} /> Approved for registration
+                          </p>
                         )}
                         {client.status === 'Registered' && (
-                          <p className="text-xs text-purple-600 mt-1">🔐 Registered, profile pending</p>
+                          <p className="text-xs text-purple-600 mt-1 flex items-center gap-1">
+                            <UserCheck size={12} /> Registered, profile pending
+                          </p>
                         )}
                         {client.status === 'Active' && (
-                          <p className="text-xs text-green-600 mt-1">✅ Profile complete</p>
+                          <p className="text-xs text-[#4D5324] mt-1 flex items-center gap-1">
+                            <CheckCircle size={12} /> Profile complete
+                          </p>
                         )}
                       </div>
 
-                      <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap gap-2 justify-between items-center">
-                        <span className="text-xs text-gray-500">
+                      <div className="mt-4 pt-4 border-t border-[#191919]/10 flex flex-wrap gap-2 justify-between items-center">
+                        <span className="font-sans text-xs text-[#191919]/40">
                           Submitted {client.submittedAt ? new Date(client.submittedAt).toLocaleDateString() : 'N/A'}
                         </span>
                         <div className="flex gap-2">
@@ -333,25 +385,25 @@ const AdminDashboard = () => {
                                 e.stopPropagation();
                                 handleApprove(client.id, client.name);
                               }}
-                              className="text-xs px-3 py-1 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                              className="text-xs px-3 py-1.5 bg-[#4D5324] text-white rounded-lg font-sans font-semibold hover:bg-[#3d421e] transition-all"
                             >
                               Approve
                             </button>
                           )}
                           <button
                             onClick={() => navigate(`/client/${client.id}`)}
-                            className="text-xs px-3 py-1 bg-primary-light text-primary-dark rounded-lg hover:bg-opacity-90 transition-colors"
+                            className="text-xs px-3 py-1.5 bg-[#F6F6F2] text-[#191919] rounded-lg font-sans font-semibold hover:bg-[#191919]/10 transition-all inline-flex items-center gap-1"
                           >
-                            View →
+                            View <ChevronRight size={12} />
                           </button>
                         </div>
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </AnimatedSection>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
     </div>

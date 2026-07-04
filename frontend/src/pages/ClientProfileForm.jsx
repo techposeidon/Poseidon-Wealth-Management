@@ -5,6 +5,30 @@ import { completeClientProfile, updateClientProfile, getClientProfile } from '..
 import Navbar from '../components/Layout/Navbar';
 import Footer from '../components/Layout/Footer';
 import { toast } from 'react-hot-toast';
+import { 
+  User, 
+  Phone, 
+  Clock, 
+  Calendar, 
+  GraduationCap, 
+  Briefcase, 
+  Users, 
+  Wallet, 
+  TrendingUp, 
+  Home, 
+  Building2, 
+  Coins, 
+  Landmark, 
+  ShieldCheck,
+  ArrowLeft,
+  Save,
+  Loader2,
+  CheckCircle2,
+  DollarSign,
+  PiggyBank,
+  ChartBar,
+  CreditCard
+} from 'lucide-react';
 
 const ClientProfileForm = ({ mode = 'complete' }) => {
   const navigate = useNavigate();
@@ -20,17 +44,17 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
     // Education & Occupation
     educationLevel: '',
     professionalQualification: '',
-    occupation: '', // NEW
+    occupation: '',
     clientType: 'Retail',
     // Financial
     debtLoanAmount: '',
     investmentAmount: '',
     incomeTypes: [],
     annualIncome: '',
-    activeIncome: '', // NEW
-    passiveIncome: '', // NEW
+    activeIncome: '',
+    passiveIncome: '',
     totalNetWorth: '',
-    cashFlowStatus: '', // NEW
+    cashFlowStatus: '',
     // Assets
     assets: {
       realEstate: '',
@@ -40,7 +64,6 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
     }
   });
 
-  // Updated education options
   const educationOptions = [
     'Primary School',
     'Secondary School', 
@@ -53,11 +76,10 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
   
   const incomeTypeOptions = ['Salary', 'Business', 'Investments', 'Rental', 'Pension', 'Other'];
   
-  // Cash flow status options
   const cashFlowOptions = [
-    { value: 'positive', label: '💰 Positive' },
-    { value: 'neutral', label: '⚖️ Neutral' },
-    { value: 'negative', label: '📉 Negative' }
+    { value: 'positive', label: 'Positive', icon: '💰' },
+    { value: 'neutral', label: 'Neutral', icon: '⚖️' },
+    { value: 'negative', label: 'Negative', icon: '📉' }
   ];
 
   useEffect(() => {
@@ -75,16 +97,16 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
           age: data.age || '',
           educationLevel: data.educationLevel || '',
           professionalQualification: data.professionalQualification || '',
-          occupation: data.occupation || '', // NEW
+          occupation: data.occupation || '',
           clientType: data.clientType || 'Retail',
           debtLoanAmount: data.debtLoanAmount || '',
           investmentAmount: data.investmentAmount || '',
           incomeTypes: data.incomeTypes || [],
           annualIncome: data.annualIncome || '',
-          activeIncome: data.activeIncome || '', // NEW
-          passiveIncome: data.passiveIncome || '', // NEW
+          activeIncome: data.activeIncome || '',
+          passiveIncome: data.passiveIncome || '',
           totalNetWorth: data.totalNetWorth || '',
-          cashFlowStatus: data.cashFlowStatus || '', // NEW
+          cashFlowStatus: data.cashFlowStatus || '',
           assets: {
             realEstate: data.assets?.realEstate || '',
             equity: data.assets?.equity || '',
@@ -129,12 +151,10 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
   };
 
   const validateForm = () => {
-    // For edit mode, only validate what's filled
     if (mode === 'edit') {
       return true;
     }
 
-    // For complete mode, validate all required fields
     const required = [
       'age', 'educationLevel', 'clientType', 
       'investmentAmount', 'totalNetWorth', 'cashFlowStatus'
@@ -147,7 +167,6 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
       }
     }
 
-    // PAN and Aadhar are required for complete mode
     if (!formData.panCardNumber) {
       toast.error('PAN Card number is required');
       return false;
@@ -157,20 +176,17 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
       return false;
     }
 
-    // Age validation
     if (parseInt(formData.age) < 18 || parseInt(formData.age) > 120) {
       toast.error('Age must be between 18 and 120');
       return false;
     }
 
-    // PAN validation
     const panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;
     if (!panRegex.test(formData.panCardNumber.toUpperCase())) {
       toast.error('Please enter a valid PAN card number (e.g., ABCDE1234F)');
       return false;
     }
 
-    // Aadhar validation
     const aadharRegex = /^[0-9]{12}$/;
     if (!aadharRegex.test(formData.aadharNumber)) {
       toast.error('Please enter a valid 12-digit Aadhar number');
@@ -195,8 +211,8 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
         debtLoanAmount: parseFloat(formData.debtLoanAmount) || 0,
         investmentAmount: parseFloat(formData.investmentAmount) || 0,
         annualIncome: parseFloat(formData.annualIncome) || 0,
-        activeIncome: parseFloat(formData.activeIncome) || 0, // NEW
-        passiveIncome: parseFloat(formData.passiveIncome) || 0, // NEW
+        activeIncome: parseFloat(formData.activeIncome) || 0,
+        passiveIncome: parseFloat(formData.passiveIncome) || 0,
         totalNetWorth: parseFloat(formData.totalNetWorth) || 0,
         assets: {
           realEstate: parseFloat(formData.assets.realEstate) || 0,
@@ -215,12 +231,10 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
         toast.success('Profile updated successfully!');
       }
 
-      // Update client context
       if (response.data) {
         updateClient(response.data);
       }
 
-      // Navigate back to dashboard
       navigate('/client-dashboard');
     } catch (error) {
       console.error('Profile submission error:', error);
@@ -234,10 +248,10 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
     return (
       <>
         <Navbar />
-        <div className="min-h-screen flex items-center justify-center pt-[80px]">
+        <div className="min-h-screen flex items-center justify-center pt-[80px] bg-[#F6F6F2]">
           <div className="text-center">
-            <div className="w-12 h-12 border-4 border-primary-light border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading profile...</p>
+            <div className="w-12 h-12 border-4 border-[#4D5324] border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="mt-4 text-[#191919]/60 font-sans">Loading profile...</p>
           </div>
         </div>
         <Footer />
@@ -254,45 +268,70 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
   return (
     <>
       <Navbar />
-      <div className="min-h-screen bg-gray-50 pt-20 pb-12">
+      <div className="min-h-screen bg-[#F6F6F2] pt-20 pb-12">
         <div className="container-custom max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="bg-white rounded-2xl shadow-xl p-6 md:p-10">
-            <div className="text-center mb-8">
-              <h1 className="text-3xl md:text-4xl font-extrabold text-primary-dark">
-                {title}
-              </h1>
-              <p className="text-text-muted mt-2">{subtitle}</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Client Type Selection - Only in complete mode */}
-              {isCompleteMode && (
-                <div className="bg-primary-dark/5 rounded-xl p-6">
-                  <label className="block text-sm font-semibold text-primary-dark mb-3">
-                    I am a * 
-                  </label>
-                  <div className="flex gap-4 flex-wrap">
-                    {['Retail', 'Corporate'].map((type) => (
-                      <label key={type} className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="radio"
-                          name="clientType"
-                          value={type}
-                          checked={formData.clientType === type}
-                          onChange={handleChange}
-                          className="w-4 h-4 text-primary-light"
-                        />
-                        <span className="font-medium">{type} Client</span>
-                      </label>
-                    ))}
-                  </div>
+          {/* Header */}
+          <div className="mb-8">
+            <button
+              onClick={() => navigate('/client-dashboard')}
+              className="inline-flex items-center gap-2 text-[#191919]/60 hover:text-[#191919] font-sans text-sm transition-colors mb-4"
+            >
+              <ArrowLeft size={16} />
+              Back to Dashboard
+            </button>
+            
+            <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6 md:p-10">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-xl bg-[#4D5324]/10 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-6 h-6 text-[#4D5324]" />
                 </div>
-              )}
+                <div>
+                  <h1 className="font-serif text-3xl md:text-4xl text-[#191919] tracking-tight">
+                    {title}
+                  </h1>
+                  <p className="font-sans text-[#191919]/60 mt-1">{subtitle}</p>
+                </div>
+              </div>
+            </div>
+          </div>
 
-              {/* Personal Information */}
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6 md:p-10 space-y-8">
+            {/* Client Type Selection - Only in complete mode */}
+            {isCompleteMode && (
+              <div className="bg-[#4D5324]/5 rounded-xl p-6 border border-[#4D5324]/10">
+                <label className="block font-sans font-semibold text-[#191919] mb-3">
+                  I am a *
+                </label>
+                <div className="flex gap-4 flex-wrap">
+                  {['Retail', 'Corporate'].map((type) => (
+                    <label key={type} className="flex items-center gap-2 cursor-pointer group">
+                      <input
+                        type="radio"
+                        name="clientType"
+                        value={type}
+                        checked={formData.clientType === type}
+                        onChange={handleChange}
+                        className="w-4 h-4 text-[#4D5324] focus:ring-[#4D5324] border-[#191919]/20"
+                      />
+                      <span className="font-sans font-medium text-[#191919] group-hover:text-[#4D5324] transition-colors">
+                        {type} Client
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Personal Information Section */}
+            <div>
+              <h2 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                <User size={20} className="text-[#4D5324]" />
+                Personal Information
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Full Name *
                   </label>
                   <input
@@ -300,65 +339,80 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
                     placeholder="Enter your full name"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Phone Number *
                   </label>
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    placeholder="9876543210"
-                    maxLength="10"
-                    required
-                  />
+                  <div className="relative">
+                    <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="tel"
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                      placeholder="9876543210"
+                      maxLength="10"
+                      required
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Preferred Contact Time
                   </label>
-                  <input
-                    type="text"
-                    name="preferredContactTime"
-                    value={formData.preferredContactTime}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    placeholder="e.g., Weekday evenings"
-                  />
+                  <div className="relative">
+                    <Clock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="text"
+                      name="preferredContactTime"
+                      value={formData.preferredContactTime}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                      placeholder="e.g., Weekday evenings"
+                    />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Age {isCompleteMode && '*'}
                   </label>
-                  <input
-                    type="number"
-                    name="age"
-                    value={formData.age}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    placeholder="Enter your age"
-                    min="18"
-                    max="120"
-                    required={isCompleteMode}
-                  />
+                  <div className="relative">
+                    <Calendar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="number"
+                      name="age"
+                      value={formData.age}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                      placeholder="Enter your age"
+                      min="18"
+                      max="120"
+                      required={isCompleteMode}
+                    />
+                  </div>
                 </div>
               </div>
+            </div>
 
-              {/* PAN & Aadhar - Only in complete mode */}
-              {isCompleteMode && (
+            {/* PAN & Aadhar - Only in complete mode */}
+            {isCompleteMode && (
+              <div className="border-t border-[#191919]/10 pt-6">
+                <h2 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                  <ShieldCheck size={20} className="text-[#4D5324]" />
+                  Identity Verification
+                </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                       PAN Card Number *
                     </label>
                     <input
@@ -366,15 +420,17 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
                       name="panCardNumber"
                       value={formData.panCardNumber || ''}
                       onChange={handleChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent uppercase"
+                      className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] uppercase placeholder:text-[#191919]/40 transition-all"
                       placeholder="ABCDE1234F"
                       maxLength="10"
                       required
                     />
-                    <p className="text-xs text-text-muted mt-1">🔒 Encrypted for security</p>
+                    <p className="text-xs font-sans text-[#4D5324] mt-1 flex items-center gap-1">
+                      <ShieldCheck size={12} /> Encrypted for security
+                    </p>
                   </div>
                   <div>
-                    <label className="block text-sm font-semibold text-primary-dark mb-2">
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                       Aadhar Number *
                     </label>
                     <input
@@ -382,27 +438,35 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
                       name="aadharNumber"
                       value={formData.aadharNumber || ''}
                       onChange={handleChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                      className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
                       placeholder="Enter 12-digit Aadhar number"
                       maxLength="12"
                       required
                     />
-                    <p className="text-xs text-text-muted mt-1">🔒 Encrypted for security</p>
+                    <p className="text-xs font-sans text-[#4D5324] mt-1 flex items-center gap-1">
+                      <ShieldCheck size={12} /> Encrypted for security
+                    </p>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Education, Occupation & Professional */}
+            {/* Education & Occupation */}
+            <div className="border-t border-[#191919]/10 pt-6">
+              <h2 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                <GraduationCap size={20} className="text-[#4D5324]" />
+                Education & Career
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Education Level {isCompleteMode && '*'}
                   </label>
                   <select
                     name="educationLevel"
                     value={formData.educationLevel}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                    className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] transition-all"
                     required={isCompleteMode}
                   >
                     <option value="">Select education level</option>
@@ -412,23 +476,25 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Occupation {isCompleteMode && '*'}
                   </label>
-                  <input
-                    type="text"
-                    name="occupation"
-                    value={formData.occupation}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    placeholder="e.g., Software Engineer, Business Owner, Doctor"
-                    required={isCompleteMode}
-                  />
+                  <div className="relative">
+                    <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="text"
+                      name="occupation"
+                      value={formData.occupation}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                      placeholder="e.g., Software Engineer, Business Owner"
+                      required={isCompleteMode}
+                    />
+                  </div>
                 </div>
               </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-primary-dark mb-2">
+              <div className="mt-4">
+                <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                   Professional Qualification
                 </label>
                 <input
@@ -436,249 +502,287 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
                   name="professionalQualification"
                   value={formData.professionalQualification}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                  className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
                   placeholder="e.g., CA, MBA, B.Tech"
                 />
               </div>
+            </div>
 
-              {/* Financial Information */}
+            {/* Financial Information */}
+            <div className="border-t border-[#191919]/10 pt-6">
+              <h2 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                <Wallet size={20} className="text-[#4D5324]" />
+                Financial Information
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Debt/Loan Amount (₹)
                   </label>
-                  <input
-                    type="number"
-                    name="debtLoanAmount"
-                    value={formData.debtLoanAmount}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    placeholder="0"
-                    min="0"
-                  />
+                  <div className="relative">
+                    <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="number"
+                      name="debtLoanAmount"
+                      value={formData.debtLoanAmount}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                      placeholder="0"
+                      min="0"
+                    />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Amount for Investments (₹) {isCompleteMode && '*'}
                   </label>
-                  <input
-                    type="number"
-                    name="investmentAmount"
-                    value={formData.investmentAmount}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    placeholder="Enter investment amount"
-                    min="0"
-                    required={isCompleteMode}
-                  />
+                  <div className="relative">
+                    <TrendingUp className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="number"
+                      name="investmentAmount"
+                      value={formData.investmentAmount}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                      placeholder="Enter investment amount"
+                      min="0"
+                      required={isCompleteMode}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-primary-dark mb-2">
+              <div className="mt-4">
+                <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                   Income Type/s
                 </label>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                   {incomeTypeOptions.map(type => (
-                    <label key={type} className="flex items-center gap-2 cursor-pointer">
+                    <label key={type} className="flex items-center gap-2 cursor-pointer group">
                       <input
                         type="checkbox"
                         value={type}
                         checked={formData.incomeTypes.includes(type)}
                         onChange={handleChange}
-                        className="w-4 h-4 text-primary-light rounded"
+                        className="w-4 h-4 text-[#4D5324] focus:ring-[#4D5324] border-[#191919]/20 rounded"
                       />
-                      <span className="text-sm">{type}</span>
+                      <span className="font-sans text-sm text-[#191919] group-hover:text-[#4D5324] transition-colors">{type}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
-              {/* Income Split: Active and Passive */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Active Income (₹) {isCompleteMode && '*'}
                   </label>
-                  <input
-                    type="number"
-                    name="activeIncome"
-                    value={formData.activeIncome}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    placeholder="Salary, business income"
-                    min="0"
-                    required={isCompleteMode}
-                  />
-                  <p className="text-xs text-text-muted mt-1">💼 Salary, business, freelance income</p>
+                  <div className="relative">
+                    <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="number"
+                      name="activeIncome"
+                      value={formData.activeIncome}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                      placeholder="Salary, business income"
+                      min="0"
+                      required={isCompleteMode}
+                    />
+                  </div>
+                  <p className="text-xs font-sans text-[#191919]/50 mt-1">💼 Salary, business, freelance</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Passive Income (₹) {isCompleteMode && '*'}
                   </label>
-                  <input
-                    type="number"
-                    name="passiveIncome"
-                    value={formData.passiveIncome}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                    placeholder="Rental, investment income"
-                    min="0"
-                    required={isCompleteMode}
-                  />
-                  <p className="text-xs text-text-muted mt-1">🏠 Rent, investments, pension</p>
+                  <div className="relative">
+                    <PiggyBank className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="number"
+                      name="passiveIncome"
+                      value={formData.passiveIncome}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                      placeholder="Rental, investment income"
+                      min="0"
+                      required={isCompleteMode}
+                    />
+                  </div>
+                  <p className="text-xs font-sans text-[#191919]/50 mt-1">🏠 Rent, investments, pension</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold text-primary-dark mb-2">
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                     Total Annual Income
                   </label>
-                  <input
-                    type="number"
-                    name="annualIncome"
-                    value={formData.annualIncome}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent bg-gray-100"
-                    placeholder="Auto-calculated"
-                    readOnly
-                  />
-                  <p className="text-xs text-text-muted mt-1">📊 Active + Passive income</p>
+                  <div className="relative">
+                    <ChartBar className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                    <input
+                      type="number"
+                      name="annualIncome"
+                      value={formData.annualIncome}
+                      onChange={handleChange}
+                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2]/50 border border-[#191919]/10 rounded-xl font-sans text-[#191919] cursor-not-allowed"
+                      placeholder="Auto-calculated"
+                      readOnly
+                    />
+                  </div>
+                  <p className="text-xs font-sans text-[#191919]/50 mt-1">📊 Active + Passive income</p>
                 </div>
               </div>
+            </div>
 
-              {/* Cash Flow Status */}
-              <div>
-                <label className="block text-sm font-semibold text-primary-dark mb-2">
-                  Cash Flow Status {isCompleteMode && '*'}
-                </label>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {cashFlowOptions.map(option => (
-                    <label key={option.value} className="flex items-center gap-2 cursor-pointer p-3 border rounded-lg hover:bg-gray-50 transition-colors">
-                      <input
-                        type="radio"
-                        name="cashFlowStatus"
-                        value={option.value}
-                        checked={formData.cashFlowStatus === option.value}
-                        onChange={handleChange}
-                        className="w-4 h-4 text-primary-light"
-                        required={isCompleteMode}
-                      />
-                      <span className="text-sm">{option.label}</span>
-                    </label>
-                  ))}
-                </div>
-                <p className="text-xs text-text-muted mt-2">
-                  💰 Positive: Income &gt; Expenses • Neutral: Income ≈ Expenses • Negative: Income &lt; Expenses
-                </p>
+            {/* Cash Flow Status */}
+            <div className="border-t border-[#191919]/10 pt-6">
+              <h2 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                <CreditCard size={20} className="text-[#4D5324]" />
+                Cash Flow Status {isCompleteMode && '*'}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {cashFlowOptions.map(option => (
+                  <label 
+                    key={option.value} 
+                    className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                      formData.cashFlowStatus === option.value
+                        ? 'border-[#4D5324] bg-[#4D5324]/5'
+                        : 'border-[#191919]/10 hover:border-[#191919]/20 bg-[#F6F6F2]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="cashFlowStatus"
+                      value={option.value}
+                      checked={formData.cashFlowStatus === option.value}
+                      onChange={handleChange}
+                      className="w-4 h-4 text-[#4D5324] focus:ring-[#4D5324] border-[#191919]/20"
+                      required={isCompleteMode}
+                    />
+                    <span className="font-sans text-sm text-[#191919]">
+                      {option.icon} {option.label}
+                    </span>
+                  </label>
+                ))}
               </div>
+              <p className="text-xs font-sans text-[#191919]/50 mt-2">
+                💰 Positive: Income &gt; Expenses • Neutral: Income ≈ Expenses • Negative: Income &lt; Expenses
+              </p>
+            </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-primary-dark mb-2">
-                  Total Net Worth (₹) {isCompleteMode && '*'}
-                </label>
+            {/* Net Worth */}
+            <div className="border-t border-[#191919]/10 pt-6">
+              <h2 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                <ChartBar size={20} className="text-[#4D5324]" />
+                Net Worth {isCompleteMode && '*'}
+              </h2>
+              <div className="relative">
+                <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
                 <input
                   type="number"
                   name="totalNetWorth"
                   value={formData.totalNetWorth}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
+                  className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
                   placeholder="Enter total net worth"
                   min="0"
                   required={isCompleteMode}
                 />
               </div>
+            </div>
 
-              {/* Asset Classes */}
-              <div className="bg-gray-50 rounded-xl p-6">
-                <h3 className="text-lg font-bold text-primary-dark mb-4">Asset Allocation</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-primary-dark mb-2">
-                      Real Estate (₹)
-                    </label>
-                    <input
-                      type="number"
-                      name="assets.realEstate"
-                      value={formData.assets.realEstate}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                      placeholder="0"
-                      min="0"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-primary-dark mb-2">
-                      Equity (₹)
-                    </label>
-                    <input
-                      type="number"
-                      name="assets.equity"
-                      value={formData.assets.equity}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                      placeholder="0"
-                      min="0"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-primary-dark mb-2">
-                      Alternatives (₹)
-                    </label>
-                    <input
-                      type="number"
-                      name="assets.alternatives"
-                      value={formData.assets.alternatives}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                      placeholder="0"
-                      min="0"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-semibold text-primary-dark mb-2">
-                      Fixed Income & Cash (₹)
-                    </label>
-                    <input
-                      type="number"
-                      name="assets.fixedIncomeAndCash"
-                      value={formData.assets.fixedIncomeAndCash}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                      placeholder="0"
-                      min="0"
-                    />
-                  </div>
+            {/* Asset Classes */}
+            <div className="border-t border-[#191919]/10 pt-6">
+              <h2 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                <Building2 size={20} className="text-[#4D5324]" />
+                Asset Allocation
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                    <Home className="inline w-4 h-4 mr-1 text-[#191919]/60" /> Real Estate (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="assets.realEstate"
+                    value={formData.assets.realEstate}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                    placeholder="0"
+                    min="0"
+                  />
+                </div>
+                <div>
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                    <TrendingUp className="inline w-4 h-4 mr-1 text-[#191919]/60" /> Equity (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="assets.equity"
+                    value={formData.assets.equity}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                    placeholder="0"
+                    min="0"
+                  />
+                </div>
+                <div>
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                    <Coins className="inline w-4 h-4 mr-1 text-[#191919]/60" /> Alternatives (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="assets.alternatives"
+                    value={formData.assets.alternatives}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                    placeholder="0"
+                    min="0"
+                  />
+                </div>
+                <div>
+                  <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                    <Landmark className="inline w-4 h-4 mr-1 text-[#191919]/60" /> Fixed Income & Cash (₹)
+                  </label>
+                  <input
+                    type="number"
+                    name="assets.fixedIncomeAndCash"
+                    value={formData.assets.fixedIncomeAndCash}
+                    onChange={handleChange}
+                    className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                    placeholder="0"
+                    min="0"
+                  />
                 </div>
               </div>
+            </div>
 
-              {/* Submit Button */}
-              <div className="flex gap-4 flex-wrap">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 bg-primary-light text-primary-dark font-bold py-4 px-8 rounded-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {loading ? (
-                    <span className="flex items-center justify-center gap-2">
-                      <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                      </svg>
-                      Saving...
-                    </span>
-                  ) : (
-                    isCompleteMode ? 'Complete Profile' : 'Update Profile'
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/client-dashboard')}
-                  className="flex-1 bg-gray-200 text-primary-dark font-bold py-4 px-8 rounded-lg hover:bg-gray-300 transition-all duration-300"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
+            {/* Submit Button */}
+            <div className="flex gap-4 flex-wrap pt-4 border-t border-[#191919]/10">
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex-1 bg-[#4D5324] text-white font-sans font-bold py-4 px-8 rounded-xl hover:bg-[#3d421e] transition-all duration-300 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save size={20} />
+                    {isCompleteMode ? 'Complete Profile' : 'Update Profile'}
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/client-dashboard')}
+                className="flex-1 bg-[#191919]/5 text-[#191919] font-sans font-bold py-4 px-8 rounded-xl hover:bg-[#191919]/10 transition-all duration-300"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         </div>
       </div>
       <Footer />

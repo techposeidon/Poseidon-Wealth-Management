@@ -3,12 +3,27 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { 
+  Mail, 
+  Lock, 
+  Eye, 
+  EyeOff, 
+  ShieldCheck, 
+  CheckCircle2, 
+  XCircle,
+  Loader2,
+  ArrowRight,
+  AlertCircle,
+  User,
+  Key
+} from 'lucide-react';
 
 const Adminsetup = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [form, setForm] = useState({
     newEmail: '',
     newPassword: '',
@@ -16,21 +31,18 @@ const Adminsetup = () => {
   });
 
   useEffect(() => {
-    
     if (!user) {
       console.log('❌ No user found, redirecting to login');
       navigate('/login');
       return;
     }
     
-    // ✅ Check if setup is already complete
     if (user.setupComplete === true) {
       toast.info('Setup already completed. Redirecting to dashboard...');
       navigate('/dashboard');
       return;
     }
     
-    // ✅ Pre-fill email if not set
     if (user.email && !form.newEmail) {
       setForm(prev => ({ ...prev, newEmail: user.email }));
     }
@@ -40,16 +52,39 @@ const Adminsetup = () => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
+  const getPasswordStrength = () => {
+    const pwd = form.newPassword;
+    let strength = 0;
+    if (pwd.length >= 8) strength++;
+    if (/[A-Z]/.test(pwd)) strength++;
+    if (/[0-9]/.test(pwd)) strength++;
+    if (/[!@#$%^&*]/.test(pwd)) strength++;
+    return strength;
+  };
+
+  const passwordStrength = getPasswordStrength();
+  const getStrengthColor = () => {
+    if (passwordStrength <= 1) return 'bg-[#191919]/20';
+    if (passwordStrength === 2) return 'bg-yellow-500';
+    if (passwordStrength === 3) return 'bg-blue-500';
+    return 'bg-[#4D5324]';
+  };
+
+  const getStrengthText = () => {
+    if (passwordStrength <= 1) return 'Weak';
+    if (passwordStrength === 2) return 'Fair';
+    if (passwordStrength === 3) return 'Good';
+    return 'Strong';
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Validate email
     if (!form.newEmail || !form.newEmail.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)) {
       toast.error('Please enter a valid email address');
       return;
     }
 
-    // Validate password
     if (!form.newPassword || form.newPassword.length < 8) {
       toast.error('Password must be at least 8 characters');
       return;
@@ -74,8 +109,6 @@ const Adminsetup = () => {
 
     setLoading(true);
     try {
-      
-      // ✅ The api instance will automatically send the cookie
       const response = await api.post('/auth/complete-admin-setup', { 
         newEmail: form.newEmail, 
         newPassword: form.newPassword 
@@ -84,21 +117,18 @@ const Adminsetup = () => {
       if (response.data) {
         toast.success('Admin credentials updated successfully! Please login again.');
         
-        // ✅ Clear all local storage
         localStorage.removeItem('adminUser');
         localStorage.removeItem('adminToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('clientUser');
         localStorage.removeItem('clientToken');
         
-        // ✅ Logout and redirect to login
         await logout();
         navigate('/login');
       }
     } catch (error) {
       console.error('❌ Admin setup error:', error);
       
-      // ✅ Log full error for debugging
       if (error.response) {
         console.error('❌ Error response data:', error.response.data);
         console.error('❌ Error response status:', error.response.status);
@@ -108,7 +138,6 @@ const Adminsetup = () => {
       const message = error.response?.data?.message || 'Setup failed. Please try again.';
       toast.error(message);
 
-      // ✅ Handle specific error cases
       if (error.response?.status === 401) {
         toast.error('Session expired. Please login again.');
         await logout();
@@ -125,112 +154,152 @@ const Adminsetup = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-8">
+    <div className="min-h-screen bg-[#F6F6F2] flex items-center justify-center px-4 py-8">
       <div className="w-full max-w-md">
-        <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-8 md:p-10">
+          {/* Header */}
           <div className="text-center mb-8">
-            <div className="w-20 h-20 bg-primary-light/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-10 h-10 text-primary-dark" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+            <div className="w-20 h-20 rounded-2xl bg-[#4D5324]/10 flex items-center justify-center mx-auto mb-4">
+              <ShieldCheck className="w-10 h-10 text-[#4D5324]" />
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-primary-dark">
+            <h1 className="font-serif text-2xl md:text-3xl text-[#191919] tracking-tight">
               Complete Admin Setup
             </h1>
-            <p className="text-text-muted mt-2 text-sm">
+            <p className="font-sans text-[#191919]/60 mt-2 text-sm">
               You are using the default admin credentials. Please update them for security.
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="font-sans text-xs text-[#191919]/40 mt-1">
               Current email: {user?.email}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Email */}
             <div>
-              <label className="block text-sm font-semibold text-primary-dark mb-2">
+              <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                 New Admin Email
               </label>
-              <input
-                type="email"
-                name="newEmail"
-                value={form.newEmail}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                placeholder="you@example.com"
-              />
+              <div className="relative">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                <input
+                  type="email"
+                  name="newEmail"
+                  value={form.newEmail}
+                  onChange={handleChange}
+                  required
+                  className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                  placeholder="you@example.com"
+                />
+              </div>
             </div>
 
+            {/* Password */}
             <div>
-              <label className="block text-sm font-semibold text-primary-dark mb-2">
+              <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                 New Password
               </label>
               <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   name="newPassword"
                   value={form.newPassword}
                   onChange={handleChange}
                   required
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent pr-10"
+                  className="w-full pl-11 pr-12 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
                   placeholder="At least 8 characters"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#191919]/40 hover:text-[#191919] transition-colors"
                 >
-                  {showPassword ? (
-                    <svg className="h-5 w-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                    </svg>
-                  ) : (
-                    <svg className="h-5 w-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                    </svg>
-                  )}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
               </div>
-              <p className="text-xs text-text-muted mt-1">
-                Must include: uppercase letter, number, and special character (!@#$%^&*)
-              </p>
+
+              {/* Password Strength */}
+              {form.newPassword && (
+                <div className="mt-3">
+                  <div className="flex items-center gap-3 mb-1">
+                    <div className="flex-1 h-1.5 bg-[#191919]/10 rounded-full overflow-hidden">
+                      <div 
+                        className={`h-full transition-all duration-300 ${getStrengthColor()}`}
+                        style={{ width: `${(passwordStrength / 4) * 100}%` }}
+                      />
+                    </div>
+                    <span className={`font-sans text-xs font-semibold ${
+                      passwordStrength <= 1 ? 'text-[#191919]/40' : 
+                      passwordStrength === 2 ? 'text-yellow-600' :
+                      passwordStrength === 3 ? 'text-blue-600' : 'text-[#4D5324]'
+                    }`}>
+                      {getStrengthText()}
+                    </span>
+                  </div>
+                  <p className="font-sans text-xs text-[#191919]/40 mt-1">
+                    Must include: uppercase letter, number, and special character (!@#$%^&*)
+                  </p>
+                </div>
+              )}
             </div>
 
+            {/* Confirm Password */}
             <div>
-              <label className="block text-sm font-semibold text-primary-dark mb-2">
+              <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
                 Confirm Password
               </label>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                name="confirmPassword"
-                value={form.confirmPassword}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-light focus:border-transparent"
-                placeholder="Re-enter password"
-              />
+              <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  name="confirmPassword"
+                  value={form.confirmPassword}
+                  onChange={handleChange}
+                  required
+                  className="w-full pl-11 pr-12 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                  placeholder="Re-enter password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-[#191919]/40 hover:text-[#191919] transition-colors"
+                >
+                  {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+              {form.confirmPassword && (
+                <p className={`font-sans text-xs mt-1 flex items-center gap-1 ${
+                  form.newPassword === form.confirmPassword ? 'text-[#4D5324]' : 'text-red-500'
+                }`}>
+                  {form.newPassword === form.confirmPassword ? (
+                    <CheckCircle2 size={12} />
+                  ) : (
+                    <XCircle size={12} />
+                  )}
+                  {form.newPassword === form.confirmPassword ? 'Passwords match' : 'Passwords do not match'}
+                </p>
+              )}
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-primary-light text-primary-dark font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-[#4D5324] text-white font-sans font-bold py-4 px-6 rounded-xl hover:bg-[#3d421e] transition-all duration-300 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
-                  <svg className="animate-spin -ml-1 mr-3 h-5 w-5 inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
+                  <Loader2 className="w-5 h-5 animate-spin" />
                   Saving...
                 </>
               ) : (
-                'Save & Continue'
+                <>
+                  Save & Continue
+                  <ArrowRight size={18} />
+                </>
               )}
             </button>
 
-            <div className="text-center text-xs text-text-muted border-t pt-4">
+            <div className="text-center font-sans text-xs text-[#191919]/40 border-t border-[#191919]/10 pt-4">
               <p>🔒 This setup screen is only available when using default credentials</p>
             </div>
           </form>

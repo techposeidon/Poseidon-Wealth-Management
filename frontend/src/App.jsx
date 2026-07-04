@@ -5,6 +5,7 @@ import { ClientAuthProvider } from './context/ClientAuthContext'
 
 import Navbar from './components/Layout/Navbar'
 import Footer from './components/Layout/Footer'
+import ScrollToTop from './components/ScrollToTop' // ADD THIS IMPORT
 import HomePage from './pages/HomePage'
 import AboutUs from './pages/AboutUs'
 import RetailPlanFees from './pages/RetailPlanFees'
@@ -14,7 +15,7 @@ import CorporatePlans from './pages/CorporatePlans'
 import CorporateStructure from './pages/CorporateStructure'
 import TestimonialPage from './pages/TestimonialPage'
 import ContactPage from './pages/ContactPage'
-import UnifiedLogin from './pages/UnifiedLogin' // NEW
+import UnifiedLogin from './pages/UnifiedLogin'
 import ClientOnboarding from './pages/ClientOnboarding'
 import AdminDashboard from './pages/AdminDashboard'
 import ClientDetail from './pages/ClientDetail'
@@ -39,6 +40,7 @@ function App() {
     <AuthProvider>
       <ClientAuthProvider>
         <Router>
+          <ScrollToTop /> {/* ADD THIS LINE - Place it inside Router, before the main content */}
           <Toaster
             position="top-right"
             toastOptions={{
@@ -79,7 +81,6 @@ function App() {
                 <Route path="/contact" element={<ContactPage />} />
                 
                 {/* ============ AUTH ROUTES ============ */}
-                {/* Unified Login - NEW */}
                 <Route path="/login" element={<UnifiedLogin />} />
                 
                 {/* Legacy Redirects */}

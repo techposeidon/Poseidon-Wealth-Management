@@ -5,6 +5,35 @@ import { getClientProfile } from '../services/api';
 import Navbar from '../components/Layout/Navbar';
 import Footer from '../components/Layout/Footer';
 import { toast } from 'react-hot-toast';
+import {
+  User,
+  Mail,
+  Phone,
+  Calendar,
+  Home,
+  TrendingUp,
+  Coins,
+  Landmark,
+  Wallet,
+  Briefcase,
+  GraduationCap,
+  UserCheck,
+  ShieldCheck,
+  LogOut,
+  RefreshCw,
+  Edit,
+  Plus,
+  Loader2,
+  ArrowRight,
+  Sparkles,
+  BarChart3,
+  PiggyBank,
+  CreditCard,
+  Building2,
+  AlertCircle,
+  CheckCircle2,
+  XCircle
+} from 'lucide-react';
 
 // ML API Configuration
 const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'http://localhost:8001';
@@ -22,7 +51,6 @@ const ClientDashboard = () => {
     fetchProfile();
   }, []);
 
-  // Auto-predict when profile is complete and client data is loaded
   useEffect(() => {
     if (client && client.profileComplete && !prediction && !predicting) {
       handlePrediction();
@@ -69,7 +97,6 @@ const ClientDashboard = () => {
     setPredictionError(null);
     
     try {
-      // Prepare data for ML prediction
       const predictionData = {
         age: Number(client.age) || 30,
         active_income: Number(client.activeIncome) || 0,
@@ -92,7 +119,6 @@ const ClientDashboard = () => {
 
       console.log('📤 Sending prediction data:', predictionData);
 
-      // Call ML API
       const response = await fetch(`${ML_API_URL}/api/ml/predict`, {
         method: 'POST',
         headers: {
@@ -126,10 +152,10 @@ const ClientDashboard = () => {
     return (
       <>
         <Navbar />
-        <div className="min-h-screen flex items-center justify-center pt-[80px]">
+        <div className="min-h-screen flex items-center justify-center pt-[80px] bg-[#F6F6F2]">
           <div className="text-center">
-            <div className="w-12 h-12 border-4 border-primary-light border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="mt-4 text-gray-600">Loading your dashboard...</p>
+            <div className="w-12 h-12 border-4 border-[#4D5324] border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p className="mt-4 font-sans text-[#191919]/60">Loading your dashboard...</p>
           </div>
         </div>
         <Footer />
@@ -141,12 +167,12 @@ const ClientDashboard = () => {
     return (
       <>
         <Navbar />
-        <div className="min-h-screen pt-[80px] flex items-center justify-center">
+        <div className="min-h-screen pt-[80px] flex items-center justify-center bg-[#F6F6F2]">
           <div className="text-center">
-            <p className="text-gray-600">No client data found</p>
+            <p className="font-sans text-[#191919]/60">No client data found</p>
             <button
               onClick={() => navigate('/client-login')}
-              className="mt-4 px-6 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:shadow-lg transition-all"
+              className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg"
             >
               Go to Login
             </button>
@@ -159,7 +185,6 @@ const ClientDashboard = () => {
 
   const isProfileComplete = client.profileComplete || client.status === 'Active';
 
-  // Get cash flow status display
   const getCashFlowDisplay = (status) => {
     if (!status) return 'N/A';
     const labels = {
@@ -171,24 +196,24 @@ const ClientDashboard = () => {
   };
 
   const getCashFlowColor = (status) => {
-    if (!status) return 'bg-gray-100 text-gray-800';
+    if (!status) return 'bg-[#191919]/10 text-[#191919]';
     const colors = {
-      positive: 'bg-green-100 text-green-800',
+      positive: 'bg-[#4D5324]/10 text-[#4D5324]',
       neutral: 'bg-yellow-100 text-yellow-800',
       negative: 'bg-red-100 text-red-800'
     };
-    return colors[status] || 'bg-gray-100 text-gray-800';
+    return colors[status] || 'bg-[#191919]/10 text-[#191919]';
   };
 
-  // Investment Recommendation Card Component
+  // Prediction Card Component
   const PredictionCard = () => {
     if (predicting) {
       return (
-        <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-primary-light">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
           <div className="flex items-center justify-center py-8">
             <div className="text-center">
-              <div className="w-12 h-12 border-4 border-primary-light border-t-transparent rounded-full animate-spin mx-auto"></div>
-              <p className="mt-4 text-gray-600">Analyzing your financial profile...</p>
+              <div className="w-12 h-12 border-4 border-[#4D5324] border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <p className="mt-4 font-sans text-[#191919]/60">Analyzing your financial profile...</p>
             </div>
           </div>
         </div>
@@ -197,14 +222,14 @@ const ClientDashboard = () => {
 
     if (predictionError) {
       return (
-        <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-red-500">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
           <div className="text-center py-4">
             <div className="text-4xl mb-2">⚠️</div>
-            <h3 className="font-bold text-red-600">Unable to Generate Recommendation</h3>
-            <p className="text-sm text-gray-600 mt-2">{predictionError}</p>
+            <h3 className="font-serif text-xl text-[#191919]">Unable to Generate Recommendation</h3>
+            <p className="font-sans text-sm text-[#191919]/60 mt-2">{predictionError}</p>
             <button
               onClick={handlePrediction}
-              className="mt-4 px-4 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors"
+              className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg"
             >
               Try Again
             </button>
@@ -215,18 +240,19 @@ const ClientDashboard = () => {
 
     if (!prediction) {
       return (
-        <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-primary-light">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
           <div className="text-center py-4">
             <div className="text-4xl mb-2">🔮</div>
-            <h3 className="font-bold text-primary-dark">Get AI Recommendation</h3>
-            <p className="text-sm text-gray-600 mt-2">
+            <h3 className="font-serif text-xl text-[#191919]">Get AI Recommendation</h3>
+            <p className="font-sans text-sm text-[#191919]/60 mt-2">
               Click the button below to get personalized investment recommendations
             </p>
             <button
               onClick={handlePrediction}
               disabled={predicting}
-              className="mt-4 px-6 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
             >
+              <Sparkles size={18} />
               Get Recommendation
             </button>
           </div>
@@ -236,36 +262,37 @@ const ClientDashboard = () => {
 
     const confidencePercent = (prediction.confidence * 100).toFixed(1);
     const confidenceColor = 
-      prediction.confidence > 0.8 ? 'text-green-600' :
+      prediction.confidence > 0.8 ? 'text-[#4D5324]' :
       prediction.confidence > 0.6 ? 'text-yellow-600' : 'text-red-600';
 
     return (
-      <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-primary-light">
+      <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
         <div className="flex items-start justify-between">
           <div>
-            <h3 className="text-lg font-bold text-primary-dark">
-              📊 Investment Recommendation
+            <h3 className="font-serif text-xl text-[#191919] flex items-center gap-2">
+              <Sparkles size={20} className="text-[#4D5324]" />
+              Investment Recommendation
             </h3>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="font-sans text-xs text-[#191919]/40 mt-1">
               Based on your financial profile
             </p>
           </div>
           <div className="text-right">
-            <span className={`text-sm font-semibold ${confidenceColor}`}>
+            <span className={`font-sans text-sm font-semibold ${confidenceColor}`}>
               Confidence: {confidencePercent}%
             </span>
           </div>
         </div>
 
-        <div className="mt-4 p-4 bg-primary-light/10 rounded-lg">
+        <div className="mt-4 p-4 bg-[#4D5324]/5 rounded-xl border border-[#4D5324]/10">
           <div className="flex items-start gap-3">
             <div className="text-2xl">💡</div>
             <div>
-              <p className="font-bold text-primary-dark text-lg">
+              <p className="font-serif text-lg text-[#191919] font-semibold">
                 {prediction.prediction || 'No prediction available'}
               </p>
               {prediction.recommendation && (
-                <p className="text-sm text-gray-600 mt-2 leading-relaxed">
+                <p className="font-sans text-sm text-[#191919]/70 mt-2 leading-relaxed">
                   {prediction.recommendation}
                 </p>
               )}
@@ -275,24 +302,24 @@ const ClientDashboard = () => {
 
         {prediction.probabilities && (
           <div className="mt-4">
-            <p className="text-xs text-gray-500 mb-2">Probability Distribution</p>
+            <p className="font-sans text-xs text-[#191919]/40 mb-2">Probability Distribution</p>
             <div className="space-y-1.5">
               {Object.entries(prediction.probabilities).map(([key, value]) => {
                 const percentage = (value * 100).toFixed(1);
                 const barColor = 
-                  parseFloat(percentage) > 60 ? 'bg-green-500' :
+                  parseFloat(percentage) > 60 ? 'bg-[#4D5324]' :
                   parseFloat(percentage) > 30 ? 'bg-yellow-500' : 'bg-red-400';
                 
                 return (
                   <div key={key} className="flex items-center gap-2">
-                    <span className="text-xs text-gray-600 w-24 truncate">{key.replace('Class_', '')}</span>
-                    <div className="flex-1 h-2.5 bg-gray-200 rounded-full overflow-hidden">
+                    <span className="font-sans text-xs text-[#191919]/60 w-24 truncate">{key.replace('Class_', '')}</span>
+                    <div className="flex-1 h-2 bg-[#191919]/10 rounded-full overflow-hidden">
                       <div 
                         className={`h-full ${barColor} rounded-full transition-all duration-700`}
                         style={{ width: `${percentage}%` }}
                       />
                     </div>
-                    <span className="text-xs text-gray-500 w-12 text-right">
+                    <span className="font-sans text-xs text-[#191919]/40 w-12 text-right">
                       {percentage}%
                     </span>
                   </div>
@@ -305,16 +332,17 @@ const ClientDashboard = () => {
         <button
           onClick={handlePrediction}
           disabled={predicting}
-          className="mt-4 px-4 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:bg-opacity-90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          className="mt-4 px-4 py-2.5 bg-[#191919] text-white rounded-xl font-sans font-semibold hover:bg-black transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
         >
           {predicting ? (
             <>
-              <span className="animate-spin">⏳</span>
+              <Loader2 size={16} className="animate-spin" />
               Analyzing...
             </>
           ) : (
             <>
-              🔄 Refresh Recommendation
+              <RefreshCw size={16} />
+              Refresh Recommendation
             </>
           )}
         </button>
@@ -325,31 +353,41 @@ const ClientDashboard = () => {
   return (
     <>
       <Navbar />
-      <div className="min-h-screen bg-gray-50 pt-[80px] pb-12">
+      <div className="min-h-screen bg-[#F6F6F2] pt-[80px] pb-12">
         <div className="container-custom max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header */}
-          <div className="bg-gradient-to-r from-primary-dark to-primary-dark/90 rounded-2xl p-6 md:p-8 mb-8 text-white">
-            <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-[#191919] rounded-2xl p-6 md:p-8 mb-8 text-white relative overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(77,83,36,0.1),transparent_50%)]" />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h1 className="text-2xl md:text-3xl font-extrabold">
-                  Welcome, {client.name}!
-                </h1>
-                <p className="text-gray-300 text-sm mt-1">
-                  {client.clientType || 'Client'} • Status: {client.status}
-                </p>
+                <div className="flex items-center gap-3 mb-1">
+                  <div className="w-10 h-10 rounded-xl bg-[#4D5324]/20 flex items-center justify-center">
+                    <User className="w-5 h-5 text-[#4D5324]" />
+                  </div>
+                  <div>
+                    <h1 className="font-serif text-2xl md:text-3xl tracking-tight">
+                      Welcome, {client.name}!
+                    </h1>
+                    <p className="font-sans text-[#AAA] text-sm mt-0.5">
+                      {client.clientType || 'Client'} • Status: {client.status}
+                    </p>
+                  </div>
+                </div>
               </div>
               <div className="flex gap-3 flex-wrap">
                 <button
                   onClick={handleRefresh}
                   disabled={refreshing}
-                  className="px-4 py-2 bg-white/20 text-white rounded-lg font-semibold hover:bg-white/30 transition-colors disabled:opacity-50"
+                  className="px-4 py-2 bg-white/10 text-white rounded-xl font-sans font-semibold hover:bg-white/20 transition-colors disabled:opacity-50 inline-flex items-center gap-2"
                 >
-                  {refreshing ? 'Refreshing...' : '🔄 Refresh'}
+                  {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+                  {refreshing ? 'Refreshing...' : 'Refresh'}
                 </button>
                 <button
                   onClick={handleLogout}
-                  className="px-4 py-2 bg-red-600/80 text-white rounded-lg font-semibold hover:bg-red-700 transition-colors"
+                  className="px-4 py-2 bg-red-600/80 text-white rounded-xl font-sans font-semibold hover:bg-red-700 transition-colors inline-flex items-center gap-2"
                 >
+                  <LogOut size={16} />
                   Logout
                 </button>
               </div>
@@ -357,26 +395,26 @@ const ClientDashboard = () => {
           </div>
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-            <div className="bg-white p-6 rounded-xl shadow-md">
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Status</p>
-              <p className="text-xl font-bold text-primary-dark mt-1">{client.status}</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#191919]/5">
+              <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Status</p>
+              <p className="font-serif text-xl text-[#191919] mt-1">{client.status}</p>
             </div>
-            <div className="bg-white p-6 rounded-xl shadow-md">
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Profile Status</p>
-              <p className="text-xl font-bold text-primary-dark mt-1">
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#191919]/5">
+              <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Profile Status</p>
+              <p className="font-serif text-xl text-[#191919] mt-1">
                 {isProfileComplete ? '✅ Complete' : '⚠️ Incomplete'}
               </p>
             </div>
-            <div className="bg-white p-6 rounded-xl shadow-md">
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Total Annual Income</p>
-              <p className="text-xl font-bold text-primary-dark mt-1">
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#191919]/5">
+              <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Total Annual Income</p>
+              <p className="font-serif text-xl text-[#191919] mt-1">
                 ₹{(client.annualIncome || 0).toLocaleString()}
               </p>
             </div>
-            <div className="bg-white p-6 rounded-xl shadow-md">
-              <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Net Worth</p>
-              <p className="text-xl font-bold text-primary-dark mt-1">
+            <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#191919]/5">
+              <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Net Worth</p>
+              <p className="font-serif text-xl text-[#191919] mt-1">
                 ₹{(client.totalNetWorth || 0).toLocaleString()}
               </p>
             </div>
@@ -384,19 +422,23 @@ const ClientDashboard = () => {
 
           {/* Profile Complete Warning */}
           {!isProfileComplete && (
-            <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-6 mb-8">
+            <div className="bg-[#4D5324]/5 border border-[#4D5324]/10 rounded-2xl p-6 mb-8">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h3 className="font-bold text-yellow-800">Complete Your Profile</h3>
-                  <p className="text-sm text-yellow-700">
-                    Please complete your financial profile to access AI-powered recommendations.
-                  </p>
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-[#4D5324] shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="font-sans font-bold text-[#191919]">Complete Your Profile</h3>
+                    <p className="font-sans text-sm text-[#191919]/60">
+                      Please complete your financial profile to access AI-powered recommendations.
+                    </p>
+                  </div>
                 </div>
                 <button
                   onClick={() => navigate('/client-profile/complete')}
-                  className="px-6 py-2 bg-yellow-600 text-white rounded-lg font-semibold hover:bg-yellow-700 transition-colors"
+                  className="px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg inline-flex items-center gap-2"
                 >
-                  Complete Profile Now →
+                  Complete Profile Now
+                  <ArrowRight size={16} />
                 </button>
               </div>
             </div>
@@ -405,115 +447,122 @@ const ClientDashboard = () => {
           {/* Main Content - Two Column Layout */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left Column - Profile & Investment Summary */}
-            <div className="lg:col-span-2">
+            <div className="lg:col-span-2 space-y-6">
               {/* Profile Card */}
-              <div className="bg-white rounded-xl shadow-md p-6">
+              <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
                 <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xl font-bold text-primary-dark">Your Profile</h2>
+                  <h2 className="font-serif text-xl text-[#191919] flex items-center gap-2">
+                    <User size={20} className="text-[#4D5324]" />
+                    Your Profile
+                  </h2>
                   <button
                     onClick={() => navigate('/client-profile/edit')}
-                    className="px-4 py-2 bg-primary-light text-primary-dark rounded-lg font-semibold hover:shadow-lg transition-all text-sm"
+                    className="px-4 py-2 bg-[#F6F6F2] text-[#191919] rounded-xl font-sans font-semibold hover:bg-[#191919]/10 transition-all text-sm inline-flex items-center gap-2"
                   >
-                    ✏️ Edit Profile
+                    <Edit size={14} />
+                    Edit Profile
                   </button>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Full Name</p>
-                    <p className="text-gray-900 font-medium mt-1">{client.name}</p>
+                    <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Full Name</p>
+                    <p className="font-sans text-[#191919] font-medium mt-1">{client.name}</p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Email</p>
-                    <p className="text-gray-900 font-medium mt-1">{client.email}</p>
+                    <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Email</p>
+                    <p className="font-sans text-[#191919] font-medium mt-1">{client.email}</p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Phone</p>
-                    <p className="text-gray-900 font-medium mt-1">{client.phone}</p>
+                    <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Phone</p>
+                    <p className="font-sans text-[#191919] font-medium mt-1">{client.phone}</p>
                   </div>
                   <div>
-                    <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Preferred Contact Time</p>
-                    <p className="text-gray-900 font-medium mt-1">{client.preferredContactTime || 'Not specified'}</p>
+                    <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Preferred Contact Time</p>
+                    <p className="font-sans text-[#191919] font-medium mt-1">{client.preferredContactTime || 'Not specified'}</p>
                   </div>
                   
                   {isProfileComplete && (
                     <>
                       <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Age</p>
-                        <p className="text-gray-900 font-medium mt-1">{client.age || 'N/A'}</p>
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Age</p>
+                        <p className="font-sans text-[#191919] font-medium mt-1">{client.age || 'N/A'}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Client Type</p>
-                        <p className="text-gray-900 font-medium mt-1">{client.clientType || 'Not set'}</p>
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Client Type</p>
+                        <p className="font-sans text-[#191919] font-medium mt-1">{client.clientType || 'Not set'}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Education</p>
-                        <p className="text-gray-900 font-medium mt-1">{client.educationLevel || 'N/A'}</p>
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Education</p>
+                        <p className="font-sans text-[#191919] font-medium mt-1">{client.educationLevel || 'N/A'}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Qualification</p>
-                        <p className="text-gray-900 font-medium mt-1">{client.professionalQualification || 'N/A'}</p>
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Qualification</p>
+                        <p className="font-sans text-[#191919] font-medium mt-1">{client.professionalQualification || 'N/A'}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Occupation</p>
-                        <p className="text-gray-900 font-medium mt-1">{client.occupation || 'N/A'}</p>
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Occupation</p>
+                        <p className="font-sans text-[#191919] font-medium mt-1">{client.occupation || 'N/A'}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Cash Flow Status</p>
-                        <p className="text-gray-900 font-medium mt-1">
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Cash Flow Status</p>
+                        <p className="font-sans text-[#191919] font-medium mt-1">
                           {client.cashFlowStatus ? (
-                            <span className={`px-2 py-1 rounded-full text-xs font-semibold inline-block ${getCashFlowColor(client.cashFlowStatus)}`}>
+                            <span className={`px-3 py-1 rounded-full text-xs font-semibold inline-block ${getCashFlowColor(client.cashFlowStatus)}`}>
                               {getCashFlowDisplay(client.cashFlowStatus)}
                             </span>
                           ) : 'N/A'}
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Active Income</p>
-                        <p className="text-gray-900 font-medium mt-1">₹{(client.activeIncome || 0).toLocaleString()}</p>
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Active Income</p>
+                        <p className="font-sans text-[#191919] font-medium mt-1">₹{(client.activeIncome || 0).toLocaleString()}</p>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">Passive Income</p>
-                        <p className="text-gray-900 font-medium mt-1">₹{(client.passiveIncome || 0).toLocaleString()}</p>
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Passive Income</p>
+                        <p className="font-sans text-[#191919] font-medium mt-1">₹{(client.passiveIncome || 0).toLocaleString()}</p>
                       </div>
                     </>
                   )}
                 </div>
               </div>
 
-              {/* Investment Summary Card - Only show when profile is complete */}
+              {/* Investment Summary Card */}
               {isProfileComplete && (
-                <div className="bg-white rounded-xl shadow-md p-6 mt-6">
-                  <h2 className="text-xl font-bold text-primary-dark mb-4">Investment Summary</h2>
+                <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
+                  <h2 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                    <BarChart3 size={20} className="text-[#4D5324]" />
+                    Investment Summary
+                  </h2>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                      <p className="text-xs text-gray-500">Real Estate</p>
-                      <p className="font-bold text-primary-dark">
+                    <div className="p-3 bg-[#F6F6F2] rounded-xl">
+                      <p className="font-sans text-[10px] text-[#191919]/40">Real Estate</p>
+                      <p className="font-sans font-bold text-[#191919]">
                         ₹{(client.assetRealEstate || 0).toLocaleString()}
                       </p>
                     </div>
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                      <p className="text-xs text-gray-500">Equity</p>
-                      <p className="font-bold text-primary-dark">
+                    <div className="p-3 bg-[#F6F6F2] rounded-xl">
+                      <p className="font-sans text-[10px] text-[#191919]/40">Equity</p>
+                      <p className="font-sans font-bold text-[#191919]">
                         ₹{(client.assetEquity || 0).toLocaleString()}
                       </p>
                     </div>
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                      <p className="text-xs text-gray-500">Alternatives</p>
-                      <p className="font-bold text-primary-dark">
+                    <div className="p-3 bg-[#F6F6F2] rounded-xl">
+                      <p className="font-sans text-[10px] text-[#191919]/40">Alternatives</p>
+                      <p className="font-sans font-bold text-[#191919]">
                         ₹{(client.assetAlternatives || 0).toLocaleString()}
                       </p>
                     </div>
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                      <p className="text-xs text-gray-500">Fixed Income</p>
-                      <p className="font-bold text-primary-dark">
+                    <div className="p-3 bg-[#F6F6F2] rounded-xl">
+                      <p className="font-sans text-[10px] text-[#191919]/40">Fixed Income</p>
+                      <p className="font-sans font-bold text-[#191919]">
                         ₹{(client.assetFixedIncomeAndCash || 0).toLocaleString()}
                       </p>
                     </div>
                   </div>
-                  <div className="mt-4 pt-4 border-t-2 border-primary-light flex justify-between">
-                    <span className="font-bold text-primary-dark">Total Investments</span>
-                    <span className="font-bold text-primary-dark">
+                  <div className="mt-4 pt-4 border-t-2 border-[#4D5324] flex justify-between">
+                    <span className="font-sans font-bold text-[#191919]">Total Investments</span>
+                    <span className="font-sans font-bold text-[#4D5324]">
                       ₹{(
                         (client.assetRealEstate || 0) +
                         (client.assetEquity || 0) +
@@ -523,17 +572,16 @@ const ClientDashboard = () => {
                     </span>
                   </div>
 
-                  {/* Income Summary */}
-                  <div className="mt-4 pt-4 border-t border-gray-200 grid grid-cols-2 gap-4">
+                  <div className="mt-4 pt-4 border-t border-[#191919]/10 grid grid-cols-2 gap-4">
                     <div>
-                      <p className="text-xs text-gray-500">Total Annual Income</p>
-                      <p className="font-bold text-primary-dark">₹{(client.annualIncome || 0).toLocaleString()}</p>
+                      <p className="font-sans text-[10px] text-[#191919]/40">Total Annual Income</p>
+                      <p className="font-sans font-bold text-[#191919]">₹{(client.annualIncome || 0).toLocaleString()}</p>
                     </div>
                     <div>
-                      <p className="text-xs text-gray-500">Cash Flow Status</p>
-                      <p className="font-bold">
+                      <p className="font-sans text-[10px] text-[#191919]/40">Cash Flow Status</p>
+                      <p className="font-sans font-bold">
                         {client.cashFlowStatus ? (
-                          <span className={`px-2 py-1 rounded-full text-xs font-semibold inline-block ${getCashFlowColor(client.cashFlowStatus)}`}>
+                          <span className={`px-3 py-1 rounded-full text-xs font-semibold inline-block ${getCashFlowColor(client.cashFlowStatus)}`}>
                             {getCashFlowDisplay(client.cashFlowStatus)}
                           </span>
                         ) : 'N/A'}

@@ -1,49 +1,123 @@
-import React from 'react'
-import { Link } from 'react-router-dom'
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { Phone, Mail, MapPin } from 'lucide-react';
+import logoImg from '/Logo.png';
 
 const Footer = () => {
   return (
-    <footer className="bg-primary-light pt-12 md:pt-20 pb-5 text-primary-dark">
-      <div className="container-custom">
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-16 items-start lg:items-center mb-12 lg:mb-16">
-          <div className="w-full lg:w-1/2 text-center lg:text-left">
-            <h2 className="text-2xl md:text-3xl lg:text-4xl font-extrabold leading-tight mb-4 md:mb-6">
-              Secure your capital.<br />Optimize growth.
+    <footer className="w-full bg-[#191919] text-white">
+      {/* Contact retain box */}
+      <section className="bg-[#F6F6F2] text-[#191919] py-16 px-6 border-t border-[#E5E5E5]">
+        <div className="max-w-6xl mx-auto flex flex-col lg:flex-row justify-between items-start lg:items-center gap-10">
+          <div className="max-w-xl">
+            <h2 className="font-serif text-3xl sm:text-4xl leading-tight text-[#191919] mb-4">
+              Ready to discuss your financial goals? Let's connect.
             </h2>
-            <p className="font-bold text-base md:text-lg">
-              ✉ planpotentia@gmail.com<br />✆ +91 88550 47265
+            <p className="font-sans text-xs sm:text-sm text-neutral-500 leading-relaxed">
+              The best way to determine if we are the right fit is through a brief, discrete, no-obligation consultation.
             </p>
-            <span className="block font-medium text-xs md:text-sm opacity-80 mt-3 md:mt-4">📍 India | Serving Global Clients</span>
+            <Link
+              to="/try-now"
+              className="mt-8 inline-block px-6 py-3.5 bg-[#4D5324] text-white rounded-full text-xs font-bold tracking-wider uppercase hover:bg-opacity-90 transition-colors flex items-center gap-1.5"
+            >
+              Schedule Consultation Retainer →
+            </Link>
           </div>
 
-          <div className="w-full lg:w-1/2">
-            <div className="bg-white p-6 md:p-8 rounded-2xl shadow-lg">
-              <h3 className="text-lg md:text-xl font-bold mb-4 md:mb-6 text-primary-dark">Quick Links</h3>
-              <div className="grid grid-cols-2 gap-3 md:gap-4">
-                <Link to="/" className="text-sm md:text-base text-gray-600 hover:text-primary-dark transition-colors">Home</Link>
-                <Link to="/approach" className="text-sm md:text-base text-gray-600 hover:text-primary-dark transition-colors">Approach</Link>
+          <div className="bg-[#4D5324] text-white p-8 sm:p-10 rounded-2xl w-full lg:w-auto lg:min-w-[380px] shadow-lg shrink-0">
+            <h4 className="font-sans font-bold text-xs uppercase tracking-[0.2em] text-[#F6F6F2] mb-6 border-b border-white/10 pb-3">
+              Discrete Routing Info
+            </h4>
+            
+            <div className="space-y-6">
+              <div className="flex items-start gap-4">
+                <Phone size={18} className="text-[#F6F6F2] shrink-0 mt-1" />
                 <div>
-                  <div className="text-sm md:text-base text-gray-600 font-medium mb-1 md:mb-2">Plans</div>
-                  <div className="space-y-1 md:space-y-2 ml-1 md:ml-2">
-                    <Link to="/plans/retail" className="block text-xs md:text-sm text-gray-500 hover:text-primary-dark transition-colors">Retail</Link>
-                    <Link to="/plans/corporate" className="block text-xs md:text-sm text-gray-500 hover:text-primary-dark transition-colors">Corporate</Link>
-                  </div>
+                  <span className="block text-[10px] uppercase tracking-widest text-white/50 mb-1">Direct Advisor Line</span>
+                  <p className="font-sans font-semibold text-sm sm:text-base">+91 88550 47265</p>
                 </div>
-                <Link to="/expertise" className="text-sm md:text-base text-gray-600 hover:text-primary-dark transition-colors">Expertise</Link>
-                <Link to="/founder" className="text-sm md:text-base text-gray-600 hover:text-primary-dark transition-colors">Founder</Link>
-                <Link to="/contact" className="text-sm md:text-base text-gray-600 hover:text-primary-dark transition-colors">Contact</Link>
+              </div>
+
+              <div className="flex items-start gap-4">
+                <Mail size={18} className="text-[#F6F6F2] shrink-0 mt-1" />
+                <div>
+                  <span className="block text-[10px] uppercase tracking-widest text-white/50 mb-1">Encrypted Email Channel</span>
+                  <p className="font-sans font-semibold text-sm sm:text-base">planpotentia@gmail.com</p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-4">
+                <MapPin size={18} className="text-[#F6F6F2] shrink-0 mt-1" />
+                <div>
+                  <span className="block text-[10px] uppercase tracking-widest text-white/50 mb-1">Headquarters</span>
+                  <p className="font-sans font-semibold text-sm">India | Servicing Global Clients</p>
+                </div>
               </div>
             </div>
           </div>
         </div>
+      </section>
 
-        <div className="flex flex-col md:flex-row justify-between text-xs font-semibold pt-6 md:pt-8 border-t border-black/10 gap-3 md:gap-4 text-center md:text-left">
-          <div>© 2026 PlanPoseidon Wealth Planners. All Rights Reserved.</div>
-          <div>Registered Under Udyam And Shop Act | GST No. 27CNTPC5892G1ZF</div>
+      {/* Main footer */}
+      <div className="max-w-6xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
+        <div className="md:col-span-5 space-y-4">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-[#4D5324] rounded-lg flex items-center justify-center font-serif text-white font-bold text-base">
+              P
+            </div>
+            <span className="font-serif font-bold text-lg tracking-tight">PlanPoseidon</span>
+          </div>
+          <p className="font-sans text-xs text-neutral-400 leading-relaxed max-w-sm">
+            Combining a rigorous research analyst's mindset with deep private wealth allocation expertise to custom-architect lasting wealth portfolios.
+          </p>
+        </div>
+
+        <div className="md:col-span-4 space-y-4">
+          <h4 className="font-sans font-bold text-[10px] uppercase tracking-[0.25em] text-neutral-500">
+            Certifications
+          </h4>
+          <div className="space-y-3 text-xs text-neutral-300">
+            <div className="flex items-start gap-2">
+              <span className="text-[#4D5324] font-bold text-sm shrink-0 leading-none">✓</span>
+              <span>NISM Certified Research Analyst</span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="text-[#4D5324] font-bold text-sm shrink-0 leading-none">✓</span>
+              <span>SEBI Compliant Fee Structures</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="md:col-span-3 space-y-4">
+          <h4 className="font-sans font-bold text-[10px] uppercase tracking-[0.25em] text-neutral-500">
+            Gateway Routes
+          </h4>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="space-y-2 flex flex-col">
+              <Link to="/" className="text-left text-neutral-400 hover:text-white transition-colors">Home</Link>
+              <Link to="/about" className="text-left text-neutral-400 hover:text-white transition-colors">About Us</Link>
+              <Link to="/testimonials" className="text-left text-neutral-400 hover:text-white transition-colors">Reviews</Link>
+            </div>
+            <div className="space-y-2 flex flex-col">
+              <Link to="/contact" className="text-left text-neutral-400 hover:text-white transition-colors">Intake</Link>
+              <Link to="/login" className="text-left text-neutral-400 hover:text-white transition-colors">Vault Portal</Link>
+              <span className="text-left text-neutral-500 hover:text-white transition-colors cursor-pointer">Disclosures</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Disclaimers */}
+      <div className="border-t border-neutral-800 bg-[#141414] py-8 px-6 text-neutral-500 text-[10px] sm:text-xs">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left">
+          <p>© 2026 PlanPoseidon Wealth Planners. All rights reserved.</p>
+          <p className="tracking-wide">
+            Registered Under Udyam And Shop Act | GST No. 27CNTPC5892G1ZF
+          </p>
         </div>
       </div>
     </footer>
-  )
-}
+  );
+};
 
-export default Footer
+export default Footer;

@@ -13,6 +13,72 @@
     --animate-fade-left: fadeLeft 0.8s ease-out;
 }
 
+/* Testimonials infinite scroll animation */
+.ticker-viewport {
+    mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+
+.ticker-track {
+    display: flex;
+    gap: 2rem;
+    width: max-content;
+    animation: ticker-scroll 30s linear infinite;
+}
+
+.ticker-track:hover {
+    animation-play-state: paused;
+}
+
+.ticker-slide {
+    flex-shrink: 0;
+    width: 320px;
+    height: 400px;
+}
+
+/* Add this to your index.css if not already present */
+@keyframes continuousScroll {
+    0% {
+        transform: translateX(0);
+    }
+
+    100% {
+        transform: translateX(calc(-50% - 1.25rem));
+    }
+}
+
+.ticker-track-animate {
+    animation: continuousScroll 45s linear infinite;
+}
+
+.ticker-track-animate:hover {
+    animation-play-state: paused;
+}
+
+/* Responsive sizes */
+@media (min-width: 640px) {
+    .ticker-slide {
+        width: 420px;
+        height: 340px;
+    }
+}
+
+@keyframes ticker-scroll {
+    0% {
+        transform: translateX(0);
+    }
+
+    100% {
+        transform: translateX(-33.33%);
+    }
+}
+
+/* Optional: smoother animation for better performance */
+.ticker-track {
+    will-change: transform;
+    backface-visibility: hidden;
+}
+
 @keyframes fadeUp {
     0% {
         opacity: 0;

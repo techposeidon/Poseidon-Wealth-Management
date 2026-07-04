@@ -1,113 +1,103 @@
 import React from 'react'
-import AnimatedSection from '../components/UI/AnimatedSection'
+import { ShieldCheck, Check } from 'lucide-react'
 
 const RetailPlanFees = () => {
   return (
-    <div className="pt-[80px] min-h-screen">
-      <section className="section-pad bg-primary-dark text-white">
-        <div className="container-custom">
-          <AnimatedSection>
-            <div className="inline-flex px-4 py-1.5 rounded-full bg-primary-light text-primary-dark text-[0.75rem] font-bold uppercase tracking-wide mb-6">
-              Retail
-            </div>
-            <h1 className="text-3xl md:text-4xl lg:text-[3.5rem] font-extrabold mb-6">Plan | Fees | Work</h1>
-            <p className="text-lg md:text-xl text-gray-300 max-w-3xl">
-              Our Wealth Management Fee Model - At Poseidon Wealth Planners, we believe our success should be aligned with our clients' success.
-            </p>
-          </AnimatedSection>
+    <div className="pt-[80px] min-h-screen w-full">
+      {/* Header - Dark background */}
+      <header className="bg-[#191919] text-white text-center py-20 px-6 relative">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_right,rgba(77,83,36,0.15),transparent_50%)]" />
+        <div className="max-w-4xl mx-auto relative z-10">
+          <span className="inline-block px-3 py-1 bg-[#4D5324] text-white text-[10px] font-bold uppercase tracking-[0.2em] rounded mb-4">
+            Retail Fees Alignment
+          </span>
+          <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-[1.2] mb-6">
+            Plan | Fees | Work
+          </h1>
+          <p className="font-sans text-[#AAA] text-base sm:text-lg max-w-2xl mx-auto leading-relaxed">
+            At Poseidon Wealth Planners, we believe our success should be explicitly and unconditionally aligned with our clients' success.
+          </p>
         </div>
-      </section>
+      </header>
 
-      <section className="section-pad bg-white">
-        <div className="container-custom">
-          <div className="max-w-4xl mx-auto">
-            <AnimatedSection>
-              <div className="mb-12">
-                <h2 className="text-2xl md:text-3xl font-extrabold text-primary-dark mb-6 text-center">Annual Advisory Fee</h2>
-                <div className="bg-primary-light/10 p-8 md:p-12 rounded-2xl text-center border-2 border-primary-light">
-                  <div className="text-4xl md:text-5xl font-extrabold text-primary-dark">2%</div>
-                  <p className="text-lg md:text-xl text-gray-600 mt-2">per annum of Assets Under Advisory (AUA)</p>
-                </div>
-              </div>
+      {/* Fee Section */}
+      <section className="max-w-5xl mx-auto px-6 py-20">
+        {/* Annual Rate Display */}
+        <div className="bg-white border-2 border-[#4D5324] rounded-3xl p-10 sm:p-16 text-center max-w-2xl mx-auto mb-16 shadow-lg relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-1.5 bg-[#4D5324]" />
+          <h3 className="font-sans font-bold text-[#4D5324] text-sm uppercase tracking-[0.15em] mb-4">
+            Annual Advisory Fee
+          </h3>
+          <div className="font-serif text-7xl sm:text-8xl font-bold text-[#191919] tracking-tight mb-2">
+            2%
+          </div>
+          <p className="font-sans text-neutral-500 font-medium text-sm sm:text-base">
+            per annum of Assets Under Advisory (AUA)
+          </p>
+          <div className="mt-6 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#4D5324]/5 text-[#4D5324] text-xs font-semibold">
+            <ShieldCheck size={14} /> Full Custody Integrity
+          </div>
+        </div>
 
-              <div className="grid md:grid-cols-2 gap-6 mb-12">
-                <div className="p-6 md:p-8 bg-gray-50 rounded-xl">
-                  <h3 className="text-lg font-bold text-primary-dark mb-4">This fee includes:</h3>
-                  <ul className="space-y-3">
-                    <li className="flex items-start gap-3">
-                      <span className="text-primary-light text-lg mt-1">✓</span>
-                      <span className="text-gray-600">Comprehensive Financial Planning</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-primary-light text-lg mt-1">✓</span>
-                      <span className="text-gray-600">Portfolio Construction</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-primary-light text-lg mt-1">✓</span>
-                      <span className="text-gray-600">Asset Allocation</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-primary-light text-lg mt-1">✓</span>
-                      <span className="text-gray-600">Investment Monitoring</span>
-                    </li>
-                  </ul>
-                </div>
-                <div className="p-6 md:p-8 bg-gray-50 rounded-xl">
-                  <h3 className="text-lg font-bold text-primary-dark mb-4">Additional Services:</h3>
-                  <ul className="space-y-3">
-                    <li className="flex items-start gap-3">
-                      <span className="text-primary-light text-lg mt-1">✓</span>
-                      <span className="text-gray-600">Quarterly Portfolio Reviews</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-primary-light text-lg mt-1">✓</span>
-                      <span className="text-gray-600">Goal-Based Wealth Planning</span>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <span className="text-primary-light text-lg mt-1">✓</span>
-                      <span className="text-gray-600">Ongoing Advisory Support</span>
-                    </li>
-                  </ul>
-                </div>
-              </div>
+        {/* Service Lists */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-12">
+          <div className="bg-white p-8 rounded-2xl border border-neutral-100 shadow-sm">
+            <h4 className="font-sans font-bold text-sm text-[#191919] uppercase tracking-wider mb-6 pb-2 border-b border-neutral-100">
+              Included in standard retainer:
+            </h4>
+            <ul className="space-y-4">
+              {[
+                'Comprehensive Financial Planning Integration',
+                'Strategic Portfolio Allocation Construction',
+                'Direct Asset & Equities Risk Assessments',
+                'Continual Capital Monitoring Protocols'
+              ].map((item, i) => (
+                <li key={i} className="flex items-start gap-3 text-xs sm:text-sm text-neutral-600">
+                  <Check size={16} className="text-[#4D5324] shrink-0 mt-0.5" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
 
-              <div className="bg-gray-50 p-6 md:p-8 rounded-xl border-l-4 border-primary-light">
-                <h3 className="text-lg font-bold text-primary-dark mb-2">Performance-Based Fee</h3>
-                <p className="text-gray-600">
-                  For select mandates, an additional performance-linked fee may apply when returns exceed predetermined benchmarks or hurdle rates.
-                </p>
-              </div>
+          <div className="bg-white p-8 rounded-2xl border border-neutral-100 shadow-sm">
+            <h4 className="font-sans font-bold text-sm text-[#191919] uppercase tracking-wider mb-6 pb-2 border-b border-neutral-100">
+              Specialized Premium Add-ons:
+            </h4>
+            <ul className="space-y-4">
+              {[
+                'Quarterly Performance Auditing Reports',
+                'Discrete Metal and Commodities Allocation Checks',
+                'Goal-Based Future Capitalization Mapping',
+                'Continual Dynamic Advisory Access'
+              ].map((item, i) => (
+                <li key={i} className="flex items-start gap-3 text-xs sm:text-sm text-neutral-600">
+                  <Check size={16} className="text-[#4D5324] shrink-0 mt-0.5" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
 
-              <div className="mt-12 p-6 md:p-8 bg-primary-dark rounded-xl text-white">
-                <h3 className="text-lg font-bold text-primary-light mb-4">Suitable For:</h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  <div className="flex items-center gap-2">
-                    <span className="text-primary-light">•</span>
-                    <span>Professionals</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-primary-light">•</span>
-                    <span>Entrepreneurs</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-primary-light">•</span>
-                    <span>Business Owners</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-primary-light">•</span>
-                    <span>HNIs</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-primary-light">•</span>
-                    <span>Family Wealth Structures</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-primary-light">•</span>
-                    <span>NRIs</span>
-                  </div>
-                </div>
-              </div>
-            </AnimatedSection>
+        {/* Special Disclosures */}
+        <div className="bg-white border-l-4 border-[#4D5324] p-6 rounded-r-xl shadow-sm mb-16">
+          <h4 className="font-sans font-bold text-[#191919] text-sm mb-2">Performance-Based Mandates</h4>
+          <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed">
+            For select high-conviction mandates, an additional, strictly defined performance-linked fee structure may apply if portfolio returns exceed predetermined, compliant hurdles.
+          </p>
+        </div>
+
+        {/* Suitability */}
+        <div className="bg-[#191919] text-white p-8 sm:p-12 rounded-2xl text-center">
+          <h4 className="font-serif text-lg text-[#4D5324] font-semibold mb-6">Designed Specifically For:</h4>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-6 text-xs sm:text-sm font-medium">
+            <div className="p-4 bg-[#222222] rounded-xl border border-neutral-800">• High Earner Professionals</div>
+            <div className="p-4 bg-[#222222] rounded-xl border border-neutral-800">• HNIs & UHNI Families</div>
+            <div className="p-4 bg-[#222222] rounded-xl border border-neutral-800">• Business Founders</div>
+            <div className="p-4 bg-[#222222] rounded-xl border border-neutral-800">• Strategic Corporates</div>
+            <div className="p-4 bg-[#222222] rounded-xl border border-neutral-800">• Capital Preservation Lists</div>
+            <div className="p-4 bg-[#222222] rounded-xl border border-neutral-800">• Non-Resident Indians (NRIs)</div>
           </div>
         </div>
       </section>
