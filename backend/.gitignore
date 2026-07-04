@@ -27,3 +27,12 @@ Thumbs.db
 .vscode/
 
 
+.env.production
+.env.local
+.env.*.local
+node_modules/
+dist/
+build/
+logs/
+*.log
+.DS_Store

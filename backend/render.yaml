@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: poseidon-backend
+    runtime: node
+    repo: https://github.com/your-username/your-repo
+    plan: starter
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 8000
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
