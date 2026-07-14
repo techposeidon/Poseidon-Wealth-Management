@@ -20,7 +20,7 @@ const Footer = () => {
               to="/try-now"
               className="mt-8 inline-block px-6 py-3.5 bg-[#4D5324] text-white rounded-full text-xs font-bold tracking-wider uppercase hover:bg-opacity-90 transition-colors flex items-center gap-1.5"
             >
-              Schedule Consultation Retainer →
+              Schedule Consultation →
             </Link>
           </div>
 

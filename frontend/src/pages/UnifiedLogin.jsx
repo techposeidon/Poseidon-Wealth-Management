@@ -16,26 +16,11 @@ const UnifiedLogin = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // ✅ Redirect if already logged in
+  // ✅ Redirect only if FULLY authenticated (setup complete)
   useEffect(() => {
-    
-    if (isAdminAuth) {
-      
-      if (adminUser) {
-        // ✅ Check if setup is complete
-        const setupComplete = adminUser.setupComplete;
-        
-        if (setupComplete === false) {
-          console.log('⚠️ Admin setup incomplete, redirecting to setup page');
-          navigate('/admin-setup');
-        } else {
-          console.log('✅ Admin setup complete, redirecting to dashboard');
-          navigate('/dashboard');
-        }
-      } else {
-        console.log('⚠️ Admin user object is null or undefined');
-        navigate('/dashboard');
-      }
+    if (isAdminAuth && adminUser && adminUser.setupComplete !== false) {
+      console.log('✅ Admin fully authenticated, redirecting to dashboard');
+      navigate('/dashboard');
     } else if (isClientAuth) {
       console.log('👤 Client authenticated, redirecting to client dashboard');
       navigate('/client-dashboard');
@@ -53,23 +38,25 @@ const UnifiedLogin = () => {
     setLoading(true);
     try {
       if (loginMode === 'admin') {
+        console.log('🔐 Submitting admin login...');
         const response = await adminLogin(email, password);
+        console.log('📥 Admin login response:', response);
         
         if (response && response.user) {
-          const setupComplete = response.user.setupComplete;
-          
-          // ✅ Check if setup is needed
-          if (setupComplete === false) {
-            navigate('/admin-setup');
+          // ✅ Handle navigation based on setupComplete
+          if (response.user.setupComplete === false) {
+            console.log('⚠️ Setup incomplete, navigating to admin-setup');
+            navigate('/admin-setup', { replace: true });
           } else {
-            navigate('/dashboard');
+            console.log('✅ Setup complete, navigating to dashboard');
+            navigate('/dashboard', { replace: true });
           }
         }
       } else {
         const response = await clientLogin(email, password);
         
         if (response && response.user) {
-          navigate('/client-dashboard');
+          navigate('/client-dashboard', { replace: true });
         }
       }
     } catch (error) {

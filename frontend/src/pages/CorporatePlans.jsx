@@ -5,7 +5,7 @@ const CorporatePlans = () => {
   const plans = [
     {
       title: 'Startup Consulting',
-      icon: '🚀',
+      icon: Rocket,
       subtitle: 'Equity-Based Advisory',
       services: [
         'Business Strategy',
@@ -27,7 +27,7 @@ const CorporatePlans = () => {
     },
     {
       title: 'Mergers & Acquisitions Advisory',
-      icon: '🏢',
+      icon: Building2,
       subtitle: 'Success-Based Fee Model',
       services: [
         'Buy-Side Advisory',
@@ -67,58 +67,63 @@ const CorporatePlans = () => {
       {/* Plans Section */}
       <section className="max-w-6xl mx-auto px-6 py-20">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
-          {plans.map((plan, index) => (
-            <div
-              key={index}
-              className="bg-white rounded-2xl border border-neutral-150 p-8 sm:p-12 shadow-sm flex flex-col justify-between hover:shadow-lg transition-all duration-300 group"
-            >
-              <div>
-                <div className="text-5xl mb-4">{plan.icon}</div>
-                <span className="text-[10px] font-bold tracking-widest text-[#4D5324] uppercase block mb-2">
-                  Corporate Program 0{index + 1}
-                </span>
-                <h3 className="font-serif text-3xl text-[#191919] mb-2">
-                  {plan.title}
-                </h3>
-                <p className="text-xs sm:text-sm text-[#4D5324] font-semibold mb-6">
-                  {plan.subtitle}
-                </p>
-                
-                <div className="h-[1px] bg-neutral-100 my-6" />
+          {plans.map((plan, index) => {
+            const IconComponent = plan.icon
+            return (
+              <div
+                key={index}
+                className="bg-white rounded-2xl border border-neutral-150 p-8 sm:p-12 shadow-sm flex flex-col justify-between hover:shadow-lg transition-all duration-300 group"
+              >
+                <div>
+                  <div className="mb-4">
+                    <IconComponent className="w-12 h-12 text-[#4D5324]" strokeWidth={1.5} />
+                  </div>
+                  <span className="text-[10px] font-bold tracking-widest text-[#4D5324] uppercase block mb-2">
+                    Corporate Program 0{index + 1}
+                  </span>
+                  <h3 className="font-serif text-3xl text-[#191919] mb-2">
+                    {plan.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#4D5324] font-semibold mb-6">
+                    {plan.subtitle}
+                  </p>
+                  
+                  <div className="h-[1px] bg-neutral-100 my-6" />
 
-                <h5 className="font-sans font-bold text-xs text-[#191919] uppercase tracking-wider mb-4">
-                  Included Workflows:
-                </h5>
-                <ul className="space-y-3 mb-10 text-xs sm:text-sm text-neutral-600">
-                  {plan.services.map((service, idx) => (
-                    <li key={idx} className="flex items-start gap-2.5">
-                      <Check size={15} className="text-[#4D5324] shrink-0 mt-0.5" />
-                      <span>{service}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="bg-[#F6F6F2] p-6 rounded-xl border border-neutral-200">
-                <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest block mb-1">
-                  Compensation Structure
-                </span>
-                <div className="font-serif text-2xl font-bold text-[#4D5324]">
-                  {plan.compensation}
-                </div>
-                {plan.details.length > 0 && (
-                  <ul className="mt-3 space-y-1">
-                    {plan.details.map((detail, idx) => (
-                      <li key={idx} className="text-[11px] text-neutral-500 flex items-start gap-2">
-                        <span className="text-[#4D5324]">▸</span>
-                        {detail}
+                  <h5 className="font-sans font-bold text-xs text-[#191919] uppercase tracking-wider mb-4">
+                    Included Workflows:
+                  </h5>
+                  <ul className="space-y-3 mb-10 text-xs sm:text-sm text-neutral-600">
+                    {plan.services.map((service, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <Check size={15} className="text-[#4D5324] shrink-0 mt-0.5" />
+                        <span>{service}</span>
                       </li>
                     ))}
                   </ul>
-                )}
+                </div>
+
+                <div className="bg-[#F6F6F2] p-6 rounded-xl border border-neutral-200">
+                  <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest block mb-1">
+                    Compensation Structure
+                  </span>
+                  <div className="font-serif text-2xl font-bold text-[#4D5324]">
+                    {plan.compensation}
+                  </div>
+                  {plan.details.length > 0 && (
+                    <ul className="mt-3 space-y-1">
+                      {plan.details.map((detail, idx) => (
+                        <li key={idx} className="text-[11px] text-neutral-500 flex items-start gap-2">
+                          <span className="text-[#4D5324]">▸</span>
+                          {detail}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
 
         {/* Contact CTA */}

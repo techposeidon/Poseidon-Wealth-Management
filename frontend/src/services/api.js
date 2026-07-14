@@ -12,29 +12,94 @@ const api = axios.create({
   }
 });
 
+// ✅ Track if we're currently refreshing the token
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error, token = null) => {
+  failedQueue.forEach(prom => {
+    if (error) {
+      prom.reject(error);
+    } else {
+      prom.resolve(token);
+    }
+  });
+  failedQueue = [];
+};
+
 // ✅ Add request interceptor for debugging
 api.interceptors.request.use(
   (config) => {
     return config;
   },
   (error) => {
-    console.error('📤 Request Error:', error);
     return Promise.reject(error);
   }
 );
 
-// ✅ Add response interceptor for debugging
+// ✅ Add response interceptor with token refresh logic
 api.interceptors.response.use(
   (response) => {
     return response;
   },
-  (error) => {
-    console.error('📥 Response Error:', {
-      url: error.config?.url,
-      status: error.response?.status,
-      data: error.response?.data,
-      message: error.message
-    });
+  async (error) => {
+    const originalRequest = error.config;
+
+    // ✅ If 401 and not already retried, try to refresh token
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      // Don't try to refresh if it's a login or refresh request itself
+      if (originalRequest.url === '/auth/login' || 
+          originalRequest.url === '/auth/refresh' ||
+          originalRequest.url === '/auth/logout') {
+        return Promise.reject(error);
+      }
+
+      if (isRefreshing) {
+        // If already refreshing, queue this request
+        return new Promise((resolve, reject) => {
+          failedQueue.push({ resolve, reject });
+        }).then(token => {
+          originalRequest._retry = true;
+          return api(originalRequest);
+        }).catch(err => {
+          return Promise.reject(err);
+        });
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      try {
+        // Try to refresh the token
+        await api.post('/auth/refresh');
+        
+        // Process queued requests
+        processQueue(null);
+        
+        // Retry the original request
+        return api(originalRequest);
+      } catch (refreshError) {
+        processQueue(refreshError);
+        
+        // If refresh fails, clear local data and redirect to login
+        localStorage.removeItem('adminUser');
+        localStorage.removeItem('adminToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('clientUser');
+        localStorage.removeItem('clientToken');
+        
+        // Only redirect if not already on login page
+        if (window.location.pathname !== '/login' && 
+            window.location.pathname !== '/admin-login') {
+          window.location.href = '/login';
+        }
+        
+        return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
+      }
+    }
+
     return Promise.reject(error);
   }
 );
@@ -52,8 +117,13 @@ export const login = async (credentials) => {
 };
 
 export const logout = async () => {
-  const response = await api.post('/auth/logout');
-  return response.data;
+  try {
+    const response = await api.post('/auth/logout');
+    return response.data;
+  } catch (error) {
+    // If logout fails (e.g., token already expired), don't throw error
+    return { message: 'Logged out' };
+  }
 };
 
 export const getCurrentUser = async () => {
@@ -126,8 +196,12 @@ export const clientLogin = async (email, password) => {
 };
 
 export const clientLogout = async () => {
-  const response = await api.post('/client-auth/logout');
-  return response.data;
+  try {
+    const response = await api.post('/client-auth/logout');
+    return response.data;
+  } catch (error) {
+    return { message: 'Logged out' };
+  }
 };
 
 export const getClientProfile = async () => {

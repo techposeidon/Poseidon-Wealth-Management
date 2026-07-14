@@ -5,29 +5,13 @@ import { Star } from 'lucide-react';
 const TESTIMONIALS = [
   {
     id: 1,
-    author: 'Rahul Sharma',
-    role: 'Founder, TechStart',
-    quote: 'The strategic advice and portfolio optimization from PlanPoseidon transformed our family wealth management approach completely.',
-    rating: 5
-  },
-  {
-    id: 2,
-    author: 'Priya Patel',
-    role: 'CEO, Growth Ventures',
-    quote: 'Professional, transparent, and truly aligned with our goals. The metal hedging strategies saved us during market volatility.',
-    rating: 5
-  },
-  {
-    id: 3,
     author: 'Achyut Godbole',
-    role: 'CEO, Growth Ventures',
     quote: 'As a retired individual it becomes very difficult to understand the new financial schemes, fortunately Poseidon was a very good choice, because it was a one stop solution to all financial management and the returns are very well aligned with the client. I wanted my funds to be safe and still grow so I got nearly 5 % return for the first quarter itself.',
     rating: 5
   },
   {
-    id: 4,
+    id: 2,
     author: 'Radhika Chitale',
-    role: 'CTO, Innovate Labs',
     quote: 'He has shown outstanding returns even during global market crashes. Nearly got 8.5 percent returns in just 1 month of investing',
     rating: 5
   }

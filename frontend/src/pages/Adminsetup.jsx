@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
+import { completeAdminSetup } from '../services/api';
 import { 
   Mail, 
   Lock, 
@@ -12,16 +12,14 @@ import {
   CheckCircle2, 
   XCircle,
   Loader2,
-  ArrowRight,
-  AlertCircle,
-  User,
-  Key
+  ArrowRight
 } from 'lucide-react';
 
 const Adminsetup = () => {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, setUser, setIsAuthenticated } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [form, setForm] = useState({
@@ -46,7 +44,9 @@ const Adminsetup = () => {
     if (user.email && !form.newEmail) {
       setForm(prev => ({ ...prev, newEmail: user.email }));
     }
-  }, [user, navigate]);
+    
+    setSessionChecked(true);
+  }, []);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -109,38 +109,44 @@ const Adminsetup = () => {
 
     setLoading(true);
     try {
-      const response = await api.post('/auth/complete-admin-setup', { 
-        newEmail: form.newEmail, 
-        newPassword: form.newPassword 
-      });
+      console.log('🔄 Starting admin setup process...');
       
-      if (response.data) {
-        toast.success('Admin credentials updated successfully! Please login again.');
-        
-        localStorage.removeItem('adminUser');
-        localStorage.removeItem('adminToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('clientUser');
-        localStorage.removeItem('clientToken');
-        
-        await logout();
-        navigate('/login');
-      }
+      const response = await completeAdminSetup(form.newEmail, form.newPassword);
+      
+      console.log('✅ Admin setup completed successfully:', response);
+      toast.success('Admin credentials updated successfully! Please login with your new credentials.');
+      
+      // ✅ Clear ALL auth data and reset auth state
+      localStorage.removeItem('adminUser');
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('clientUser');
+      localStorage.removeItem('clientToken');
+      
+      // ✅ Reset auth context state
+      setUser(null);
+      setIsAuthenticated(false);
+      
+      // ✅ Navigate to login page
+      navigate('/login');
     } catch (error) {
       console.error('❌ Admin setup error:', error);
       
       if (error.response) {
         console.error('❌ Error response data:', error.response.data);
         console.error('❌ Error response status:', error.response.status);
-        console.error('❌ Error response headers:', error.response.headers);
       }
       
       const message = error.response?.data?.message || 'Setup failed. Please try again.';
       toast.error(message);
 
       if (error.response?.status === 401) {
-        toast.error('Session expired. Please login again.');
-        await logout();
+        toast.error('Your session has expired. Please login again with default credentials.');
+        localStorage.removeItem('adminUser');
+        localStorage.removeItem('adminToken');
+        localStorage.removeItem('refreshToken');
+        setUser(null);
+        setIsAuthenticated(false);
         navigate('/login');
       }
 
@@ -152,6 +158,14 @@ const Adminsetup = () => {
       setLoading(false);
     }
   };
+
+  if (!sessionChecked || !user) {
+    return (
+      <div className="min-h-screen bg-[#F6F6F2] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#4D5324]" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F6F6F2] flex items-center justify-center px-4 py-8">

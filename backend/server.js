@@ -94,7 +94,7 @@ const allowedOrigins = [
   'https://planposideonfinal-mkhn-1jtj8jgjl-bhavya-luhanas-projects.vercel.app',
   'https://planposideonfinal-mkhn-git-*.*.vercel.app', 
   'http://localhost:5173',
-  'http://localhost:3000'
+  'http://localhost:8000'
 ];
 
 const corsOptions = {
@@ -136,7 +136,7 @@ app.use(cookieParser());
 // ============ ENCRYPTION SETUP ============
 const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY;
 if (!ENCRYPTION_KEY || Buffer.byteLength(ENCRYPTION_KEY, 'utf8') !== 32) {
-  console.error('❌ ENCRYPTION_KEY must be exactly 32 BYTES (not characters — watch multi-byte chars)');
+  console.error('ENCRYPTION_KEY must be exactly 32 BYTES (not characters — watch multi-byte chars)');
   process.exit(1);
 }
 const ENCRYPTION_KEY_BUFFER = Buffer.from(ENCRYPTION_KEY, 'utf8');
@@ -163,7 +163,6 @@ function decrypt(text) {
     decrypted = Buffer.concat([decrypted, decipher.final()]);
     return decrypted.toString('utf8');
   } catch (error) {
-    console.error('Decryption error:', error);
     return null;
   }
 }
@@ -223,7 +222,6 @@ if (fs.existsSync(DB_PATH)) {
   const backupPath = DB_PATH + '.backup';
   if (!fs.existsSync(backupPath)) {
     fs.copyFileSync(DB_PATH, backupPath);
-    console.log('📦 Created database backup:', backupPath);
   }
 }
 
@@ -232,7 +230,6 @@ db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
 // ============ CREATE BASE TABLES ============
-console.log('📦 Setting up database schema...');
 
 db.exec(`
   -- Users table (unchanged)
@@ -308,11 +305,8 @@ db.exec(`
   );
 `);
 
-console.log('✅ Base tables created');
-
 // ============ RUN MIGRATION ============
 function runMigrations() {
-  console.log('🔍 Checking for database migrations...');
   
   try {
     // Get current columns
@@ -335,10 +329,10 @@ function runMigrations() {
           db.exec(`ALTER TABLE clients ADD COLUMN ${col.name} ${col.type}`);
           migrationRan = true;
         } catch (error) {
-          console.error(`❌ Failed to add column ${col.name}:`, error.message);
+          console.error(`Failed to add column:`, error.message);
         }
       } else {
-        console.log(`⏭️ Column already exists: ${col.name}`);
+        console.log(`Column already exists:`);
       }
     }
 
@@ -355,21 +349,19 @@ function runMigrations() {
         ).get(idx.name);
         if (!exists) {
           db.exec(`CREATE INDEX IF NOT EXISTS ${idx.name} ON clients(${idx.column})`);
-          console.log(`✅ Migration: Created index ${idx.name}`);
           migrationRan = true;
         }
       } catch (error) {
-        console.error(`❌ Failed to create index ${idx.name}:`, error.message);
+        console.error(`Failed to create index:`, error.message);
       }
     }
 
     if (!migrationRan) {
-      console.log('✅ No migrations needed - database is up to date');
+      console.log('No migrations needed - database is up to date');
     } else {
-      console.log('✅ Migrations completed successfully');
+      console.log('Migrations completed successfully');
     }
   } catch (error) {
-    console.error('❌ Migration error:', error);
     throw error;
   }
 }
@@ -613,7 +605,7 @@ const setAuthCookies = (res, accessToken, refreshToken, isClient = false) => {
   res.cookie(prefix + 'accessToken', accessToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    sameSite: 'none',
     maxAge: parseInt(isClient ? process.env.CLIENT_JWT_EXPIRY_MS : process.env.JWT_EXPIRY_MS) || 15 * 60 * 1000
   });
   res.cookie(prefix + 'refreshToken', refreshToken, {
@@ -733,7 +725,6 @@ app.post('/api/auth/register', async (req, res) => {
       user: { id, name: name.trim(), email: email.toLowerCase(), role: 'client' }
     });
   } catch (error) {
-    console.error('Registration error:', error);
     res.status(500).json({ message: 'Server error during registration' });
   }
 });
@@ -783,7 +774,6 @@ app.post('/api/auth/login', async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Login error:', error);
     res.status(500).json({ message: 'Server error during login' });
   }
 });
@@ -823,15 +813,30 @@ app.post('/api/auth/complete-admin-setup', verifyToken, verifyAdmin, async (req,
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     stmts.completeAdminSetup.run(newEmail.toLowerCase(), hashedPassword, user.id);
 
+    // ✅ Clear refresh token to invalidate old session
     stmts.clearUserRefreshToken.run(user.id);
-    res.clearCookie('accessToken');
-    res.clearCookie('refreshToken');
 
     logActivity(user.id, 'COMPLETE_ADMIN_SETUP', { newEmail: newEmail.toLowerCase() }, req);
 
-    res.json({ message: 'Admin credentials updated. Please log in again with your new credentials.' });
+    // ✅ Send success response - clear cookies so old session is gone
+    res.clearCookie('accessToken', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/'
+    });
+    res.clearCookie('refreshToken', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      path: '/'
+    });
+
+    res.json({ 
+      success: true,
+      message: 'Admin credentials updated. Please log in again with your new credentials.' 
+    });
   } catch (error) {
-    console.error('Complete admin setup error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -862,12 +867,10 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       await sendPasswordResetEmail(user.email, resetUrl);
       logActivity(user.id, 'FORGOT_PASSWORD_REQUEST', { email: user.email }, req);
     } catch (emailError) {
-      console.error('Failed to send reset email:', emailError.message);
     }
 
     res.json(genericResponse);
   } catch (error) {
-    console.error('Forgot password error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -908,7 +911,6 @@ app.post('/api/auth/reset-password', async (req, res) => {
 
     res.json({ message: 'Password reset successful. Please log in with your new password.' });
   } catch (error) {
-    console.error('Reset password error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -936,7 +938,6 @@ app.post('/api/auth/refresh', (req, res) => {
     setAuthCookies(res, accessToken, newRefreshToken);
     res.json({ message: 'Token refreshed' });
   } catch (error) {
-    console.error('Refresh token error:', error);
     res.status(401).json({ message: 'Invalid refresh token' });
   }
 });
@@ -949,7 +950,6 @@ app.post('/api/auth/logout', verifyToken, (req, res) => {
     res.clearCookie('refreshToken');
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
-    console.error('Logout error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -960,7 +960,6 @@ app.get('/api/auth/me', verifyToken, sessionTimeout, (req, res) => {
     if (!user) return res.status(404).json({ message: 'User not found' });
     res.json(userRowToSafeDTO(user));
   } catch (error) {
-    console.error('Get user error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -1011,7 +1010,6 @@ app.post('/api/leads/submit', (req, res) => {
       data: { id, submittedAt: saved.submittedAt }
     });
   } catch (error) {
-    console.error('Lead submission error:', error);
     res.status(500).json({ success: false, message: 'Server error. Please try again later.' });
   }
 });
@@ -1048,7 +1046,6 @@ app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeou
       data: clientRowToAdminDTO(updated)
     });
   } catch (error) {
-    console.error('Approve lead error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1116,7 +1113,6 @@ app.post('/api/client-auth/register', async (req, res) => {
 
     return res.status(400).json({ message: 'Account status does not allow registration.' });
   } catch (error) {
-    console.error('Client registration error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -1171,7 +1167,6 @@ app.post('/api/client-auth/logout', verifyClientToken, (req, res) => {
     res.clearCookie('client_refreshToken');
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
-    console.error('Client logout error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -1194,7 +1189,6 @@ app.post('/api/client-auth/refresh', (req, res) => {
 
     res.json({ message: 'Token refreshed' });
   } catch (error) {
-    console.error('Client refresh token error:', error);
     res.status(401).json({ message: 'Invalid refresh token' });
   }
 });
@@ -1205,7 +1199,6 @@ app.get('/api/client-auth/me', verifyClientToken, (req, res) => {
     if (!client) return res.status(404).json({ message: 'Client not found' });
     res.json(clientRowToDTO(client));
   } catch (error) {
-    console.error('Get client error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -1302,7 +1295,6 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
       data: clientRowToDTO(updated)
     });
   } catch (error) {
-    console.error('Complete profile error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1368,7 +1360,6 @@ app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
       data: clientRowToDTO(updated)
     });
   } catch (error) {
-    console.error('Update profile error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1382,7 +1373,6 @@ app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, (req, res)
     logActivity(req.user.id, 'VIEW_ALL_CLIENTS', { count: data.length }, req);
     res.json({ success: true, data });
   } catch (error) {
-    console.error('Error fetching clients:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1396,7 +1386,6 @@ app.get('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, (req, res)
     logActivity(req.user.id, 'VIEW_CLIENT', { clientId: row.id, clientName: row.name }, req);
     res.json({ success: true, data });
   } catch (error) {
-    console.error('Error fetching client:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1426,7 +1415,6 @@ app.put('/api/clients/:id/status', verifyToken, verifyAdmin, sessionTimeout, (re
       data: clientRowToAdminDTO(updated)
     });
   } catch (error) {
-    console.error('Error updating status:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1441,7 +1429,6 @@ app.delete('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, (req, r
 
     res.json({ success: true, message: 'Client deleted successfully' });
   } catch (error) {
-    console.error('Error deleting client:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1463,7 +1450,6 @@ app.get('/api/clients/stats/summary', verifyToken, verifyAdmin, sessionTimeout, 
       data: { total, pending, scheduled, registered, active, todaySubmissions }
     });
   } catch (error) {
-    console.error('Error getting stats:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1475,7 +1461,6 @@ app.get('/api/admin/logs', verifyToken, verifyAdmin, sessionTimeout, (req, res) 
     const data = rows.map(r => ({ ...r, details: r.details ? JSON.parse(r.details) : null }));
     res.json({ success: true, data });
   } catch (error) {
-    console.error('Error fetching logs:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
@@ -1562,7 +1547,6 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (re
     res.send(csvContent);
     
   } catch (error) {
-    console.error('CSV export error:', error);
     res.status(500).json({ success: false, message: 'Error generating CSV export' });
   }
 });
@@ -1574,7 +1558,6 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-  console.error('Global error:', err);
   const errorLog = {
     timestamp: new Date().toISOString(),
     error: err.message, stack: err.stack,

@@ -15,8 +15,13 @@ from sklearn.base import BaseEstimator, TransformerMixin
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# ============ CUSTOM TRANSFORMER CLASS ============
+# ============ CUSTOM TRANSFORMER CLASS (MUST MATCH TRAINING) ============
 class FinancialFeatureEngineering(BaseEstimator, TransformerMixin):
+    """
+    Converts income/debt/net-worth bucket strings to numeric values
+    and engineers meaningful financial ratio features.
+    MUST match the class used during training in the notebook.
+    """
     def __init__(self):
         self.income_mapping = {
             '₹0-5L':     250_000,
@@ -58,20 +63,20 @@ class FinancialFeatureEngineering(BaseEstimator, TransformerMixin):
             '₹20-20.5Cr':202_500_000,
             '₹25Cr+':   300_000_000,
         }
-    
+
     def fit(self, X, y=None):
         return self
-    
+
     def transform(self, X):
         X = X.copy()
-        X['income_numeric'] = X['Annual Income Bucket'].map(self.income_mapping).fillna(0)
-        X['debt_numeric'] = X['Debt Bucket'].map(self.debt_mapping).fillna(0)
+        X['income_numeric']   = X['Annual Income Bucket'].map(self.income_mapping).fillna(0)
+        X['debt_numeric']     = X['Debt Bucket'].map(self.debt_mapping).fillna(0)
         X['networth_numeric'] = X['Net Worth Bucket'].map(self.networth_mapping).fillna(0)
-        X['debt_to_income_ratio'] = X['debt_numeric'] / (X['income_numeric'] + 1)
-        X['networth_minus_debt'] = X['networth_numeric'] - X['debt_numeric']
+        X['debt_to_income_ratio']      = X['debt_numeric'] / (X['income_numeric'] + 1)
+        X['networth_minus_debt']       = X['networth_numeric'] - X['debt_numeric']
         X['financial_stability_score'] = X['networth_numeric'] + X['income_numeric'] - X['debt_numeric']
-        X['savings_rate'] = (X['income_numeric'] - X['debt_numeric']) / (X['income_numeric'] + 1)
-        X['wealth_to_debt_ratio'] = X['networth_numeric'] / (X['debt_numeric'] + 1)
+        X['savings_rate']              = (X['income_numeric'] - X['debt_numeric']) / (X['income_numeric'] + 1)
+        X['wealth_to_debt_ratio']      = X['networth_numeric'] / (X['debt_numeric'] + 1)
         X.drop(columns=['Annual Income Bucket', 'Debt Bucket', 'Net Worth Bucket'], inplace=True)
         return X
 
@@ -84,13 +89,11 @@ ENCODER_PATH = os.path.join(MODEL_DIR, 'label_encoder_v8.pkl')
 # Global variables
 model = None
 label_encoder = None
-feature_names = None
-class_names = None
 
 # ============ LIFESPAN ============
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global model, label_encoder, feature_names, class_names
+    global model, label_encoder
     
     logger.info("🚀 Starting ML service...")
     
@@ -98,30 +101,25 @@ async def lifespan(app: FastAPI):
         if os.path.exists(MODEL_PATH):
             logger.info("🔄 Loading model...")
             model = joblib.load(MODEL_PATH)
-            logger.info("✅ Model loaded successfully!")
+            logger.info(f"✅ Model loaded successfully! Type: {type(model)}")
+            
+            if hasattr(model, 'named_steps'):
+                logger.info(f"   Pipeline steps: {list(model.named_steps.keys())}")
             
             if hasattr(model, 'feature_names_in_'):
-                feature_names = model.feature_names_in_.tolist()
-                logger.info(f"📊 Features: {feature_names}")
-            
-            if hasattr(model, 'classes_'):
-                class_names = model.classes_.tolist()
-                logger.info(f"📊 Classes: {class_names}")
-            else:
-                class_names = ['Conservative', 'Moderate', 'Aggressive', 'Growth', 'Income']
-                logger.info(f"📊 Using default class names: {class_names}")
+                logger.info(f"   Expected features: {model.feature_names_in_.tolist()}")
         else:
             logger.error(f"❌ Model file not found: {MODEL_PATH}")
             model = None
     except Exception as e:
-        logger.error(f"❌ Error loading model: {str(e)}")
+        logger.error(f"❌ Error loading model: {str(e)}", exc_info=True)
         model = None
     
     try:
         if os.path.exists(ENCODER_PATH):
             logger.info("🔄 Loading encoder...")
             label_encoder = joblib.load(ENCODER_PATH)
-            logger.info("✅ Encoder loaded successfully!")
+            logger.info(f"✅ Encoder loaded successfully! Classes: {label_encoder.classes_.tolist()}")
     except Exception as e:
         logger.error(f"❌ Error loading encoder: {str(e)}")
         label_encoder = None
@@ -148,54 +146,22 @@ app.add_middleware(
 # ============ PYDANTIC MODELS ============
 class PredictionRequest(BaseModel):
     age: int
-    active_income: float = 0
-    passive_income: float = 0
     annual_income: float = 0
     total_net_worth: float
-    investment_amount: float
     debt_loan_amount: Optional[float] = 0
+    investment_amount: float = 0
     asset_real_estate: Optional[float] = 0
     asset_equity: Optional[float] = 0
     asset_alternatives: Optional[float] = 0
     asset_fixed_income: Optional[float] = 0
-    education_level: str
-    professional_qualification: Optional[str] = ""
-    occupation: Optional[str] = ""
-    client_type: str
+    education_level: str = "Graduate"
+    professional_qualification: Optional[str] = "None"
+    occupation: Optional[str] = "Professional"
+    client_type: str = "Retail"
     cash_flow_status: str = "neutral"
     income_types: Optional[List[str]] = []
-    
-    @validator('education_level', pre=True)
-    def validate_education(cls, v):
-        if v is None:
-            return 'Graduate'
-        if isinstance(v, (int, float)):
-            edu_map = {
-                0: 'Graduate',
-                1: 'Post Graduate',
-                2: 'Doctorate',
-                3: 'Undergraduate',
-                4: 'Secondary School',
-                5: 'Primary School'
-            }
-            return edu_map.get(int(v), 'Graduate')
-        return str(v)
-    
-    @validator('professional_qualification', pre=True)
-    def validate_qualification(cls, v):
-        if v is None:
-            return 'None'
-        if isinstance(v, (int, float)):
-            return str(v)
-        return str(v) if v else 'None'
-    
-    @validator('occupation', pre=True)
-    def validate_occupation(cls, v):
-        if v is None:
-            return 'Professional'
-        if isinstance(v, (int, float)):
-            return str(v)
-        return str(v) if v else 'Professional'
+    active_income: float = 0
+    passive_income: float = 0
 
 # ============ HELPER FUNCTIONS ============
 def get_age_bucket(age):
@@ -219,7 +185,9 @@ def get_age_bucket(age):
         return "60+"
 
 def get_income_bucket(income):
-    if income < 500000:
+    if income <= 0:
+        return "₹0-5L"
+    elif income < 500000:
         return "₹0-5L"
     elif income < 1000000:
         return "₹5-10L"
@@ -231,7 +199,7 @@ def get_income_bucket(income):
         return "₹20-25L"
     elif income < 3000000:
         return "₹25-30L"
-    elif income < 3500000:
+    elif income < 4000000:
         return "₹35-40L"
     elif income < 5500000:
         return "₹50-55L"
@@ -241,7 +209,9 @@ def get_income_bucket(income):
         return "₹3Cr+"
 
 def get_debt_bucket(debt):
-    if debt < 200000:
+    if debt <= 0:
+        return "Not Applicable"
+    elif debt < 200000:
         return "Not Applicable"
     elif debt < 400000:
         return "₹2-4L"
@@ -265,7 +235,9 @@ def get_debt_bucket(debt):
         return "₹30-35L"
 
 def get_networth_bucket(networth):
-    if networth < 500000:
+    if networth <= 0:
+        return "₹0-5L"
+    elif networth < 500000:
         return "₹0-5L"
     elif networth < 1500000:
         return "₹10-15L"
@@ -321,6 +293,15 @@ def get_persona_category(age, income, networth, client_type, occupation):
         return "Professional" if age > 30 else "Young Professional"
 
 def preprocess_input(data: dict):
+    """
+    Convert raw client data into the EXACT format the model expects.
+    Model expects 18 features in this order:
+    Numeric: Active Income (L), Passive Income (L), Positive Appreciating Assets (L),
+             Neutral Assets (L), Negatively Appreciating Assets (L)
+    Categorical: Age Bucket, Gender, City, Education Level, Professional Qualification,
+                Occupation, Income Type, Persona Category, CashFlow Status, Lifecycle Stage
+    Buckets (converted by FeatureEngineering): Annual Income Bucket, Debt Bucket, Net Worth Bucket
+    """
     try:
         age = int(data.get('age', 30))
         active_income = float(data.get('active_income', 0))
@@ -328,35 +309,21 @@ def preprocess_input(data: dict):
         annual_income = float(data.get('annual_income', active_income + passive_income))
         networth = float(data.get('total_net_worth', 0))
         debt = float(data.get('debt_loan_amount', 0))
-        
-        # Get string values safely
-        education = data.get('education_level', 'Graduate')
-        if not isinstance(education, str):
-            education = str(education)
-        
-        qualification = data.get('professional_qualification', 'None')
-        if not isinstance(qualification, str):
-            qualification = str(qualification)
-        
-        occupation = data.get('occupation', 'Professional')
-        if not isinstance(occupation, str):
-            occupation = str(occupation)
-        
-        client_type = data.get('client_type', 'Retail')
-        if not isinstance(client_type, str):
-            client_type = str(client_type)
-        
-        cash_flow = data.get('cash_flow_status', 'neutral')
-        if not isinstance(cash_flow, str):
-            cash_flow = str(cash_flow)
-        
+        education = str(data.get('education_level', 'Graduate'))
+        qualification = str(data.get('professional_qualification', 'None'))
+        occupation = str(data.get('occupation', 'Professional'))
+        client_type = str(data.get('client_type', 'Retail'))
+        cash_flow = str(data.get('cash_flow_status', 'neutral'))
         income_types = data.get('income_types', [])
+        
         if isinstance(income_types, str):
             income_types = [income_types] if income_types else []
         elif not isinstance(income_types, list):
             income_types = []
         
-        # Calculate asset values
+        income_type_str = ', '.join(income_types) if income_types else 'Salary'
+        
+        # Asset values
         real_estate = float(data.get('asset_real_estate', 0))
         equity = float(data.get('asset_equity', 0))
         alternatives = float(data.get('asset_alternatives', 0))
@@ -367,48 +334,38 @@ def preprocess_input(data: dict):
         neutral_assets = fixed_income
         negative_assets = alternatives
         
-        # Get buckets
-        age_bucket = get_age_bucket(age)
-        income_bucket = get_income_bucket(annual_income)
-        debt_bucket = get_debt_bucket(debt)
-        networth_bucket = get_networth_bucket(networth)
-        lifecycle_stage = get_lifecycle_stage(age)
-        persona_category = get_persona_category(
-            age, annual_income, networth, 
-            client_type,
-            occupation
-        )
-        
-        income_type_str = ', '.join(income_types) if income_types else 'Salary'
-        
+        # ✅ Build feature dict in EXACT order the model expects
         feature_dict = {
-            'Age Bucket': age_bucket,
-            'Gender': 'Male',
-            'City': 'Mumbai',
-            'Education Level': education,
-            'Professional Qualification': qualification,
-            'Occupation': occupation,
-            'Income Type': income_type_str,
+            # Numeric features (5)
             'Active Income (L)': active_income / 100000,
             'Passive Income (L)': passive_income / 100000,
-            'Annual Income Bucket': income_bucket,
-            'Debt Bucket': debt_bucket,
             'Positive Appreciating Assets (L)': positive_assets / 100000,
             'Neutral Assets (L)': neutral_assets / 100000,
             'Negatively Appreciating Assets (L)': negative_assets / 100000,
-            'Net Worth Bucket': networth_bucket,
-            'Risk Appetite': 'Moderate',
-            'Persona Category': persona_category,
-            'Cash Flow Status': cash_flow.capitalize(),
-            'Lifecycle Stage': lifecycle_stage,
+            # Categorical features (10)
+            'Age Bucket': get_age_bucket(age),
+            'Gender': 'Male',
+            'City': 'Mumbai',
+            'Education Level': education,
+            'Professional Qualification': qualification if qualification and qualification != 'None' else 'Unknown',
+            'Occupation': occupation,
+            'Income Type': income_type_str,
+            'Persona Category': get_persona_category(age, annual_income, networth, client_type, occupation),
+            'Cash Flow Status': cash_flow.capitalize() if cash_flow else 'Neutral',
+            'Lifecycle Stage': get_lifecycle_stage(age),
+            # Bucket features (3) - converted by FeatureEngineering transformer
+            'Annual Income Bucket': get_income_bucket(annual_income),
+            'Debt Bucket': get_debt_bucket(debt),
+            'Net Worth Bucket': get_networth_bucket(networth),
         }
         
         df = pd.DataFrame([feature_dict])
-        logger.info(f"📊 Feature dict: {feature_dict}")
+        logger.info(f"📊 DataFrame columns ({len(df.columns)}): {df.columns.tolist()}")
+        
         return df
         
     except Exception as e:
-        logger.error(f"❌ Preprocessing error: {str(e)}")
+        logger.error(f"❌ Preprocessing error: {str(e)}", exc_info=True)
         raise HTTPException(status_code=400, detail=f"Preprocessing error: {str(e)}")
 
 def generate_recommendation(prediction, data):
@@ -420,6 +377,9 @@ def generate_recommendation(prediction, data):
         'Aggressive': 'Your risk profile supports an aggressive investment strategy. Consider allocating 70% to equity, 15% to alternatives, and 15% to fixed income for maximum growth potential.',
     }
     
+    if prediction in recommendations:
+        return recommendations[prediction]
+    
     for key, rec in recommendations.items():
         if key.lower() in prediction.lower():
             return rec
@@ -429,15 +389,19 @@ def generate_recommendation(prediction, data):
 # ============ ENDPOINTS ============
 @app.get("/api/ml/health")
 async def health_check():
+    model_features = None
+    if model is not None and hasattr(model, 'feature_names_in_'):
+        model_features = model.feature_names_in_.tolist()
+    
     return {
         "status": "healthy" if model is not None else "unhealthy",
         "model_loaded": model is not None,
-        "features": feature_names,
-        "classes": class_names,
+        "encoder_loaded": label_encoder is not None,
+        "model_features": model_features,
+        "encoder_classes": label_encoder.classes_.tolist() if label_encoder is not None else None,
         "timestamp": datetime.now().isoformat()
     }
 
-# In ml_server.py, add a debug endpoint
 @app.get("/api/ml/debug")
 async def debug_info():
     return {
@@ -447,9 +411,7 @@ async def debug_info():
         "encoder_loaded": label_encoder is not None,
         "encoder_path": ENCODER_PATH,
         "encoder_exists": os.path.exists(ENCODER_PATH),
-        "feature_names": feature_names,
-        "class_names": class_names,
-        "python_version": str(os.sys.version),
+        "model_type": str(type(model)) if model else None,
     }
 
 @app.post("/api/ml/predict")
@@ -463,25 +425,13 @@ async def predict(request: PredictionRequest):
     
     try:
         data = request.dict()
-        logger.info(f"📥 Received request data: {data}")
+        logger.info(f"📥 Received request data")
         
         processed_data = preprocess_input(data)
-        logger.info(f"📊 Processed data shape: {processed_data.shape}")
         logger.info(f"📊 Processed data columns: {processed_data.columns.tolist()}")
         
         logger.info(f"🔄 Making prediction...")
-        
-        # Try to predict
-        try:
-            prediction_result = model.predict(processed_data)
-            logger.info(f"📊 Raw prediction: {prediction_result}")
-        except Exception as e:
-            logger.error(f"❌ Model prediction failed: {str(e)}")
-            return {
-                "success": False,
-                "message": f"Model prediction failed: {str(e)}",
-                "timestamp": datetime.now().isoformat()
-            }
+        prediction_result = model.predict(processed_data)
         
         if prediction_result is None or len(prediction_result) == 0:
             return {
@@ -491,29 +441,31 @@ async def predict(request: PredictionRequest):
             }
         
         predicted_class = prediction_result[0]
-        logger.info(f"📊 Predicted class index: {predicted_class}")
         
-        # Get class name - handle different types
-        try:
-            if class_names and isinstance(predicted_class, (int, np.integer)):
-                class_name = class_names[predicted_class] if predicted_class < len(class_names) else str(predicted_class)
-            else:
+        if label_encoder is not None:
+            try:
+                class_name = label_encoder.inverse_transform([predicted_class])[0]
+            except:
                 class_name = str(predicted_class)
-            logger.info(f"📊 Class name: {class_name}")
-        except Exception as e:
-            logger.error(f"❌ Error getting class name: {str(e)}")
+        else:
             class_name = str(predicted_class)
         
-        # Get probabilities
+        logger.info(f"📊 Class name: {class_name}")
+        
         try:
             prediction_proba = model.predict_proba(processed_data)
-            logger.info(f"📊 Probabilities: {prediction_proba}")
             
             if prediction_proba is not None and len(prediction_proba) > 0:
                 confidence = float(np.max(prediction_proba[0]))
                 probabilities = {}
+                
+                if label_encoder is not None:
+                    classes = label_encoder.classes_
+                else:
+                    classes = [f"Class_{i}" for i in range(len(prediction_proba[0]))]
+                
                 for i, prob in enumerate(prediction_proba[0]):
-                    class_label = class_names[i] if class_names and i < len(class_names) else f"Class_{i}"
+                    class_label = classes[i] if i < len(classes) else f"Class_{i}"
                     probabilities[class_label] = float(prob)
             else:
                 confidence = 0.5
@@ -523,7 +475,6 @@ async def predict(request: PredictionRequest):
             confidence = 0.5
             probabilities = {class_name: 1.0}
         
-        # Generate recommendation
         recommendation = generate_recommendation(class_name, data)
         
         logger.info(f"✅ Prediction successful: {class_name} (confidence: {confidence:.2%})")
@@ -538,14 +489,12 @@ async def predict(request: PredictionRequest):
             "timestamp": datetime.now().isoformat()
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"❌ Prediction error: {str(e)}", exc_info=True)
         return {
             "success": False,
-            "prediction": None,
-            "confidence": 0.0,
-            "probabilities": None,
-            "recommendation": None,
             "message": f"Prediction error: {str(e)}",
             "timestamp": datetime.now().isoformat()
         }
@@ -559,7 +508,8 @@ async def root():
         "model_loaded": model is not None,
         "endpoints": {
             "health": "/api/ml/health",
-            "predict": "/api/ml/predict (POST)"
+            "predict": "/api/ml/predict (POST)",
+            "debug": "/api/ml/debug"
         }
     }
 

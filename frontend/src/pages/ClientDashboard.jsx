@@ -32,7 +32,10 @@ import {
   Building2,
   AlertCircle,
   CheckCircle2,
-  XCircle
+  XCircle,
+  BrainCircuit,
+  Lightbulb,
+  Target
 } from 'lucide-react';
 
 // ML API Configuration
@@ -97,6 +100,9 @@ const ClientDashboard = () => {
     setPredictionError(null);
     
     try {
+      // ✅ Fixed: Get asset values from nested assets object
+      const assets = client.assets || {};
+      
       const predictionData = {
         age: Number(client.age) || 30,
         active_income: Number(client.activeIncome) || 0,
@@ -105,10 +111,10 @@ const ClientDashboard = () => {
         total_net_worth: Number(client.totalNetWorth) || 0,
         investment_amount: Number(client.investmentAmount) || 0,
         debt_loan_amount: Number(client.debtLoanAmount) || 0,
-        asset_real_estate: Number(client.assetRealEstate) || 0,
-        asset_equity: Number(client.assetEquity) || 0,
-        asset_alternatives: Number(client.assetAlternatives) || 0,
-        asset_fixed_income: Number(client.assetFixedIncomeAndCash) || 0,
+        asset_real_estate: Number(assets.realEstate) || 0,
+        asset_equity: Number(assets.equity) || 0,
+        asset_alternatives: Number(assets.alternatives) || 0,
+        asset_fixed_income: Number(assets.fixedIncomeAndCash) || 0,
         education_level: String(client.educationLevel || 'Graduate'),
         professional_qualification: String(client.professionalQualification || 'None'),
         occupation: String(client.occupation || 'Professional'),
@@ -154,7 +160,7 @@ const ClientDashboard = () => {
         <Navbar />
         <div className="min-h-screen flex items-center justify-center pt-[80px] bg-[#F6F6F2]">
           <div className="text-center">
-            <div className="w-12 h-12 border-4 border-[#4D5324] border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <Loader2 className="w-12 h-12 text-[#4D5324] animate-spin mx-auto" />
             <p className="mt-4 font-sans text-[#191919]/60">Loading your dashboard...</p>
           </div>
         </div>
@@ -185,12 +191,16 @@ const ClientDashboard = () => {
 
   const isProfileComplete = client.profileComplete || client.status === 'Active';
 
+  // ✅ Fixed: Get asset values from nested assets object
+  const assets = client.assets || {};
+  const totalAssets = (assets.realEstate || 0) + (assets.equity || 0) + (assets.alternatives || 0) + (assets.fixedIncomeAndCash || 0);
+
   const getCashFlowDisplay = (status) => {
     if (!status) return 'N/A';
     const labels = {
-      positive: '💰 Positive',
-      neutral: '⚖️ Neutral',
-      negative: '📉 Negative'
+      positive: 'Positive',
+      neutral: 'Neutral',
+      negative: 'Negative'
     };
     return labels[status] || status;
   };
@@ -205,14 +215,14 @@ const ClientDashboard = () => {
     return colors[status] || 'bg-[#191919]/10 text-[#191919]';
   };
 
-  // Prediction Card Component
+  // ✅ Fixed PredictionCard with Lucide icons
   const PredictionCard = () => {
     if (predicting) {
       return (
-        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6 sticky top-[100px]">
           <div className="flex items-center justify-center py-8">
             <div className="text-center">
-              <div className="w-12 h-12 border-4 border-[#4D5324] border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <Loader2 className="w-12 h-12 text-[#4D5324] animate-spin mx-auto" />
               <p className="mt-4 font-sans text-[#191919]/60">Analyzing your financial profile...</p>
             </div>
           </div>
@@ -222,10 +232,12 @@ const ClientDashboard = () => {
 
     if (predictionError) {
       return (
-        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6 sticky top-[100px]">
           <div className="text-center py-4">
-            <div className="text-4xl mb-2">⚠️</div>
-            <h3 className="font-serif text-xl text-[#191919]">Unable to Generate Recommendation</h3>
+            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-3">
+              <XCircle className="w-6 h-6 text-red-500" />
+            </div>
+            <h3 className="font-serif text-xl text-[#191919]">Unable to Generate</h3>
             <p className="font-sans text-sm text-[#191919]/60 mt-2">{predictionError}</p>
             <button
               onClick={handlePrediction}
@@ -240,12 +252,14 @@ const ClientDashboard = () => {
 
     if (!prediction) {
       return (
-        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6 sticky top-[100px]">
           <div className="text-center py-4">
-            <div className="text-4xl mb-2">🔮</div>
-            <h3 className="font-serif text-xl text-[#191919]">Get AI Recommendation</h3>
+            <div className="w-16 h-16 rounded-2xl bg-[#4D5324]/10 flex items-center justify-center mx-auto mb-3">
+              <BrainCircuit className="w-8 h-8 text-[#4D5324]" />
+            </div>
+            <h3 className="font-serif text-xl text-[#191919]">AI Recommendation</h3>
             <p className="font-sans text-sm text-[#191919]/60 mt-2">
-              Click the button below to get personalized investment recommendations
+              Get personalized investment recommendations based on your profile
             </p>
             <button
               onClick={handlePrediction}
@@ -266,30 +280,31 @@ const ClientDashboard = () => {
       prediction.confidence > 0.6 ? 'text-yellow-600' : 'text-red-600';
 
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
-        <div className="flex items-start justify-between">
+      <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6 sticky top-[100px]">
+        <div className="flex items-start justify-between mb-4">
           <div>
             <h3 className="font-serif text-xl text-[#191919] flex items-center gap-2">
-              <Sparkles size={20} className="text-[#4D5324]" />
-              Investment Recommendation
+              <Target size={20} className="text-[#4D5324]" />
+              Your Risk Profile
             </h3>
             <p className="font-sans text-xs text-[#191919]/40 mt-1">
-              Based on your financial profile
+              AI-powered analysis
             </p>
           </div>
           <div className="text-right">
             <span className={`font-sans text-sm font-semibold ${confidenceColor}`}>
-              Confidence: {confidencePercent}%
+              {confidencePercent}%
             </span>
+            <p className="font-sans text-[10px] text-[#191919]/40">confidence</p>
           </div>
         </div>
 
-        <div className="mt-4 p-4 bg-[#4D5324]/5 rounded-xl border border-[#4D5324]/10">
+        <div className="p-4 bg-[#4D5324]/5 rounded-xl border border-[#4D5324]/10">
           <div className="flex items-start gap-3">
-            <div className="text-2xl">💡</div>
+            <Lightbulb className="w-5 h-5 text-[#4D5324] shrink-0 mt-0.5" />
             <div>
               <p className="font-serif text-lg text-[#191919] font-semibold">
-                {prediction.prediction || 'No prediction available'}
+                {prediction.prediction}
               </p>
               {prediction.recommendation && (
                 <p className="font-sans text-sm text-[#191919]/70 mt-2 leading-relaxed">
@@ -312,7 +327,7 @@ const ClientDashboard = () => {
                 
                 return (
                   <div key={key} className="flex items-center gap-2">
-                    <span className="font-sans text-xs text-[#191919]/60 w-24 truncate">{key.replace('Class_', '')}</span>
+                    <span className="font-sans text-xs text-[#191919]/60 w-24 truncate">{key}</span>
                     <div className="flex-1 h-2 bg-[#191919]/10 rounded-full overflow-hidden">
                       <div 
                         className={`h-full ${barColor} rounded-full transition-all duration-700`}
@@ -332,7 +347,7 @@ const ClientDashboard = () => {
         <button
           onClick={handlePrediction}
           disabled={predicting}
-          className="mt-4 px-4 py-2.5 bg-[#191919] text-white rounded-xl font-sans font-semibold hover:bg-black transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
+          className="mt-4 w-full px-4 py-2.5 bg-[#191919] text-white rounded-xl font-sans font-semibold hover:bg-black transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
         >
           {predicting ? (
             <>
@@ -342,7 +357,7 @@ const ClientDashboard = () => {
           ) : (
             <>
               <RefreshCw size={16} />
-              Refresh Recommendation
+              Refresh Analysis
             </>
           )}
         </button>
@@ -403,7 +418,7 @@ const ClientDashboard = () => {
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#191919]/5">
               <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Profile Status</p>
               <p className="font-serif text-xl text-[#191919] mt-1">
-                {isProfileComplete ? '✅ Complete' : '⚠️ Incomplete'}
+                {isProfileComplete ? 'Complete' : 'Incomplete'}
               </p>
             </div>
             <div className="bg-white p-6 rounded-2xl shadow-sm border border-[#191919]/5">
@@ -505,7 +520,7 @@ const ClientDashboard = () => {
                         <p className="font-sans text-[#191919] font-medium mt-1">{client.occupation || 'N/A'}</p>
                       </div>
                       <div>
-                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Cash Flow Status</p>
+                        <p className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Cash Flow</p>
                         <p className="font-sans text-[#191919] font-medium mt-1">
                           {client.cashFlowStatus ? (
                             <span className={`px-3 py-1 rounded-full text-xs font-semibold inline-block ${getCashFlowColor(client.cashFlowStatus)}`}>
@@ -538,37 +553,32 @@ const ClientDashboard = () => {
                     <div className="p-3 bg-[#F6F6F2] rounded-xl">
                       <p className="font-sans text-[10px] text-[#191919]/40">Real Estate</p>
                       <p className="font-sans font-bold text-[#191919]">
-                        ₹{(client.assetRealEstate || 0).toLocaleString()}
+                        ₹{(assets.realEstate || 0).toLocaleString()}
                       </p>
                     </div>
                     <div className="p-3 bg-[#F6F6F2] rounded-xl">
                       <p className="font-sans text-[10px] text-[#191919]/40">Equity</p>
                       <p className="font-sans font-bold text-[#191919]">
-                        ₹{(client.assetEquity || 0).toLocaleString()}
+                        ₹{(assets.equity || 0).toLocaleString()}
                       </p>
                     </div>
                     <div className="p-3 bg-[#F6F6F2] rounded-xl">
                       <p className="font-sans text-[10px] text-[#191919]/40">Alternatives</p>
                       <p className="font-sans font-bold text-[#191919]">
-                        ₹{(client.assetAlternatives || 0).toLocaleString()}
+                        ₹{(assets.alternatives || 0).toLocaleString()}
                       </p>
                     </div>
                     <div className="p-3 bg-[#F6F6F2] rounded-xl">
                       <p className="font-sans text-[10px] text-[#191919]/40">Fixed Income</p>
                       <p className="font-sans font-bold text-[#191919]">
-                        ₹{(client.assetFixedIncomeAndCash || 0).toLocaleString()}
+                        ₹{(assets.fixedIncomeAndCash || 0).toLocaleString()}
                       </p>
                     </div>
                   </div>
                   <div className="mt-4 pt-4 border-t-2 border-[#4D5324] flex justify-between">
                     <span className="font-sans font-bold text-[#191919]">Total Investments</span>
                     <span className="font-sans font-bold text-[#4D5324]">
-                      ₹{(
-                        (client.assetRealEstate || 0) +
-                        (client.assetEquity || 0) +
-                        (client.assetAlternatives || 0) +
-                        (client.assetFixedIncomeAndCash || 0)
-                      ).toLocaleString()}
+                      ₹{totalAssets.toLocaleString()}
                     </span>
                   </div>
 

@@ -47,7 +47,7 @@ class FinancialFeatureEngineering(BaseEstimator, TransformerMixin):
         return X
 
 # ============ MAIN DEBUG ============
-print("🔍 Debugging Model...")
+print("Debugging Model...")
 print("-" * 50)
 
 # Load the model
@@ -56,10 +56,10 @@ ENCODER_PATH = os.path.join('ml_models', 'label_encoder_v8.pkl')
 
 try:
     model = joblib.load(MODEL_PATH)
-    print(f"✅ Model loaded successfully!")
-    print(f"   Type: {type(model)}")
-    print(f"   Has predict: {hasattr(model, 'predict')}")
-    print(f"   Has predict_proba: {hasattr(model, 'predict_proba')}")
+    print(f"Model loaded successfully!")
+    print(f"Type: {type(model)}")
+    print(f"Has predict: {hasattr(model, 'predict')}")
+    print(f"Has predict_proba: {hasattr(model, 'predict_proba')}")
     
     # Check if it's a pipeline
     if hasattr(model, 'named_steps'):
@@ -70,26 +70,26 @@ try:
     # Get feature names
     if hasattr(model, 'feature_names_in_'):
         feature_names = model.feature_names_in_.tolist()
-        print(f"   Feature names: {feature_names}")
+        print(f"Feature names: {feature_names}")
     
     # Get classes
     if hasattr(model, 'classes_'):
         classes = model.classes_.tolist()
-        print(f"   Classes: {classes}")
+        print(f"Classes: {classes}")
     
 except Exception as e:
-    print(f"❌ Error loading model: {e}")
+    print(f"Error loading model: {e}")
     exit()
 
 # Load the encoder
 try:
     encoder = joblib.load(ENCODER_PATH)
-    print(f"✅ Encoder loaded successfully!")
-    print(f"   Type: {type(encoder)}")
+    print(f"Encoder loaded successfully!")
+    print(f"Type: {type(encoder)}")
     if hasattr(encoder, 'classes_'):
-        print(f"   Encoder classes: {encoder.classes_.tolist()}")
+        print(f"Encoder classes: {encoder.classes_.tolist()}")
 except Exception as e:
-    print(f"❌ Error loading encoder: {e}")
+    print(f"Error loading encoder: {e}")
     encoder = None
 
 print("-" * 50)
@@ -121,9 +121,9 @@ else:
     # Use default order
     test_df = pd.DataFrame([test_data_dict])
 
-print("📊 Test Data Shape:", test_df.shape)
-print("📊 Test Data Columns:", test_df.columns.tolist())
-print("📊 Test Data:")
+print("Test Data Shape:", test_df.shape)
+print("Test Data Columns:", test_df.columns.tolist())
+print("Test Data:")
 print(test_df)
 print("-" * 50)
 
@@ -131,10 +131,10 @@ print("-" * 50)
 try:
     print("🔄 Attempting prediction...")
     prediction = model.predict(test_df)
-    print(f"✅ Prediction successful!")
-    print(f"   Raw prediction: {prediction}")
-    print(f"   Type: {type(prediction)}")
-    print(f"   Shape: {prediction.shape if hasattr(prediction, 'shape') else 'N/A'}")
+    print(f"Prediction successful!")
+    print(f"Raw prediction: {prediction}")
+    print(f"Type: {type(prediction)}")
+    print(f"Shape: {prediction.shape if hasattr(prediction, 'shape') else 'N/A'}")
     
     if prediction is not None and len(prediction) > 0:
         pred_value = prediction[0]
@@ -150,7 +150,7 @@ try:
                 print(f"   Class name (direct): {pred_value}")
     
 except Exception as e:
-    print(f"❌ Prediction error: {e}")
+    print(f"Prediction error: {e}")
 
 print("-" * 50)
 
@@ -158,10 +158,10 @@ print("-" * 50)
 try:
     print("🔄 Attempting probability prediction...")
     proba = model.predict_proba(test_df)
-    print(f"✅ Probability prediction successful!")
-    print(f"   Raw probabilities: {proba}")
-    print(f"   Type: {type(proba)}")
-    print(f"   Shape: {proba.shape if hasattr(proba, 'shape') else 'N/A'}")
+    print(f"Probability prediction successful!")
+    print(f"Raw probabilities: {proba}")
+    print(f"Type: {type(proba)}")
+    print(f"Shape: {proba.shape if hasattr(proba, 'shape') else 'N/A'}")
     
     if proba is not None and len(proba) > 0:
         max_prob = np.max(proba[0])
@@ -180,7 +180,7 @@ try:
             print(f"     {class_name}: {prob:.2%}")
     
 except Exception as e:
-    print(f"❌ Probability error: {e}")
+    print(f"Probability error: {e}")
 
 print("-" * 50)
 print("🔍 Debug complete!")

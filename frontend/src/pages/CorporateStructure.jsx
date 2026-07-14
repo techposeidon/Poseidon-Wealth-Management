@@ -1,11 +1,11 @@
 import React from 'react'
-import { Compass, FileCheck, CheckSquare, RefreshCw, Briefcase, Target, Search, Scale, Shield, Handshake } from 'lucide-react'
+import { Compass, FileCheck, CheckSquare, RefreshCw, Briefcase, Target, Search, Scale, Shield, Handshake, Rocket, Building2 } from 'lucide-react'
 
 const CorporateStructure = () => {
   const structures = [
     {
       title: 'Startup Consulting Engagement',
-      icon: '🚀',
+      icon: Rocket,
       steps: [
         { 
           num: '1', 
@@ -37,7 +37,7 @@ const CorporateStructure = () => {
     },
     {
       title: 'M&A Advisory Process',
-      icon: '🏢',
+      icon: Building2,
       steps: [
         { 
           num: '1', 
@@ -101,34 +101,37 @@ const CorporateStructure = () => {
       {/* Structure Section */}
       <section className="max-w-6xl mx-auto px-6 py-20">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16">
-          {structures.map((structure, index) => (
-            <div key={index}>
-              <div className="flex items-center gap-3 mb-8 border-b-2 border-[#4D5324] pb-3">
-                <span className="text-3xl">{structure.icon}</span>
-                <h2 className="font-serif text-2xl text-[#191919] font-medium">
-                  {structure.title}
-                </h2>
-              </div>
-              
-              <div className="relative border-l border-neutral-200 pl-8 space-y-10">
-                {structure.steps.map((step, idx) => (
-                  <div key={idx} className="relative">
-                    {/* Node circle */}
-                    <span className="absolute -left-[45px] top-0 w-8 h-8 rounded-full bg-[#4D5324] text-white flex items-center justify-center font-sans font-bold text-xs shadow-md">
-                      {step.num}
-                    </span>
-                    <div className="bg-white p-6 rounded-xl border border-neutral-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] hover:border-[#4D5324]/30 transition-all duration-300">
-                      <h4 className="font-sans font-bold text-sm text-[#191919] mb-1.5">{step.title}</h4>
-                      <p className="font-sans text-xs sm:text-sm text-neutral-500 leading-relaxed">{step.desc}</p>
+          {structures.map((structure, index) => {
+            const IconComponent = structure.icon
+            return (
+              <div key={index}>
+                <div className="flex items-center gap-3 mb-8 border-b-2 border-[#4D5324] pb-3">
+                  <IconComponent className="w-8 h-8 text-[#4D5324]" strokeWidth={1.5} />
+                  <h2 className="font-serif text-2xl text-[#191919] font-medium">
+                    {structure.title}
+                  </h2>
+                </div>
+                
+                <div className="relative border-l border-neutral-200 pl-8 space-y-10">
+                  {structure.steps.map((step, idx) => (
+                    <div key={idx} className="relative">
+                      {/* Node circle */}
+                      <span className="absolute -left-[45px] top-0 w-8 h-8 rounded-full bg-[#4D5324] text-white flex items-center justify-center font-sans font-bold text-xs shadow-md">
+                        {step.num}
+                      </span>
+                      <div className="bg-white p-6 rounded-xl border border-neutral-100 shadow-[0_4px_20px_rgba(0,0,0,0.01)] hover:border-[#4D5324]/30 transition-all duration-300">
+                        <h4 className="font-sans font-bold text-sm text-[#191919] mb-1.5">{step.title}</h4>
+                        <p className="font-sans text-xs sm:text-sm text-neutral-500 leading-relaxed">{step.desc}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+                <p className="text-xs text-neutral-400 italic mt-8 text-center">
+                  * {structure.details}
+                </p>
               </div>
-              <p className="text-xs text-neutral-400 italic mt-8 text-center">
-                * {structure.details}
-              </p>
-            </div>
-          ))}
+            )
+          })}
         </div>
 
         {/* Contact CTA */}

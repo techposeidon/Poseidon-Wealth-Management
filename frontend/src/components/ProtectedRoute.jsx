@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const ProtectedRoute = ({ children, adminOnly = false }) => {
-  const { isAuthenticated, loading, user } = useAuth();
+  const { loading, user } = useAuth();
 
   if (loading) {
     return (
@@ -16,10 +16,17 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
     );
   }
 
-  if (!isAuthenticated) {
+  // ✅ If no user at all, redirect to login
+  if (!user) {
     return <Navigate to="/login" replace />;
   }
 
+  // ✅ If user exists but setup is not complete, allow access to admin-setup only
+  if (user.setupComplete === false && window.location.pathname !== '/admin-setup') {
+    return <Navigate to="/admin-setup" replace />;
+  }
+
+  // ✅ If user exists and setup is complete, allow access
   if (adminOnly && user?.role !== 'admin') {
     return <Navigate to="/client-dashboard" replace />;
   }

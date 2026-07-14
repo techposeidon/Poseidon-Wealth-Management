@@ -23,8 +23,31 @@ import {
   Loader2,
   BarChart3,
   ShieldCheck,
-  RefreshCw
+  RefreshCw,
+  Target,
+  Sparkles,
+  TrendingUp,
+  Shield
 } from 'lucide-react';
+
+const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'http://localhost:8001';
+
+// Risk profile color mapping
+const riskColors = {
+  'Conservative': 'bg-blue-100 text-blue-800 border-blue-200',
+  'Moderately Conservative': 'bg-teal-100 text-teal-800 border-teal-200',
+  'Moderate': 'bg-yellow-100 text-yellow-800 border-yellow-200',
+  'Moderately Aggressive': 'bg-orange-100 text-orange-800 border-orange-200',
+  'Aggressive': 'bg-red-100 text-red-800 border-red-200',
+};
+
+const riskIcons = {
+  'Conservative': Shield,
+  'Moderately Conservative': ShieldCheck,
+  'Moderate': Target,
+  'Moderately Aggressive': TrendingUp,
+  'Aggressive': Sparkles,
+};
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -34,10 +57,24 @@ const AdminDashboard = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [isExportingCSV, setIsExportingCSV] = useState(false);
+  const [clientPredictions, setClientPredictions] = useState({});
+  const [predictingClients, setPredictingClients] = useState({});
 
   useEffect(() => {
     fetchClients();
   }, []);
+
+  // Fetch ML predictions for active clients
+  useEffect(() => {
+    if (clients.length > 0) {
+      const activeClients = clients.filter(c => c.status === 'Active');
+      activeClients.forEach(client => {
+        if (!clientPredictions[client.id] && !predictingClients[client.id]) {
+          fetchPredictionForClient(client);
+        }
+      });
+    }
+  }, [clients]);
 
   const fetchClients = async () => {
     try {
@@ -53,11 +90,62 @@ const AdminDashboard = () => {
     }
   };
 
+  const fetchPredictionForClient = async (client) => {
+    setPredictingClients(prev => ({ ...prev, [client.id]: true }));
+    
+    try {
+      const predictionData = {
+        age: Number(client.age) || 30,
+        active_income: Number(client.activeIncome) || 0,
+        passive_income: Number(client.passiveIncome) || 0,
+        annual_income: Number(client.annualIncome) || 0,
+        total_net_worth: Number(client.totalNetWorth) || 0,
+        investment_amount: Number(client.investmentAmount) || 0,
+        debt_loan_amount: Number(client.debtLoanAmount) || 0,
+        asset_real_estate: Number(client.assetRealEstate) || 0,
+        asset_equity: Number(client.assetEquity) || 0,
+        asset_alternatives: Number(client.assetAlternatives) || 0,
+        asset_fixed_income: Number(client.assetFixedIncomeAndCash) || 0,
+        education_level: String(client.educationLevel || 'Graduate'),
+        professional_qualification: String(client.professionalQualification || 'None'),
+        occupation: String(client.occupation || 'Professional'),
+        client_type: String(client.clientType || 'Retail'),
+        cash_flow_status: String(client.cashFlowStatus || 'neutral'),
+        income_types: Array.isArray(client.incomeTypes) ? client.incomeTypes : []
+      };
+
+      const response = await fetch(`${ML_API_URL}/api/ml/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(predictionData),
+      });
+
+      const result = await response.json();
+      
+      if (result.success && result.prediction) {
+        setClientPredictions(prev => ({
+          ...prev,
+          [client.id]: result
+        }));
+      }
+    } catch (error) {
+      console.error(`Prediction failed for client ${client.id}:`, error);
+    } finally {
+      setPredictingClients(prev => ({ ...prev, [client.id]: false }));
+    }
+  };
+
   const handleDelete = async (id, name) => {
     if (window.confirm(`Are you sure you want to delete ${name}?`)) {
       try {
         await deleteClient(id);
         setClients(clients.filter(client => client.id !== id));
+        // Clean up prediction state
+        setClientPredictions(prev => {
+          const updated = { ...prev };
+          delete updated[id];
+          return updated;
+        });
         toast.success('Client deleted successfully');
       } catch (error) {
         console.error('Error deleting client:', error);
@@ -127,10 +215,10 @@ const AdminDashboard = () => {
 
   const getStatusBadge = (status) => {
     const labels = {
-      'Pending': '⏳ Pending',
-      'Scheduled': '📅 Scheduled',
-      'Registered': '🔐 Registered',
-      'Active': '✅ Active'
+      'Pending': 'Pending',
+      'Scheduled': 'Scheduled',
+      'Registered': 'Registered',
+      'Active': 'Active'
     };
     return labels[status] || status;
   };
@@ -170,7 +258,7 @@ const AdminDashboard = () => {
     return (
       <div className="min-h-screen flex items-center justify-center pt-[80px] bg-[#F6F6F2]">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-[#4D5324] border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <Loader2 className="w-12 h-12 text-[#4D5324] animate-spin mx-auto" />
           <p className="mt-4 font-sans text-[#191919]/60">Loading clients...</p>
         </div>
       </div>
@@ -189,7 +277,7 @@ const AdminDashboard = () => {
                 Admin Panel
               </span>
               <h1 className="font-serif text-3xl md:text-4xl tracking-tight">Admin Dashboard</h1>
-              <p className="font-sans text-[#AAA] mt-2">Manage all clients and their details</p>
+              <p className="font-sans text-[#AAA] mt-2">Manage all clients and their AI-powered risk profiles</p>
             </div>
             <div className="flex gap-3 flex-wrap">
               <button
@@ -318,6 +406,11 @@ const AdminDashboard = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredClients.map((client) => {
                 const StatusIcon = getStatusIcon(client.status);
+                const prediction = clientPredictions[client.id];
+                const isPredicting = predictingClients[client.id];
+                const RiskIcon = prediction ? (riskIcons[prediction.prediction] || Target) : null;
+                const riskColor = prediction ? (riskColors[prediction.prediction] || 'bg-gray-100 text-gray-800 border-gray-200') : '';
+                
                 return (
                   <div
                     key={client.id}
@@ -352,6 +445,27 @@ const AdminDashboard = () => {
                         <p><span className="text-[#191919]/40">Email:</span> <span className="text-[#191919]">{client.email}</span></p>
                         <p><span className="text-[#191919]/40">Phone:</span> <span className="text-[#191919]">{client.phone}</span></p>
                         <p><span className="text-[#191919]/40">PAN:</span> <span className="text-[#191919]">{client.panCardNumber || 'Not provided'}</span></p>
+                        
+                        {/* ML Risk Profile - Only for Active clients */}
+                        {client.status === 'Active' && (
+                          <div className="mt-3 pt-3 border-t border-[#191919]/10">
+                            <p className="text-[#191919]/40 text-xs mb-1.5">Risk Profile:</p>
+                            {isPredicting ? (
+                              <div className="flex items-center gap-2 text-xs text-[#191919]/40">
+                                <Loader2 size={12} className="animate-spin" />
+                                Analyzing...
+                              </div>
+                            ) : prediction ? (
+                              <span className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-semibold border ${riskColor}`}>
+                                {RiskIcon && <RiskIcon size={12} />}
+                                {prediction.prediction}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-[#191919]/40">Not available</span>
+                            )}
+                          </div>
+                        )}
+                        
                         {client.status === 'Pending' && (
                           <p className="text-xs text-yellow-600 mt-1 flex items-center gap-1">
                             <Clock size={12} /> Awaiting approval

@@ -5,19 +5,16 @@ import { Star } from 'lucide-react';
 const TESTIMONIALS = [
   {
     id: 1,
-    author: 'Rahul Sharma',
-    role: 'Founder, TechStart',
-    quote: 'The strategic advice and portfolio optimization from PlanPoseidon transformed our family wealth management approach completely.',
+    author: 'Achyut Godbole',
+    quote: 'As a retired individual it becomes very difficult to understand the new financial schemes, fortunately Poseidon was a very good choice, because it was a one stop solution to all financial management and the returns are very well aligned with the client. I wanted my funds to be safe and still grow so I got nearly 5 % return for the first quarter itself.',
     rating: 5
   },
   {
     id: 2,
-    author: 'Priya Patel',
-    role: 'CEO, Growth Ventures',
-    quote: 'Professional, transparent, and truly aligned with our goals. The metal hedging strategies saved us during market volatility.',
+    author: 'Radhika Chitale',
+    quote: 'He has shown outstanding returns even during global market crashes. Nearly got 8.5 percent returns in just 1 month of investing',
     rating: 5
-  },
-  // Add more testimonials as needed
+  }
 ];
 
 const Testimonials = () => {
@@ -71,7 +68,7 @@ const Testimonials = () => {
                   </p>
                 </div>
 
-                {/* Author Info */}
+                {/* Author Info - Role removed */}
                 <div className="flex items-center gap-3.5 border-t border-neutral-100 pt-6 mt-auto">
                   <div className="w-10 h-10 bg-accent/10 rounded-full flex items-center justify-center font-serif text-accent font-bold text-sm">
                     {item.author[0]}
@@ -80,9 +77,6 @@ const Testimonials = () => {
                     <h4 className="font-sans font-bold text-xs sm:text-sm text-[#191919]">
                       {item.author}
                     </h4>
-                    <p className="font-sans text-[10px] sm:text-xs text-neutral-400">
-                      {item.role}
-                    </p>
                   </div>
                 </div>
               </div>

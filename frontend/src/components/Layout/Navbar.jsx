@@ -134,7 +134,7 @@ const Navbar = () => {
             <span className={`font-serif font-semibold text-xl tracking-tight block ${
               isDarkPage ? 'text-white' : 'text-[#191919]'
             }`}>
-              PlanPoseidon
+              Poseidon
             </span>
             <span className="text-[10px] font-sans uppercase tracking-[0.15em] block text-[#4D5324] font-medium">
               Wealth Management

@@ -15,13 +15,13 @@ export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
-    // ✅ Check if admin user exists in localStorage
     const storedUser = localStorage.getItem('adminUser');
     if (storedUser) {
       try {
         const parsedUser = JSON.parse(storedUser);
         setUser(parsedUser);
-        setIsAuthenticated(true);
+        // ✅ Set authenticated ONLY if setup is complete
+        setIsAuthenticated(parsedUser.setupComplete === true);
         setLoading(false);
         return;
       } catch (error) {
@@ -34,15 +34,20 @@ export const AuthProvider = ({ children }) => {
 
   const checkAuth = async () => {
     try {
+      console.log('🔍 Checking authentication...');
       const userData = await getCurrentUser();
       if (userData) {
+        console.log('✅ User authenticated:', userData.email);
         localStorage.setItem('adminUser', JSON.stringify(userData));
         setUser(userData);
-        setIsAuthenticated(true);
+        // ✅ Set authenticated ONLY if setup is complete
+        setIsAuthenticated(userData.setupComplete === true);
       }
     } catch (error) {
       console.log('🔍 Auth check failed:', error.message);
       localStorage.removeItem('adminUser');
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('refreshToken');
       setUser(null);
       setIsAuthenticated(false);
     } finally {
@@ -50,14 +55,16 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // ✅ Login function for unified login
   const login = (userData) => {
+    console.log('📝 Login called with:', userData);
     
     if (userData && typeof userData === 'object' && userData.id) {
       localStorage.setItem('adminUser', JSON.stringify(userData));
       setUser(userData);
-      setIsAuthenticated(true);
-      toast.success('Admin login successful!');
+      setIsAuthenticated(userData.setupComplete === true);
+      if (userData.setupComplete === true) {
+        toast.success('Admin login successful!');
+      }
     } else {
       console.error('❌ Invalid user data for login:', userData);
       toast.error('Login failed: Invalid user data');
@@ -66,13 +73,18 @@ export const AuthProvider = ({ children }) => {
 
   const adminLogin = async (email, password) => {
     try {
+      console.log('🔐 Attempting admin login for:', email);
       const data = await loginApi({ email, password });
       
       if (data && data.user) {
+        console.log('✅ Admin login successful:', data.user);
         localStorage.setItem('adminUser', JSON.stringify(data.user));
         setUser(data.user);
-        setIsAuthenticated(true);
-        toast.success('Welcome Admin! 🎉');
+        setIsAuthenticated(data.user.setupComplete === true);
+        
+        if (data.user.setupComplete === true) {
+          toast.success('Welcome Admin! 🎉');
+        }
         return data;
       }
       throw new Error('Invalid response from server');
@@ -86,9 +98,11 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
+      console.log('🚪 Attempting logout...');
       await logoutApi();
+      console.log('✅ Logout API call successful');
     } catch (error) {
-      console.error('Logout error:', error);
+      console.error('Logout error (ignoring):', error);
     } finally {
       localStorage.removeItem('adminUser');
       localStorage.removeItem('adminToken');
