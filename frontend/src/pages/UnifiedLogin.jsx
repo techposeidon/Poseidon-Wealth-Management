@@ -19,10 +19,8 @@ const UnifiedLogin = () => {
   // ✅ Redirect based on auth state changes
   useEffect(() => {
     if (isAdminAuth && adminUser && adminUser.setupComplete === true) {
-      console.log('✅ Admin fully authenticated, redirecting to dashboard');
       navigate('/dashboard', { replace: true });
     } else if (isClientAuth) {
-      console.log('👤 Client authenticated, redirecting to client dashboard');
       navigate('/client-dashboard', { replace: true });
     }
   }, [isAdminAuth, isClientAuth, adminUser, navigate]);
@@ -38,19 +36,15 @@ const UnifiedLogin = () => {
     setLoading(true);
     try {
       if (loginMode === 'admin') {
-        console.log('🔐 Submitting admin login...');
         const response = await adminLogin(email, password);
-        console.log('📥 Admin login response:', response);
         
         if (response && response.user) {
           if (response.user.setupComplete === false) {
-            console.log('⚠️ Setup incomplete, navigating to admin-setup');
             // ✅ Use setTimeout to ensure state updates complete before navigation
             setTimeout(() => {
               navigate('/admin-setup', { replace: true });
             }, 100);
           } else {
-            console.log('✅ Setup complete, navigating to dashboard');
             setTimeout(() => {
               navigate('/dashboard', { replace: true });
             }, 100);

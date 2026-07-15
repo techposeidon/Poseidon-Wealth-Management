@@ -30,7 +30,6 @@ const Adminsetup = () => {
 
   useEffect(() => {
     if (!user) {
-      console.log('❌ No user found, redirecting to login');
       navigate('/login');
       return;
     }
@@ -109,11 +108,9 @@ const Adminsetup = () => {
 
     setLoading(true);
     try {
-      console.log('🔄 Starting admin setup process...');
       
       const response = await completeAdminSetup(form.newEmail, form.newPassword);
       
-      console.log('✅ Admin setup completed successfully:', response);
       toast.success('Admin credentials updated successfully! Please login with your new credentials.');
       
       // ✅ Clear ALL auth data and reset auth state
@@ -130,12 +127,6 @@ const Adminsetup = () => {
       // ✅ Navigate to login page
       navigate('/login');
     } catch (error) {
-      console.error('❌ Admin setup error:', error);
-      
-      if (error.response) {
-        console.error('❌ Error response data:', error.response.data);
-        console.error('❌ Error response status:', error.response.status);
-      }
       
       const message = error.response?.data?.message || 'Setup failed. Please try again.';
       toast.error(message);

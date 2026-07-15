@@ -81,7 +81,7 @@ class FinancialFeatureEngineering(BaseEstimator, TransformerMixin):
         return X
 
 # ============ PATHS ============
-BASE_DIR = os.path.dirname(__file__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_DIR = os.path.join(BASE_DIR, 'ml_models')
 MODEL_PATH = os.path.join(MODEL_DIR, 'best_model_v8.pkl')
 ENCODER_PATH = os.path.join(MODEL_DIR, 'label_encoder_v8.pkl')
