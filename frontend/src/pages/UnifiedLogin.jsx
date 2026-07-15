@@ -16,14 +16,14 @@ const UnifiedLogin = () => {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // ✅ Redirect only if FULLY authenticated (setup complete)
+  // ✅ Redirect based on auth state changes
   useEffect(() => {
-    if (isAdminAuth && adminUser && adminUser.setupComplete !== false) {
+    if (isAdminAuth && adminUser && adminUser.setupComplete === true) {
       console.log('✅ Admin fully authenticated, redirecting to dashboard');
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } else if (isClientAuth) {
       console.log('👤 Client authenticated, redirecting to client dashboard');
-      navigate('/client-dashboard');
+      navigate('/client-dashboard', { replace: true });
     }
   }, [isAdminAuth, isClientAuth, adminUser, navigate]);
 
@@ -43,25 +43,30 @@ const UnifiedLogin = () => {
         console.log('📥 Admin login response:', response);
         
         if (response && response.user) {
-          // ✅ Handle navigation based on setupComplete
           if (response.user.setupComplete === false) {
             console.log('⚠️ Setup incomplete, navigating to admin-setup');
-            navigate('/admin-setup', { replace: true });
+            // ✅ Use setTimeout to ensure state updates complete before navigation
+            setTimeout(() => {
+              navigate('/admin-setup', { replace: true });
+            }, 100);
           } else {
             console.log('✅ Setup complete, navigating to dashboard');
-            navigate('/dashboard', { replace: true });
+            setTimeout(() => {
+              navigate('/dashboard', { replace: true });
+            }, 100);
           }
         }
       } else {
         const response = await clientLogin(email, password);
         
         if (response && response.user) {
-          navigate('/client-dashboard', { replace: true });
+          setTimeout(() => {
+            navigate('/client-dashboard', { replace: true });
+          }, 100);
         }
       }
     } catch (error) {
       console.error('❌ Login error:', error);
-      // Toast is already shown in the context
     } finally {
       setLoading(false);
     }
