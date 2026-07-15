@@ -137,7 +137,14 @@ app = FastAPI(title="PlanPoseidon ML API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://new-website-bntr.onrender.com/", "https://new-website-2bnmqxc9z-planposeidon.vercel.app/"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "https://new-website-ten-alpha.vercel.app",
+        "https://*.vercel.app",
+        "https://poseidon-ml-syu2.onrender.com",
+        "https://new-website-bntr.onrender.com"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
