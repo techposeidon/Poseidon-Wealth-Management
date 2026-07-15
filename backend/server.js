@@ -36,9 +36,9 @@ app.use(helmet({
       imgSrc: ["'self'", "data:", "https:"],
     },
   },
-  crossOriginEmbedderPolicy: true,
-  crossOriginOpenerPolicy: true,
-  crossOriginResourcePolicy: { policy: "same-site" },
+  crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: false,
+  crossOriginResourcePolicy: { policy: "cross-origin" },
   dnsPrefetchControl: true,
   frameguard: { action: "deny" },
   hsts: true,
@@ -93,7 +93,8 @@ const allowedOrigins = [
   'https://poseidon-ml-syu2.onrender.com',
   'http://localhost:5173',
   'http://localhost:8000',
-  'https://www.planposeidon.com/'
+  'https://www.planposeidon.com',
+  /\.vercel\.app$/
 ];
 
 const corsOptions = {
@@ -105,6 +106,10 @@ const corsOptions = {
 
     // Allow all Vercel URLs (production and preview deployments)
     if (origin.match(/^https:\/\/.*\.vercel\.app$/)) {
+      return callback(null, true);
+    }
+
+    if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
 
@@ -123,7 +128,7 @@ const corsOptions = {
   },
   credentials: true,
   optionsSuccessStatus: 200,
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   exposedHeaders: ['Content-Range', 'X-Content-Range'],
   maxAge: 600
