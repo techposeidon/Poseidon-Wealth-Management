@@ -89,15 +89,11 @@ app.use(xss());
 app.use(compression());
 
 const allowedOrigins = [
-  'https://planposideonfinal-mkhn.vercel.app',
-  'https://planposideonfinal-mkhn-jzo8mbwvu-bhavya-luhanas-projects.vercel.app',
-  'https://planposideonfinal-mkhn-1jtj8jgjl-bhavya-luhanas-projects.vercel.app',
-  'https://planposideonfinal-mkhn-git-*.*.vercel.app', 
   'https://new-website-bntr.onrender.com',
   'https://poseidon-ml-syu2.onrender.com',
-  'https://new-website-2bnmqxc9z-planposeidon.vercel.app',
   'http://localhost:5173',
   'http://localhost:8000',
+  'https://www.planposeidon.com/'
 ];
 
 const corsOptions = {

@@ -79,6 +79,7 @@ app.add_middleware(
         "http://localhost:5173",
         "http://localhost:3000",
         "https://new-website-ten-alpha.vercel.app",
+        "https://www.planposeidon.com/"
         "https://*.vercel.app",
         "https://poseidon-ml-syu2.onrender.com",
         "https://new-website-bntr.onrender.com"
