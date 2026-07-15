@@ -9,6 +9,7 @@ import os
 from typing import Optional, List
 import logging
 from datetime import datetime
+import sys
 from feature_engineering import FinancialFeatureEngineering
 
 # Configure logging
@@ -35,8 +36,10 @@ async def lifespan(app: FastAPI):
     try:
         if os.path.exists(MODEL_PATH):
             logger.info("🔄 Loading model...")
+            
+            sys.modules['__main__'].FinancialFeatureEngineering = FinancialFeatureEngineering
+            
             model = joblib.load(MODEL_PATH)
-            logger.info(f"✅ Model loaded successfully! Type: {type(model)}")
             
             if hasattr(model, 'named_steps'):
                 logger.info(f"   Pipeline steps: {list(model.named_steps.keys())}")
