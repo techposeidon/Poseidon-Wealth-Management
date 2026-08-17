@@ -27,10 +27,13 @@ import {
   Target,
   Sparkles,
   TrendingUp,
-  Shield
+  Shield,
+  Calculator,
+  Activity,
+  Wallet
 } from 'lucide-react';
 
-const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'http://localhost:8001';
+const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'https://poseidon-ml-syu2.onrender.com';
 
 // Risk profile color mapping
 const riskColors = {
@@ -49,6 +52,69 @@ const riskIcons = {
   'Aggressive': Sparkles,
 };
 
+// ============ RISK CAPACITY FORMULAS ============
+const calculateRiskCapacity = (client) => {
+  const assets = client.assets || {};
+  
+  const activeIncome = Number(client.activeIncome) || 0;
+  const passiveIncome = Number(client.passiveIncome) || 0;
+  const totalIncome = activeIncome + passiveIncome;
+  const netDebtYearly = Number(client.debtLoanAmount) || 0;
+  const netWorth = Number(client.totalNetWorth) || 1;
+  const realEstate = Number(assets.realEstate) || 0;
+  const equity = Number(assets.equity) || 0;
+  const alternatives = Number(assets.alternatives) || 0;
+  const cash = Number(assets.fixedIncomeAndCash) || 0;
+  const liquidAssets = equity + alternatives + cash;
+  const annualLivingExpenses = netDebtYearly + (totalIncome * 0.5);
+
+  const weight1 = 0.30, weight2 = 0.25, weight3 = 0.25, weight4 = 0.20;
+  const liquidToNetWorth = netWorth > 0 ? liquidAssets / netWorth : 0;
+  const passiveToTotal = totalIncome > 0 ? passiveIncome / totalIncome : 0;
+  const debtBurden = totalIncome > 0 ? 1 - (netDebtYearly / totalIncome) : 1;
+  const solvencyCushion = (netDebtYearly * 5) > 0 ? netWorth / (netDebtYearly * 5) : (netWorth > 0 ? 10 : 0);
+  
+  const compositeScore = 
+    (weight1 * Math.min(liquidToNetWorth, 1)) +
+    (weight2 * passiveToTotal) +
+    (weight3 * Math.max(debtBurden, 0)) +
+    (weight4 * Math.min(solvencyCushion / 10, 1));
+
+  const survivalRunway = (annualLivingExpenses - passiveIncome) > 0 
+    ? liquidAssets / (annualLivingExpenses - passiveIncome)
+    : (liquidAssets > 0 ? 99 : 0);
+
+  const liquidToIncomeRatio = totalIncome > 0 ? liquidAssets / totalIncome : 0;
+
+  const passiveCoverage = netDebtYearly > 0 ? passiveIncome / netDebtYearly : (passiveIncome > 0 ? 99 : 0);
+
+  let capacityLevel, capacityColor, capacityBg;
+  if (compositeScore >= 0.7) {
+    capacityLevel = 'High';
+    capacityColor = 'text-[#4D5324]';
+    capacityBg = 'bg-[#4D5324]/10';
+  } else if (compositeScore >= 0.4) {
+    capacityLevel = 'Moderate';
+    capacityColor = 'text-yellow-600';
+    capacityBg = 'bg-yellow-100';
+  } else {
+    capacityLevel = 'Low';
+    capacityColor = 'text-red-600';
+    capacityBg = 'bg-red-100';
+  }
+
+  return {
+    compositeScore,
+    survivalRunway,
+    liquidToIncomeRatio,
+    passiveCoverage,
+    liquidAssets,
+    capacityLevel,
+    capacityColor,
+    capacityBg
+  };
+};
+
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const { logout } = useAuth();
@@ -64,7 +130,6 @@ const AdminDashboard = () => {
     fetchClients();
   }, []);
 
-  // Fetch ML predictions for active clients
   useEffect(() => {
     if (clients.length > 0) {
       const activeClients = clients.filter(c => c.status === 'Active');
@@ -140,7 +205,6 @@ const AdminDashboard = () => {
       try {
         await deleteClient(id);
         setClients(clients.filter(client => client.id !== id));
-        // Clean up prediction state
         setClientPredictions(prev => {
           const updated = { ...prev };
           delete updated[id];
@@ -410,6 +474,7 @@ const AdminDashboard = () => {
                 const isPredicting = predictingClients[client.id];
                 const RiskIcon = prediction ? (riskIcons[prediction.prediction] || Target) : null;
                 const riskColor = prediction ? (riskColors[prediction.prediction] || 'bg-gray-100 text-gray-800 border-gray-200') : '';
+                const riskCapacity = client.status === 'Active' ? calculateRiskCapacity(client) : null;
                 
                 return (
                   <div
@@ -446,7 +511,7 @@ const AdminDashboard = () => {
                         <p><span className="text-[#191919]/40">Phone:</span> <span className="text-[#191919]">{client.phone}</span></p>
                         <p><span className="text-[#191919]/40">PAN:</span> <span className="text-[#191919]">{client.panCardNumber || 'Not provided'}</span></p>
                         
-                        {/* ML Risk Profile - Only for Active clients */}
+                        {/* ML Risk Profile */}
                         {client.status === 'Active' && (
                           <div className="mt-3 pt-3 border-t border-[#191919]/10">
                             <p className="text-[#191919]/40 text-xs mb-1.5">Risk Profile:</p>
@@ -463,6 +528,59 @@ const AdminDashboard = () => {
                             ) : (
                               <span className="text-xs text-[#191919]/40">Not available</span>
                             )}
+                          </div>
+                        )}
+
+                        {/* ✅ NEW: Risk Capacity Section for Active clients */}
+                        {client.status === 'Active' && riskCapacity && (
+                          <div className="mt-3 pt-3 border-t border-[#191919]/10">
+                            <div className="flex items-center justify-between mb-2">
+                              <p className="text-[#191919]/40 text-xs flex items-center gap-1.5">
+                                <Calculator size={12} className="text-[#4D5324]" />
+                                Risk Capacity:
+                              </p>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${riskCapacity.capacityBg} ${riskCapacity.capacityColor}`}>
+                                {riskCapacity.capacityLevel}
+                              </span>
+                            </div>
+                            
+                            {/* Composite Score Bar */}
+                            <div className="mb-2">
+                              <div className="flex justify-between items-center mb-0.5">
+                                <span className="text-[10px] text-[#191919]/40">Composite Score</span>
+                                <span className="text-[10px] font-bold text-[#191919]">
+                                  {(riskCapacity.compositeScore * 100).toFixed(0)}%
+                                </span>
+                              </div>
+                              <div className="h-1.5 bg-[#191919]/10 rounded-full overflow-hidden">
+                                <div 
+                                  className="h-full bg-[#4D5324] rounded-full"
+                                  style={{ width: `${riskCapacity.compositeScore * 100}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Mini Metrics Grid */}
+                            <div className="grid grid-cols-3 gap-2 mt-2">
+                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
+                                <p className="text-[9px] text-[#191919]/40">Runway</p>
+                                <p className="text-[11px] font-bold text-[#191919]">
+                                  {riskCapacity.survivalRunway >= 99 ? '∞' : `${riskCapacity.survivalRunway.toFixed(1)}y`}
+                                </p>
+                              </div>
+                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
+                                <p className="text-[9px] text-[#191919]/40">Liq/Inc</p>
+                                <p className="text-[11px] font-bold text-[#191919]">
+                                  {riskCapacity.liquidToIncomeRatio.toFixed(1)}x
+                                </p>
+                              </div>
+                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
+                                <p className="text-[9px] text-[#191919]/40">Pas Cov</p>
+                                <p className="text-[11px] font-bold text-[#191919]">
+                                  {riskCapacity.passiveCoverage >= 99 ? '∞' : `${riskCapacity.passiveCoverage.toFixed(1)}x`}
+                                </p>
+                              </div>
+                            </div>
                           </div>
                         )}
                         
