@@ -1,5 +1,5 @@
 const express = require('express');
-const Database = require('better-sqlite3');
+const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const cors = require('cors');
@@ -15,7 +15,6 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 const nodemailer = require('nodemailer');
 require('dotenv').config();
-
 
 const app = express();
 app.set('trust proxy', 1);
@@ -100,31 +99,21 @@ const allowedOrigins = [
 
 const corsOptions = {
   origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl requests)
     if (!origin) {
       return callback(null, true);
     }
-
-    // Allow all Vercel URLs (production and preview deployments)
     if (origin.match(/^https:\/\/.*\.vercel\.app$/)) {
       return callback(null, true);
     }
-
     if (allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-
-    // Allow localhost for development
     if (origin.match(/^http:\/\/localhost:\d+$/)) {
       return callback(null, true);
     }
-
-    // Allow your specific production domain (optional)
     if (origin === 'https://planposideonfinal-mkhn.vercel.app') {
       return callback(null, true);
     }
-
-    // If none of the above match, block the request
     callback(new Error('CORS not allowed for this origin'));
   },
   credentials: true,
@@ -177,7 +166,7 @@ function hashForLookup(text) {
   return crypto.createHmac('sha256', ENCRYPTION_KEY_BUFFER).update(text).digest('hex');
 }
 
-// ============ EMAIL SETUP (for password reset) ============
+// ============ EMAIL SETUP ============
 let mailer = null;
 if (process.env.SMTP_EMAIL && process.env.SMTP_APP_PASSWORD) {
   mailer = nodemailer.createTransport({
@@ -219,167 +208,114 @@ async function sendPasswordResetEmail(toEmail, resetUrl) {
   });
 }
 
-// ============ SQLITE SETUP ============
-const DB_PATH = process.env.SQLITE_PATH || path.join(__dirname, 'planposeidon.db');
-
-// Backup existing DB before migration (safety)
-if (fs.existsSync(DB_PATH)) {
-  const backupPath = DB_PATH + '.backup';
-  if (!fs.existsSync(backupPath)) {
-    fs.copyFileSync(DB_PATH, backupPath);
-  }
-}
-
-const db = new Database(DB_PATH);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+// ============ POSTGRESQL SETUP ============
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+});
 
 // ============ CREATE BASE TABLES ============
-
-db.exec(`
-  -- Users table (unchanged)
-  CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE,
-    password TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'client' CHECK(role IN ('admin','client')),
-    isActive INTEGER NOT NULL DEFAULT 1,
-    refreshToken TEXT,
-    refreshTokenExpiry TEXT,
-    loginAttempts INTEGER NOT NULL DEFAULT 0,
-    lockUntil TEXT,
-    lastLogin TEXT,
-    lastLoginIP TEXT,
-    setupComplete INTEGER NOT NULL DEFAULT 0,
-    resetToken TEXT,
-    resetTokenExpiry TEXT,
-    createdAt TEXT NOT NULL DEFAULT (datetime('now')),
-    updatedAt TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-
-  -- Clients table with base schema
-  CREATE TABLE IF NOT EXISTS clients (
-    id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE,
-    phone TEXT NOT NULL,
-    preferredContactTime TEXT,
-    password TEXT,
-    age INTEGER CHECK(age >= 18 AND age <= 120),
-    panCardNumber TEXT,
-    aadharNumber TEXT,
-    panCardHash TEXT,
-    aadharHash TEXT,
-    educationLevel TEXT,
-    professionalQualification TEXT,
-    clientType TEXT CHECK(clientType IN ('Retail','Corporate')),
-    debtLoanAmount REAL DEFAULT 0,
-    investmentAmount REAL,
-    incomeTypes TEXT DEFAULT '[]',
-    annualIncome REAL,
-    totalNetWorth REAL,
-    assetRealEstate REAL DEFAULT 0,
-    assetEquity REAL DEFAULT 0,
-    assetAlternatives REAL DEFAULT 0,
-    assetFixedIncomeAndCash REAL DEFAULT 0,
-    status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Scheduled','Registered','Active')),
-    profileComplete INTEGER NOT NULL DEFAULT 0,
-    notes TEXT,
-    submittedAt TEXT NOT NULL DEFAULT (datetime('now')),
-    ipAddress TEXT,
-    userAgent TEXT,
-    registeredAt TEXT
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_clients_panHash ON clients(panCardHash);
-  CREATE INDEX IF NOT EXISTS idx_clients_aadharHash ON clients(aadharHash);
-  CREATE INDEX IF NOT EXISTS idx_clients_email ON clients(email);
-  CREATE INDEX IF NOT EXISTS idx_clients_phone ON clients(phone);
-  CREATE INDEX IF NOT EXISTS idx_clients_status ON clients(status);
-
-  -- Activity logs (unchanged)
-  CREATE TABLE IF NOT EXISTS activity_logs (
-    id TEXT PRIMARY KEY,
-    userId TEXT,
-    action TEXT NOT NULL,
-    details TEXT,
-    ip TEXT,
-    userAgent TEXT,
-    timestamp TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-`);
-
-// ============ RUN MIGRATION ============
-function runMigrations() {
-  
+async function initializeDatabase() {
+  const client = await pool.connect();
   try {
-    // Get current columns
-    const tableInfo = db.prepare("PRAGMA table_info(clients)").all();
-    const existingColumns = tableInfo.map(col => col.name);
-    
-    const newColumns = [
-      { name: 'occupation', type: 'TEXT' },
-      { name: 'activeIncome', type: 'REAL' },
-      { name: 'passiveIncome', type: 'REAL' },
-      { name: 'cashFlowStatus', type: 'TEXT' }
-    ];
+    await client.query('BEGIN');
 
-    let migrationRan = false;
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'client' CHECK(role IN ('admin','client')),
+        isActive INTEGER NOT NULL DEFAULT 1,
+        refreshToken TEXT,
+        refreshTokenExpiry TEXT,
+        loginAttempts INTEGER NOT NULL DEFAULT 0,
+        lockUntil TEXT,
+        lastLogin TEXT,
+        lastLoginIP TEXT,
+        setupComplete INTEGER NOT NULL DEFAULT 0,
+        resetToken TEXT,
+        resetTokenExpiry TEXT,
+        createdAt TEXT NOT NULL DEFAULT NOW(),
+        updatedAt TEXT NOT NULL DEFAULT NOW()
+      )
+    `);
 
-    // Add missing columns
-    for (const col of newColumns) {
-      if (!existingColumns.includes(col.name)) {
-        try {
-          db.exec(`ALTER TABLE clients ADD COLUMN ${col.name} ${col.type}`);
-          migrationRan = true;
-        } catch (error) {
-          console.error(`Failed to add column:`, error.message);
-        }
-      } else {
-        console.log(`Column already exists:`);
-      }
-    }
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS clients (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        phone TEXT NOT NULL,
+        preferredContactTime TEXT,
+        password TEXT,
+        age INTEGER CHECK(age >= 18 AND age <= 120),
+        panCardNumber TEXT,
+        aadharNumber TEXT,
+        panCardHash TEXT,
+        aadharHash TEXT,
+        educationLevel TEXT,
+        professionalQualification TEXT,
+        clientType TEXT CHECK(clientType IN ('Retail','Corporate')),
+        debtLoanAmount REAL DEFAULT 0,
+        investmentAmount REAL,
+        incomeTypes TEXT DEFAULT '[]',
+        annualIncome REAL,
+        totalNetWorth REAL,
+        assetRealEstate REAL DEFAULT 0,
+        assetEquity REAL DEFAULT 0,
+        assetAlternatives REAL DEFAULT 0,
+        assetFixedIncomeAndCash REAL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'Pending' CHECK(status IN ('Pending','Scheduled','Registered','Active')),
+        profileComplete INTEGER NOT NULL DEFAULT 0,
+        notes TEXT,
+        submittedAt TEXT NOT NULL DEFAULT NOW(),
+        ipAddress TEXT,
+        userAgent TEXT,
+        registeredAt TEXT,
+        occupation TEXT,
+        activeIncome REAL DEFAULT 0,
+        passiveIncome REAL DEFAULT 0,
+        cashFlowStatus TEXT
+      )
+    `);
 
-    // Add indexes if they don't exist
-    const indexes = [
-      { name: 'idx_clients_occupation', column: 'occupation' },
-      { name: 'idx_clients_cashFlowStatus', column: 'cashFlowStatus' }
-    ];
-    
-    for (const idx of indexes) {
-      try {
-        const exists = db.prepare(
-          "SELECT name FROM sqlite_master WHERE type='index' AND name=?"
-        ).get(idx.name);
-        if (!exists) {
-          db.exec(`CREATE INDEX IF NOT EXISTS ${idx.name} ON clients(${idx.column})`);
-          migrationRan = true;
-        }
-      } catch (error) {
-        console.error(`Failed to create index:`, error.message);
-      }
-    }
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_clients_panHash ON clients(panCardHash)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_clients_aadharHash ON clients(aadharHash)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_clients_email ON clients(email)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_clients_phone ON clients(phone)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_clients_status ON clients(status)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_clients_occupation ON clients(occupation)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_clients_cashFlowStatus ON clients(cashFlowStatus)`);
 
-    if (!migrationRan) {
-      console.log('No migrations needed - database is up to date');
-    } else {
-      console.log('Migrations completed successfully');
-    }
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS activity_logs (
+        id TEXT PRIMARY KEY,
+        userId TEXT,
+        action TEXT NOT NULL,
+        details TEXT,
+        ip TEXT,
+        userAgent TEXT,
+        timestamp TEXT NOT NULL DEFAULT NOW()
+      )
+    `);
+
+    await client.query('COMMIT');
+    console.log('✅ Database tables initialized');
   } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('❌ Database initialization error:', error);
     throw error;
+  } finally {
+    client.release();
   }
 }
 
-// Run migrations after table creation
-runMigrations();
-
-// Verify columns after migration
-const verifyColumns = db.prepare("PRAGMA table_info(clients)").all();
-
 // ============ HELPER: ROW <-> DTO TRANSFORMS ============
-
-// Convert client row to DTO - handles NULL values gracefully
 function clientRowToDTO(row) {
   if (!row) return null;
   return {
@@ -387,200 +323,75 @@ function clientRowToDTO(row) {
     name: row.name,
     email: row.email,
     phone: row.phone,
-    preferredContactTime: row.preferredContactTime,
+    preferredContactTime: row.preferredcontacttime,
     age: row.age,
-    panCardNumber: row.panCardNumber ? decrypt(row.panCardNumber) : null,
-    aadharNumber: row.aadharNumber ? decrypt(row.aadharNumber) : null,
-    educationLevel: row.educationLevel,
-    professionalQualification: row.professionalQualification,
+    panCardNumber: row.pancardnumber ? decrypt(row.pancardnumber) : null,
+    aadharNumber: row.aadharnumber ? decrypt(row.aadharnumber) : null,
+    educationLevel: row.educationlevel,
+    professionalQualification: row.professionalqualification,
     occupation: row.occupation,
-    clientType: row.clientType,
-    debtLoanAmount: row.debtLoanAmount,
-    investmentAmount: row.investmentAmount,
-    incomeTypes: row.incomeTypes ? JSON.parse(row.incomeTypes) : [],
-    annualIncome: row.annualIncome,
-    activeIncome: row.activeIncome,
-    passiveIncome: row.passiveIncome,
-    totalNetWorth: row.totalNetWorth,
-    cashFlowStatus: row.cashFlowStatus,
+    clientType: row.clienttype,
+    debtLoanAmount: row.debtloanamount,
+    investmentAmount: row.investmentamount,
+    incomeTypes: row.incometypes ? JSON.parse(row.incometypes) : [],
+    annualIncome: row.annualincome,
+    activeIncome: row.activeincome,
+    passiveIncome: row.passiveincome,
+    totalNetWorth: row.totalnetworth,
+    cashFlowStatus: row.cashflowstatus,
     assets: {
-      realEstate: row.assetRealEstate || 0,
-      equity: row.assetEquity || 0,
-      alternatives: row.assetAlternatives || 0,
-      fixedIncomeAndCash: row.assetFixedIncomeAndCash || 0,
+      realEstate: row.assetrealestate || 0,
+      equity: row.assetequity || 0,
+      alternatives: row.assetalternatives || 0,
+      fixedIncomeAndCash: row.assetfixedincomeandcash || 0,
     },
     status: row.status,
-    profileComplete: !!row.profileComplete,
+    profileComplete: !!row.profilecomplete,
     notes: row.notes,
-    submittedAt: row.submittedAt,
-    registeredAt: row.registeredAt,
+    submittedAt: row.submittedat,
+    registeredAt: row.registeredat,
     hasPassword: !!row.password,
   };
 }
 
-// For admin list view (minimal, with masked sensitive fields)
 function clientRowToAdminDTO(row) {
   if (!row) return null;
-  const pan = row.panCardNumber ? decrypt(row.panCardNumber) : null;
-  const aadhar = row.aadharNumber ? decrypt(row.aadharNumber) : null;
+  const pan = row.pancardnumber ? decrypt(row.pancardnumber) : null;
+  const aadhar = row.aadharnumber ? decrypt(row.aadharnumber) : null;
   return {
     id: row.id,
     name: row.name,
     email: row.email,
     phone: row.phone,
-    preferredContactTime: row.preferredContactTime,
+    preferredContactTime: row.preferredcontacttime,
     age: row.age,
     panCardNumber: pan ? pan.slice(0, 5) + '****' + pan.slice(-1) : null,
     aadharNumber: aadhar ? aadhar.slice(0, 4) + '****' + aadhar.slice(-4) : null,
-    educationLevel: row.educationLevel,
-    professionalQualification: row.professionalQualification,
+    educationLevel: row.educationlevel,
+    professionalQualification: row.professionalqualification,
     occupation: row.occupation,
-    clientType: row.clientType,
+    clientType: row.clienttype,
     status: row.status,
-    cashFlowStatus: row.cashFlowStatus,
-    profileComplete: !!row.profileComplete,
-    submittedAt: row.submittedAt,
-    registeredAt: row.registeredAt,
+    cashFlowStatus: row.cashflowstatus,
+    profileComplete: !!row.profilecomplete,
+    submittedAt: row.submittedat,
+    registeredAt: row.registeredat,
     hasPassword: !!row.password,
   };
 }
 
 function userRowToSafeDTO(row) {
   if (!row) return null;
-  const { password, refreshToken, refreshTokenExpiry, loginAttempts, lockUntil, ...safe } = row;
+  const { password, refreshtoken, refreshtokenexpiry, loginattempts, lockuntil, ...safe } = row;
   return safe;
 }
 
-// ============ PREPARED STATEMENTS ============
-const stmts = {
-  // Users
-  insertUser: db.prepare(`INSERT INTO users (id, name, email, password, role) VALUES (?, ?, ?, ?, ?)`),
-  findUserByEmail: db.prepare(`SELECT * FROM users WHERE email = ?`),
-  findUserById: db.prepare(`SELECT * FROM users WHERE id = ?`),
-  updateUserLogin: db.prepare(`
-    UPDATE users SET loginAttempts = ?, lockUntil = ?, lastLogin = ?, lastLoginIP = ?,
-      refreshToken = ?, refreshTokenExpiry = ?, updatedAt = datetime('now') WHERE id = ?
-  `),
-  updateUserLoginAttempts: db.prepare(`
-    UPDATE users SET loginAttempts = ?, lockUntil = ?, updatedAt = datetime('now') WHERE id = ?
-  `),
-  clearUserRefreshToken: db.prepare(`
-    UPDATE users SET refreshToken = NULL, refreshTokenExpiry = NULL, updatedAt = datetime('now') WHERE id = ?
-  `),
-  completeAdminSetup: db.prepare(`
-    UPDATE users SET email = ?, password = ?, setupComplete = 1, updatedAt = datetime('now')
-    WHERE id = ? AND role = 'admin'
-  `),
-  setResetToken: db.prepare(`
-    UPDATE users SET resetToken = ?, resetTokenExpiry = ?, updatedAt = datetime('now') WHERE id = ?
-  `),
-  findUserByResetToken: db.prepare(`SELECT * FROM users WHERE resetToken = ?`),
-  resetPasswordAndClearToken: db.prepare(`
-    UPDATE users SET password = ?, resetToken = NULL, resetTokenExpiry = NULL,
-      loginAttempts = 0, lockUntil = NULL, updatedAt = datetime('now') WHERE id = ?
-  `),
-
-  // Clients
-  insertLead: db.prepare(`
-    INSERT INTO clients (id, name, email, phone, preferredContactTime, ipAddress, userAgent)
-    VALUES (@id, @name, @email, @phone, @preferredContactTime, @ipAddress, @userAgent)
-  `),
-  findClientByEmail: db.prepare(`SELECT * FROM clients WHERE email = ?`),
-  findClientByEmailForAuth: db.prepare(`SELECT * FROM clients WHERE email = ? AND status IN ('Scheduled', 'Registered', 'Active')`),
-  findClientDuplicate: db.prepare(`
-    SELECT * FROM clients WHERE email = ? OR phone = ? LIMIT 1
-  `),
-  findAllClients: db.prepare(`SELECT * FROM clients ORDER BY submittedAt DESC`),
-  findClientById: db.prepare(`SELECT * FROM clients WHERE id = ?`),
-  
-  // Admin actions
-  updateClientStatus: db.prepare(`
-    UPDATE clients SET status = ?, notes = COALESCE(?, notes) WHERE id = ?
-  `),
-  
-  // Admin approve (Scheduled)
-  approveLead: db.prepare(`
-    UPDATE clients SET status = 'Scheduled', notes = COALESCE(?, notes) WHERE id = ?
-  `),
-  
-  // Client registration (sets password)
-  registerClient: db.prepare(`
-    UPDATE clients SET password = ?, status = 'Registered', registeredAt = datetime('now')
-    WHERE id = ?
-  `),
-  
-  // Client profile completion
-  completeClientProfile: db.prepare(`
-    UPDATE clients SET 
-      age = @age,
-      panCardNumber = @panCardNumber,
-      aadharNumber = @aadharNumber,
-      panCardHash = @panCardHash,
-      aadharHash = @aadharHash,
-      educationLevel = @educationLevel,
-      professionalQualification = @professionalQualification,
-      occupation = @occupation,
-      clientType = @clientType,
-      debtLoanAmount = @debtLoanAmount,
-      investmentAmount = @investmentAmount,
-      incomeTypes = @incomeTypes,
-      annualIncome = @annualIncome,
-      activeIncome = @activeIncome,
-      passiveIncome = @passiveIncome,
-      totalNetWorth = @totalNetWorth,
-      assetRealEstate = @assetRealEstate,
-      assetEquity = @assetEquity,
-      assetAlternatives = @assetAlternatives,
-      assetFixedIncomeAndCash = @assetFixedIncomeAndCash,
-      cashFlowStatus = @cashFlowStatus,
-      profileComplete = 1,
-      status = 'Active'
-    WHERE id = @id
-  `),
-  
-  // Update client profile (for edits)
-  updateClientProfile: db.prepare(`
-    UPDATE clients SET 
-      name = @name,
-      phone = @phone,
-      preferredContactTime = @preferredContactTime,
-      age = @age,
-      educationLevel = @educationLevel,
-      professionalQualification = @professionalQualification,
-      occupation = @occupation,
-      clientType = @clientType,
-      debtLoanAmount = @debtLoanAmount,
-      investmentAmount = @investmentAmount,
-      incomeTypes = @incomeTypes,
-      annualIncome = @annualIncome,
-      activeIncome = @activeIncome,
-      passiveIncome = @passiveIncome,
-      totalNetWorth = @totalNetWorth,
-      assetRealEstate = @assetRealEstate,
-      assetEquity = @assetEquity,
-      assetAlternatives = @assetAlternatives,
-      assetFixedIncomeAndCash = @assetFixedIncomeAndCash,
-      cashFlowStatus = @cashFlowStatus
-    WHERE id = @id
-  `),
-  
-  deleteClient: db.prepare(`DELETE FROM clients WHERE id = ?`),
-  countAllClients: db.prepare(`SELECT COUNT(*) AS c FROM clients`),
-  countClientsByStatus: db.prepare(`SELECT COUNT(*) AS c FROM clients WHERE status = ?`),
-  countClientsSince: db.prepare(`SELECT COUNT(*) AS c FROM clients WHERE submittedAt >= ?`),
-
-  // Logs
-  insertLog: db.prepare(`INSERT INTO activity_logs (id, userId, action, details, ip, userAgent) VALUES (?, ?, ?, ?, ?, ?)`),
-  findLogs: db.prepare(`SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT ?`),
-};
-
 // ============ HELPER FUNCTIONS ============
-const logActivity = (userId, action, details, req) => {
+const logActivity = async (userId, action, details, req) => {
   try {
-    stmts.insertLog.run(
-      randomUUID(), userId || null, action,
-      details ? JSON.stringify(details) : null,
-      req?.ip || null, req?.headers?.['user-agent'] || null
+    await pool.query(
+      'INSERT INTO activity_logs (id, userId, action, details, ip, userAgent) VALUES ($1, $2, $3, $4, $5, $6)',
+      [randomUUID(), userId || null, action, details ? JSON.stringify(details) : null, req?.ip || null, req?.headers?.['user-agent'] || null]
     );
   } catch (error) {
     console.error('Error logging activity:', error);
@@ -622,14 +433,15 @@ const setAuthCookies = (res, accessToken, refreshToken, isClient = false) => {
 };
 
 // ============ AUTH MIDDLEWARE ============
-const verifyToken = (req, res, next) => {
+const verifyToken = async (req, res, next) => {
   try {
     const token = req.cookies.accessToken || req.headers.authorization?.split(' ')[1];
     if (!token) return res.status(401).json({ message: 'Access denied. No token provided.' });
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = stmts.findUserById.get(decoded.id);
-    if (!user || !user.isActive) return res.status(401).json({ message: 'User not found or inactive' });
+    const result = await pool.query('SELECT * FROM users WHERE id = $1', [decoded.id]);
+    const user = result.rows[0];
+    if (!user || !user.isactive) return res.status(401).json({ message: 'User not found or inactive' });
 
     req.user = decoded;
     next();
@@ -639,13 +451,14 @@ const verifyToken = (req, res, next) => {
   }
 };
 
-const verifyClientToken = (req, res, next) => {
+const verifyClientToken = async (req, res, next) => {
   try {
     const token = req.cookies.client_accessToken || req.headers.authorization?.split(' ')[1];
     if (!token) return res.status(401).json({ message: 'Access denied. No token provided.' });
 
     const decoded = jwt.verify(token, process.env.CLIENT_JWT_SECRET);
-    const client = stmts.findClientById.get(decoded.id);
+    const result = await pool.query('SELECT * FROM clients WHERE id = $1', [decoded.id]);
+    const client = result.rows[0];
     if (!client) return res.status(401).json({ message: 'Client not found' });
 
     if (!client.password) return res.status(401).json({ message: 'Account not fully registered' });
@@ -663,11 +476,12 @@ const verifyAdmin = (req, res, next) => {
   next();
 };
 
-const sessionTimeout = (req, res, next) => {
+const sessionTimeout = async (req, res, next) => {
   if (req.user) {
-    const user = stmts.findUserById.get(req.user.id);
-    if (user && user.lastLogin) {
-      const inactiveTime = Date.now() - new Date(user.lastLogin).getTime();
+    const result = await pool.query('SELECT * FROM users WHERE id = $1', [req.user.id]);
+    const user = result.rows[0];
+    if (user && user.lastlogin) {
+      const inactiveTime = Date.now() - new Date(user.lastlogin).getTime();
       const maxInactiveTime = parseInt(process.env.SESSION_TIMEOUT_MS) || 60 * 60 * 1000;
       if (inactiveTime > maxInactiveTime) {
         return res.status(401).json({ message: 'Session expired. Please login again.' });
@@ -677,9 +491,7 @@ const sessionTimeout = (req, res, next) => {
   next();
 };
 
-// ============ ADMIN AUTH ROUTES ============
-
-// Add this after your middleware setup but before your other routes
+// ============ ROUTES ============
 app.get('/', (req, res) => {
   res.json({
     success: true,
@@ -694,7 +506,6 @@ app.get('/', (req, res) => {
   });
 });
 
-// Also add a health check endpoint if you don't have one
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'healthy',
@@ -703,6 +514,7 @@ app.get('/health', (req, res) => {
   });
 });
 
+// ============ ADMIN AUTH ROUTES ============
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, email, password } = req.body;
@@ -716,12 +528,15 @@ app.post('/api/auth/register', async (req, res) => {
     if (!/[0-9]/.test(password)) return res.status(400).json({ message: 'Password must contain at least one number' });
     if (!/[!@#$%^&*]/.test(password)) return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
 
-    const existing = stmts.findUserByEmail.get(email.toLowerCase());
-    if (existing) return res.status(400).json({ message: 'Email already registered' });
+    const existing = await pool.query('SELECT * FROM users WHERE email = $1', [email.toLowerCase()]);
+    if (existing.rows.length > 0) return res.status(400).json({ message: 'Email already registered' });
 
     const hashedPassword = await bcrypt.hash(password, 12);
     const id = randomUUID();
-    stmts.insertUser.run(id, name.trim(), email.toLowerCase(), hashedPassword, 'client');
+    await pool.query(
+      'INSERT INTO users (id, name, email, password, role) VALUES ($1, $2, $3, $4, $5)',
+      [id, name.trim(), email.toLowerCase(), hashedPassword, 'client']
+    );
 
     logActivity(id, 'REGISTER', { email: email.toLowerCase() }, req);
 
@@ -730,6 +545,7 @@ app.post('/api/auth/register', async (req, res) => {
       user: { id, name: name.trim(), email: email.toLowerCase(), role: 'client' }
     });
   } catch (error) {
+    console.error('Registration error:', error);
     res.status(500).json({ message: 'Server error during registration' });
   }
 });
@@ -739,30 +555,31 @@ app.post('/api/auth/login', async (req, res) => {
     const { email, password } = req.body;
     if (!email || !password) return res.status(400).json({ message: 'Email and password are required' });
 
-    const user = stmts.findUserByEmail.get(email.toLowerCase());
+    const result = await pool.query('SELECT * FROM users WHERE email = $1', [email.toLowerCase()]);
+    const user = result.rows[0];
     if (!user) return res.status(401).json({ message: 'Invalid credentials' });
 
-    if (user.lockUntil && new Date(user.lockUntil) > new Date()) {
-      const remainingMinutes = Math.ceil((new Date(user.lockUntil) - Date.now()) / 60000);
+    if (user.lockuntil && new Date(user.lockuntil) > new Date()) {
+      const remainingMinutes = Math.ceil((new Date(user.lockuntil) - Date.now()) / 60000);
       return res.status(429).json({ message: `Account locked. Try again in ${remainingMinutes} minutes.` });
     }
 
-    if (!user.isActive) return res.status(401).json({ message: 'Account deactivated. Contact admin.' });
+    if (!user.isactive) return res.status(401).json({ message: 'Account deactivated. Contact admin.' });
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
-      const attempts = (user.loginAttempts || 0) + 1;
+      const attempts = (user.loginattempts || 0) + 1;
       const lockUntil = attempts >= 5 ? new Date(Date.now() + 30 * 60 * 1000).toISOString() : null;
-      stmts.updateUserLoginAttempts.run(attempts, lockUntil, user.id);
+      await pool.query('UPDATE users SET loginAttempts = $1, lockUntil = $2, updatedAt = NOW() WHERE id = $3', [attempts, lockUntil, user.id]);
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
     const { accessToken, refreshToken } = generateTokens(user);
     const refreshTokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    stmts.updateUserLogin.run(
-      0, null, new Date().toISOString(), req.ip,
-      refreshToken, refreshTokenExpiry, user.id
+    await pool.query(
+      'UPDATE users SET loginAttempts = $1, lockUntil = $2, lastLogin = $3, lastLoginIP = $4, refreshToken = $5, refreshTokenExpiry = $6, updatedAt = NOW() WHERE id = $7',
+      [0, null, new Date().toISOString(), req.ip, refreshToken, refreshTokenExpiry, user.id]
     );
 
     setAuthCookies(res, accessToken, refreshToken);
@@ -775,10 +592,11 @@ app.post('/api/auth/login', async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        setupComplete: !!user.setupComplete
+        setupComplete: !!user.setupcomplete
       }
     });
   } catch (error) {
+    console.error('Login error:', error);
     res.status(500).json({ message: 'Server error during login' });
   }
 });
@@ -787,10 +605,11 @@ app.post('/api/auth/complete-admin-setup', verifyToken, verifyAdmin, async (req,
   try {
     const { newEmail, newPassword } = req.body;
 
-    const user = stmts.findUserById.get(req.user.id);
+    const result = await pool.query('SELECT * FROM users WHERE id = $1', [req.user.id]);
+    const user = result.rows[0];
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    if (user.setupComplete) {
+    if (user.setupcomplete) {
       return res.status(403).json({ message: 'Setup has already been completed for this account.' });
     }
 
@@ -811,19 +630,20 @@ app.post('/api/auth/complete-admin-setup', verifyToken, verifyAdmin, async (req,
     }
 
     if (newEmail.toLowerCase() !== user.email) {
-      const existing = stmts.findUserByEmail.get(newEmail.toLowerCase());
-      if (existing) return res.status(400).json({ message: 'Email already in use' });
+      const existing = await pool.query('SELECT * FROM users WHERE email = $1', [newEmail.toLowerCase()]);
+      if (existing.rows.length > 0) return res.status(400).json({ message: 'Email already in use' });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
-    stmts.completeAdminSetup.run(newEmail.toLowerCase(), hashedPassword, user.id);
+    await pool.query(
+      'UPDATE users SET email = $1, password = $2, setupComplete = 1, updatedAt = NOW() WHERE id = $3 AND role = $4',
+      [newEmail.toLowerCase(), hashedPassword, user.id, 'admin']
+    );
 
-    // ✅ Clear refresh token to invalidate old session
-    stmts.clearUserRefreshToken.run(user.id);
+    await pool.query('UPDATE users SET refreshToken = NULL, refreshTokenExpiry = NULL, updatedAt = NOW() WHERE id = $1', [user.id]);
 
     logActivity(user.id, 'COMPLETE_ADMIN_SETUP', { newEmail: newEmail.toLowerCase() }, req);
 
-    // ✅ Send success response - clear cookies so old session is gone
     res.clearCookie('accessToken', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -837,11 +657,12 @@ app.post('/api/auth/complete-admin-setup', verifyToken, verifyAdmin, async (req,
       path: '/'
     });
 
-    res.json({ 
+    res.json({
       success: true,
-      message: 'Admin credentials updated. Please log in again with your new credentials.' 
+      message: 'Admin credentials updated. Please log in again with your new credentials.'
     });
   } catch (error) {
+    console.error('Complete admin setup error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -855,16 +676,17 @@ app.post('/api/auth/forgot-password', async (req, res) => {
     const { email } = req.body;
     if (!email) return res.status(400).json({ message: 'Email is required' });
 
-    const user = stmts.findUserByEmail.get(email.toLowerCase());
+    const result = await pool.query('SELECT * FROM users WHERE email = $1', [email.toLowerCase()]);
+    const user = result.rows[0];
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isactive) {
       return res.json(genericResponse);
     }
 
     const resetToken = crypto.randomBytes(32).toString('hex');
     const resetTokenExpiry = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
-    stmts.setResetToken.run(resetToken, resetTokenExpiry, user.id);
+    await pool.query('UPDATE users SET resetToken = $1, resetTokenExpiry = $2, updatedAt = NOW() WHERE id = $3', [resetToken, resetTokenExpiry, user.id]);
 
     const resetUrl = `${process.env.RESET_PASSWORD_URL_BASE || 'https://planposideonfinal-mkhn-1jtj8jgjl-bhavya-luhanas-projects.vercel.app/reset-password'}?token=${resetToken}`;
 
@@ -872,10 +694,12 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       await sendPasswordResetEmail(user.email, resetUrl);
       logActivity(user.id, 'FORGOT_PASSWORD_REQUEST', { email: user.email }, req);
     } catch (emailError) {
+      // Continue even if email fails
     }
 
     res.json(genericResponse);
   } catch (error) {
+    console.error('Forgot password error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -901,76 +725,86 @@ app.post('/api/auth/reset-password', async (req, res) => {
       return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
     }
 
-    const user = stmts.findUserByResetToken.get(token);
+    const result = await pool.query('SELECT * FROM users WHERE resetToken = $1', [token]);
+    const user = result.rows[0];
 
-    if (!user || !user.resetTokenExpiry || new Date(user.resetTokenExpiry) < new Date()) {
+    if (!user || !user.resettokenexpiry || new Date(user.resettokenexpiry) < new Date()) {
       return res.status(400).json({ message: 'This reset link is invalid or has expired. Please request a new one.' });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
-    stmts.resetPasswordAndClearToken.run(hashedPassword, user.id);
+    await pool.query(
+      'UPDATE users SET password = $1, resetToken = NULL, resetTokenExpiry = NULL, loginAttempts = 0, lockUntil = NULL, updatedAt = NOW() WHERE id = $2',
+      [hashedPassword, user.id]
+    );
 
-    stmts.clearUserRefreshToken.run(user.id);
+    await pool.query('UPDATE users SET refreshToken = NULL, refreshTokenExpiry = NULL, updatedAt = NOW() WHERE id = $1', [user.id]);
 
     logActivity(user.id, 'PASSWORD_RESET_COMPLETED', { email: user.email }, req);
 
     res.json({ message: 'Password reset successful. Please log in with your new password.' });
   } catch (error) {
+    console.error('Reset password error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-app.post('/api/auth/refresh', (req, res) => {
+app.post('/api/auth/refresh', async (req, res) => {
   try {
     const refreshToken = req.cookies.refreshToken;
     if (!refreshToken) return res.status(401).json({ message: 'No refresh token' });
 
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-    const user = stmts.findUserById.get(decoded.id);
+    const result = await pool.query('SELECT * FROM users WHERE id = $1', [decoded.id]);
+    const user = result.rows[0];
 
-    if (!user || user.refreshToken !== refreshToken || new Date(user.refreshTokenExpiry) < new Date()) {
+    if (!user || user.refreshtoken !== refreshToken || new Date(user.refreshtokenexpiry) < new Date()) {
       return res.status(401).json({ message: 'Invalid refresh token' });
     }
 
     const { accessToken, refreshToken: newRefreshToken } = generateTokens(user);
     const refreshTokenExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    stmts.updateUserLogin.run(
-      user.loginAttempts, user.lockUntil, user.lastLogin, user.lastLoginIP,
-      newRefreshToken, refreshTokenExpiry, user.id
+    await pool.query(
+      'UPDATE users SET loginAttempts = $1, lockUntil = $2, lastLogin = $3, lastLoginIP = $4, refreshToken = $5, refreshTokenExpiry = $6, updatedAt = NOW() WHERE id = $7',
+      [user.loginattempts, user.lockuntil, user.lastlogin, user.lastloginip, newRefreshToken, refreshTokenExpiry, user.id]
     );
 
     setAuthCookies(res, accessToken, newRefreshToken);
     res.json({ message: 'Token refreshed' });
   } catch (error) {
+    console.error('Refresh token error:', error);
     res.status(401).json({ message: 'Invalid refresh token' });
   }
 });
 
-app.post('/api/auth/logout', verifyToken, (req, res) => {
+app.post('/api/auth/logout', verifyToken, async (req, res) => {
   try {
-    stmts.clearUserRefreshToken.run(req.user.id);
+    await pool.query('UPDATE users SET refreshToken = NULL, refreshTokenExpiry = NULL, updatedAt = NOW() WHERE id = $1', [req.user.id]);
     logActivity(req.user.id, 'LOGOUT', { email: req.user.email }, req);
     res.clearCookie('accessToken');
     res.clearCookie('refreshToken');
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
+    console.error('Logout error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-app.get('/api/auth/me', verifyToken, sessionTimeout, (req, res) => {
+app.get('/api/auth/me', verifyToken, sessionTimeout, async (req, res) => {
   try {
-    const user = stmts.findUserById.get(req.user.id);
+    const result = await pool.query('SELECT * FROM users WHERE id = $1', [req.user.id]);
+    const user = result.rows[0];
     if (!user) return res.status(404).json({ message: 'User not found' });
     res.json(userRowToSafeDTO(user));
   } catch (error) {
+    console.error('Get user error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
 // ============ LEAD SUBMISSION ============
-app.post('/api/leads/submit', (req, res) => {
+app.post('/api/leads/submit', async (req, res) => {
   try {
     const { name, email, phone, preferredContactTime } = req.body;
 
@@ -986,8 +820,8 @@ app.post('/api/leads/submit', (req, res) => {
 
     const normalizedEmail = email.toLowerCase();
 
-    const existing = stmts.findClientDuplicate.get(normalizedEmail, phone);
-    if (existing) {
+    const existing = await pool.query('SELECT * FROM clients WHERE email = $1 OR phone = $2 LIMIT 1', [normalizedEmail, phone]);
+    if (existing.rows.length > 0) {
       return res.status(400).json({
         success: false,
         message: 'You have already submitted your details. Our team will contact you shortly.',
@@ -997,33 +831,31 @@ app.post('/api/leads/submit', (req, res) => {
 
     const id = randomUUID();
 
-    stmts.insertLead.run({
-      id,
-      name: name.trim(),
-      email: normalizedEmail,
-      phone,
-      preferredContactTime: preferredContactTime || null,
-      ipAddress: req.ip,
-      userAgent: req.headers['user-agent'] || null,
-    });
+    await pool.query(
+      'INSERT INTO clients (id, name, email, phone, preferredContactTime, ipAddress, userAgent) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [id, name.trim(), normalizedEmail, phone, preferredContactTime || null, req.ip, req.headers['user-agent'] || null]
+    );
 
-    const saved = stmts.findClientById.get(id);
+    const savedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [id]);
+    const saved = savedResult.rows[0];
 
     res.status(201).json({
       success: true,
       message: 'Thank you! We will contact you shortly to schedule a consultation.',
-      data: { id, submittedAt: saved.submittedAt }
+      data: { id, submittedAt: saved.submittedat }
     });
   } catch (error) {
+    console.error('Lead submission error:', error);
     res.status(500).json({ success: false, message: 'Server error. Please try again later.' });
   }
 });
 
 // ============ ADMIN APPROVE LEAD ============
-app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
     const { notes } = req.body;
-    const existing = stmts.findClientById.get(req.params.id);
+    const existingResult = await pool.query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    const existing = existingResult.rows[0];
 
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Lead not found' });
@@ -1036,9 +868,13 @@ app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeou
       });
     }
 
-    stmts.approveLead.run(notes || null, req.params.id);
+    await pool.query(
+      "UPDATE clients SET status = 'Scheduled', notes = COALESCE($1, notes) WHERE id = $2",
+      [notes || null, req.params.id]
+    );
 
-    const updated = stmts.findClientById.get(req.params.id);
+    const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    const updated = updatedResult.rows[0];
     logActivity(req.user.id, 'APPROVE_LEAD', {
       clientId: updated.id,
       clientName: updated.name,
@@ -1051,12 +887,12 @@ app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeou
       data: clientRowToAdminDTO(updated)
     });
   } catch (error) {
+    console.error('Approve lead error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
 // ============ CLIENT AUTH ROUTES ============
-
 app.post('/api/client-auth/register', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -1078,7 +914,8 @@ app.post('/api/client-auth/register', async (req, res) => {
       return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
     }
 
-    const client = stmts.findClientByEmail.get(email.toLowerCase());
+    const result = await pool.query('SELECT * FROM clients WHERE email = $1', [email.toLowerCase()]);
+    const client = result.rows[0];
 
     if (!client) {
       return res.status(400).json({ message: 'No account found with this email. Please submit your details first.' });
@@ -1096,9 +933,13 @@ app.post('/api/client-auth/register', async (req, res) => {
       }
 
       const hashedPassword = await bcrypt.hash(password, 12);
-      stmts.registerClient.run(hashedPassword, client.id);
+      await pool.query(
+        "UPDATE clients SET password = $1, status = 'Registered', registeredAt = NOW() WHERE id = $2",
+        [hashedPassword, client.id]
+      );
 
-      const updated = stmts.findClientById.get(client.id);
+      const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [client.id]);
+      const updated = updatedResult.rows[0];
       logActivity(null, 'CLIENT_REGISTERED', { clientId: updated.id, email: updated.email }, req);
 
       return res.json({
@@ -1112,12 +953,16 @@ app.post('/api/client-auth/register', async (req, res) => {
         return res.status(400).json({ message: 'This account is already registered. Please login.' });
       }
       const hashedPassword = await bcrypt.hash(password, 12);
-      stmts.registerClient.run(hashedPassword, client.id);
+      await pool.query(
+        "UPDATE clients SET password = $1, status = 'Registered' WHERE id = $2",
+        [hashedPassword, client.id]
+      );
       return res.json({ message: 'Account activated. You can now login.' });
     }
 
     return res.status(400).json({ message: 'Account status does not allow registration.' });
   } catch (error) {
+    console.error('Client registration error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -1130,7 +975,11 @@ app.post('/api/client-auth/login', async (req, res) => {
       return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    const client = stmts.findClientByEmailForAuth.get(email.toLowerCase());
+    const result = await pool.query(
+      "SELECT * FROM clients WHERE email = $1 AND status IN ('Scheduled', 'Registered', 'Active')",
+      [email.toLowerCase()]
+    );
+    const client = result.rows[0];
 
     if (!client) {
       return res.status(400).json({ message: 'Invalid credentials or account not yet approved' });
@@ -1158,10 +1007,11 @@ app.post('/api/client-auth/login', async (req, res) => {
         name: client.name,
         email: client.email,
         status: client.status,
-        profileComplete: !!client.profileComplete
+        profileComplete: !!client.profilecomplete
       }
     });
   } catch (error) {
+    console.error('Client login error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -1172,17 +1022,19 @@ app.post('/api/client-auth/logout', verifyClientToken, (req, res) => {
     res.clearCookie('client_refreshToken');
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
+    console.error('Client logout error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-app.post('/api/client-auth/refresh', (req, res) => {
+app.post('/api/client-auth/refresh', async (req, res) => {
   try {
     const refreshToken = req.cookies.client_refreshToken;
     if (!refreshToken) return res.status(401).json({ message: 'No refresh token' });
 
     const decoded = jwt.verify(refreshToken, process.env.CLIENT_JWT_REFRESH_SECRET);
-    const client = stmts.findClientById.get(decoded.id);
+    const result = await pool.query('SELECT * FROM clients WHERE id = $1', [decoded.id]);
+    const client = result.rows[0];
 
     if (!client || !client.password) {
       return res.status(401).json({ message: 'Invalid refresh token' });
@@ -1194,28 +1046,31 @@ app.post('/api/client-auth/refresh', (req, res) => {
 
     res.json({ message: 'Token refreshed' });
   } catch (error) {
+    console.error('Client refresh token error:', error);
     res.status(401).json({ message: 'Invalid refresh token' });
   }
 });
 
-app.get('/api/client-auth/me', verifyClientToken, (req, res) => {
+app.get('/api/client-auth/me', verifyClientToken, async (req, res) => {
   try {
-    const client = stmts.findClientById.get(req.client.id);
+    const result = await pool.query('SELECT * FROM clients WHERE id = $1', [req.client.id]);
+    const client = result.rows[0];
     if (!client) return res.status(404).json({ message: 'Client not found' });
     res.json(clientRowToDTO(client));
   } catch (error) {
+    console.error('Get client error:', error);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
 // ============ CLIENT PROFILE ROUTES ============
-
-app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
+app.put('/api/client-auth/profile/complete', verifyClientToken, async (req, res) => {
   try {
-    const client = stmts.findClientById.get(req.client.id);
+    const result = await pool.query('SELECT * FROM clients WHERE id = $1', [req.client.id]);
+    const client = result.rows[0];
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
 
-    if (client.profileComplete) {
+    if (client.profilecomplete) {
       return res.status(400).json({ success: false, message: 'Profile already completed' });
     }
 
@@ -1252,11 +1107,12 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
 
     const panHash = hashForLookup(panCardNumber);
     const aadharHash = hashForLookup(aadharNumber);
-    const existing = db.prepare(`
-      SELECT * FROM clients WHERE (panCardHash = ? OR aadharHash = ?) AND id != ?
-    `).get(panHash, aadharHash, client.id);
+    const existingResult = await pool.query(
+      'SELECT * FROM clients WHERE (panCardHash = $1 OR aadharHash = $2) AND id != $3',
+      [panHash, aadharHash, client.id]
+    );
 
-    if (existing) {
+    if (existingResult.rows.length > 0) {
       return res.status(400).json({
         success: false,
         message: 'A client with this PAN or Aadhar already exists.'
@@ -1266,32 +1122,28 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
     const a = assets || {};
     const id = client.id;
 
-    stmts.completeClientProfile.run({
-      id,
-      age: Number(age),
-      panCardNumber: encrypt(panCardNumber),
-      aadharNumber: encrypt(aadharNumber),
-      panCardHash: panHash,
-      aadharHash: aadharHash,
-      educationLevel,
-      professionalQualification: professionalQualification || null,
-      occupation: occupation || null,
-      clientType,
-      debtLoanAmount: Number(debtLoanAmount) || 0,
-      investmentAmount: Number(investmentAmount),
-      incomeTypes: JSON.stringify(incomeTypes || []),
-      annualIncome: Number(annualIncome) || 0,
-      activeIncome: Number(activeIncome) || 0,
-      passiveIncome: Number(passiveIncome) || 0,
-      totalNetWorth: Number(totalNetWorth),
-      assetRealEstate: Number(a.realEstate) || 0,
-      assetEquity: Number(a.equity) || 0,
-      assetAlternatives: Number(a.alternatives) || 0,
-      assetFixedIncomeAndCash: Number(a.fixedIncomeAndCash) || 0,
-      cashFlowStatus: cashFlowStatus || null,
-    });
+    await pool.query(
+      `UPDATE clients SET 
+        age = $1, panCardNumber = $2, aadharNumber = $3, panCardHash = $4, aadharHash = $5,
+        educationLevel = $6, professionalQualification = $7, occupation = $8, clientType = $9,
+        debtLoanAmount = $10, investmentAmount = $11, incomeTypes = $12, annualIncome = $13,
+        activeIncome = $14, passiveIncome = $15, totalNetWorth = $16, assetRealEstate = $17,
+        assetEquity = $18, assetAlternatives = $19, assetFixedIncomeAndCash = $20,
+        cashFlowStatus = $21, profileComplete = 1, status = 'Active'
+      WHERE id = $22`,
+      [
+        Number(age), encrypt(panCardNumber), encrypt(aadharNumber), panHash, aadharHash,
+        educationLevel, professionalQualification || null, occupation || null, clientType,
+        Number(debtLoanAmount) || 0, Number(investmentAmount), JSON.stringify(incomeTypes || []),
+        Number(annualIncome) || 0, Number(activeIncome) || 0, Number(passiveIncome) || 0,
+        Number(totalNetWorth), Number(a.realEstate) || 0, Number(a.equity) || 0,
+        Number(a.alternatives) || 0, Number(a.fixedIncomeAndCash) || 0,
+        cashFlowStatus || null, id
+      ]
+    );
 
-    const updated = stmts.findClientById.get(id);
+    const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [id]);
+    const updated = updatedResult.rows[0];
     logActivity(null, 'CLIENT_PROFILE_COMPLETED', { clientId: updated.id, email: updated.email }, req);
 
     res.json({
@@ -1300,13 +1152,15 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, (req, res) => {
       data: clientRowToDTO(updated)
     });
   } catch (error) {
+    console.error('Complete profile error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
+app.put('/api/client-auth/profile', verifyClientToken, async (req, res) => {
   try {
-    const client = stmts.findClientById.get(req.client.id);
+    const result = await pool.query('SELECT * FROM clients WHERE id = $1', [req.client.id]);
+    const client = result.rows[0];
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
 
     const {
@@ -1332,31 +1186,29 @@ app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
 
     const a = assets || {};
 
-    stmts.updateClientProfile.run({
-      id: client.id,
-      name: name.trim(),
-      phone,
-      preferredContactTime: preferredContactTime || null,
-      age: age || null,
-      educationLevel: educationLevel || null,
-      professionalQualification: professionalQualification || null,
-      occupation: occupation || null,
-      clientType: clientType || null,
-      debtLoanAmount: Number(debtLoanAmount) || 0,
-      investmentAmount: investmentAmount !== undefined ? Number(investmentAmount) : null,
-      incomeTypes: JSON.stringify(incomeTypes || []),
-      annualIncome: annualIncome !== undefined ? Number(annualIncome) : null,
-      activeIncome: activeIncome !== undefined ? Number(activeIncome) : null,
-      passiveIncome: passiveIncome !== undefined ? Number(passiveIncome) : null,
-      totalNetWorth: totalNetWorth !== undefined ? Number(totalNetWorth) : null,
-      assetRealEstate: Number(a.realEstate) || 0,
-      assetEquity: Number(a.equity) || 0,
-      assetAlternatives: Number(a.alternatives) || 0,
-      assetFixedIncomeAndCash: Number(a.fixedIncomeAndCash) || 0,
-      cashFlowStatus: cashFlowStatus || null,
-    });
+    await pool.query(
+      `UPDATE clients SET 
+        name = $1, phone = $2, preferredContactTime = $3, age = $4,
+        educationLevel = $5, professionalQualification = $6, occupation = $7, clientType = $8,
+        debtLoanAmount = $9, investmentAmount = $10, incomeTypes = $11, annualIncome = $12,
+        activeIncome = $13, passiveIncome = $14, totalNetWorth = $15, assetRealEstate = $16,
+        assetEquity = $17, assetAlternatives = $18, assetFixedIncomeAndCash = $19,
+        cashFlowStatus = $20
+      WHERE id = $21`,
+      [
+        name.trim(), phone, preferredContactTime || null, age || null,
+        educationLevel || null, professionalQualification || null, occupation || null, clientType || null,
+        Number(debtLoanAmount) || 0, investmentAmount !== undefined ? Number(investmentAmount) : null,
+        JSON.stringify(incomeTypes || []), annualIncome !== undefined ? Number(annualIncome) : null,
+        activeIncome !== undefined ? Number(activeIncome) : null, passiveIncome !== undefined ? Number(passiveIncome) : null,
+        totalNetWorth !== undefined ? Number(totalNetWorth) : null, Number(a.realEstate) || 0,
+        Number(a.equity) || 0, Number(a.alternatives) || 0, Number(a.fixedIncomeAndCash) || 0,
+        cashFlowStatus || null, client.id
+      ]
+    );
 
-    const updated = stmts.findClientById.get(client.id);
+    const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [client.id]);
+    const updated = updatedResult.rows[0];
     logActivity(null, 'CLIENT_PROFILE_UPDATED', { clientId: updated.id, email: updated.email }, req);
 
     res.json({
@@ -1365,49 +1217,58 @@ app.put('/api/client-auth/profile', verifyClientToken, (req, res) => {
       data: clientRowToDTO(updated)
     });
   } catch (error) {
+    console.error('Update profile error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
 // ============ ADMIN CLIENT ROUTES ============
-
-app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
-    const rows = stmts.findAllClients.all();
+    const result = await pool.query('SELECT * FROM clients ORDER BY submittedAt DESC');
+    const rows = result.rows;
     const data = rows.map(clientRowToAdminDTO);
     logActivity(req.user.id, 'VIEW_ALL_CLIENTS', { count: data.length }, req);
     res.json({ success: true, data });
   } catch (error) {
+    console.error('Error fetching clients:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-app.get('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+app.get('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
-    const row = stmts.findClientById.get(req.params.id);
+    const result = await pool.query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    const row = result.rows[0];
     if (!row) return res.status(404).json({ success: false, message: 'Client not found' });
 
     const data = clientRowToDTO(row);
     logActivity(req.user.id, 'VIEW_CLIENT', { clientId: row.id, clientName: row.name }, req);
     res.json({ success: true, data });
   } catch (error) {
+    console.error('Error fetching client:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-app.put('/api/clients/:id/status', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+app.put('/api/clients/:id/status', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
     const { status, notes } = req.body;
     if (!['Pending', 'Scheduled', 'Registered', 'Active'].includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status' });
     }
 
-    const existing = stmts.findClientById.get(req.params.id);
+    const existingResult = await pool.query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    const existing = existingResult.rows[0];
     if (!existing) return res.status(404).json({ success: false, message: 'Client not found' });
 
-    stmts.updateClientStatus.run(status, notes || null, req.params.id);
+    await pool.query(
+      'UPDATE clients SET status = $1, notes = COALESCE($2, notes) WHERE id = $3',
+      [status, notes || null, req.params.id]
+    );
 
-    const updated = stmts.findClientById.get(req.params.id);
+    const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    const updated = updatedResult.rows[0];
     logActivity(req.user.id, 'UPDATE_CLIENT_STATUS', {
       clientId: updated.id,
       clientName: updated.name,
@@ -1420,60 +1281,77 @@ app.put('/api/clients/:id/status', verifyToken, verifyAdmin, sessionTimeout, (re
       data: clientRowToAdminDTO(updated)
     });
   } catch (error) {
+    console.error('Error updating status:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-app.delete('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+app.delete('/api/clients/:id', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
-    const existing = stmts.findClientById.get(req.params.id);
+    const existingResult = await pool.query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
+    const existing = existingResult.rows[0];
     if (!existing) return res.status(404).json({ success: false, message: 'Client not found' });
 
-    stmts.deleteClient.run(req.params.id);
+    await pool.query('DELETE FROM clients WHERE id = $1', [req.params.id]);
     logActivity(req.user.id, 'DELETE_CLIENT', { clientId: existing.id, clientName: existing.name }, req);
 
     res.json({ success: true, message: 'Client deleted successfully' });
   } catch (error) {
+    console.error('Error deleting client:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-app.get('/api/clients/stats/summary', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+app.get('/api/clients/stats/summary', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
-    const total = stmts.countAllClients.get().c;
-    const pending = stmts.countClientsByStatus.get('Pending').c;
-    const scheduled = stmts.countClientsByStatus.get('Scheduled').c;
-    const registered = stmts.countClientsByStatus.get('Registered').c;
-    const active = stmts.countClientsByStatus.get('Active').c;
+    const totalResult = await pool.query('SELECT COUNT(*) AS c FROM clients');
+    const total = parseInt(totalResult.rows[0].c);
+
+    const pendingResult = await pool.query("SELECT COUNT(*) AS c FROM clients WHERE status = 'Pending'");
+    const pending = parseInt(pendingResult.rows[0].c);
+
+    const scheduledResult = await pool.query("SELECT COUNT(*) AS c FROM clients WHERE status = 'Scheduled'");
+    const scheduled = parseInt(scheduledResult.rows[0].c);
+
+    const registeredResult = await pool.query("SELECT COUNT(*) AS c FROM clients WHERE status = 'Registered'");
+    const registered = parseInt(registeredResult.rows[0].c);
+
+    const activeResult = await pool.query("SELECT COUNT(*) AS c FROM clients WHERE status = 'Active'");
+    const active = parseInt(activeResult.rows[0].c);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const todaySubmissions = stmts.countClientsSince.get(today.toISOString()).c;
+    const todayResult = await pool.query('SELECT COUNT(*) AS c FROM clients WHERE submittedAt >= $1', [today.toISOString()]);
+    const todaySubmissions = parseInt(todayResult.rows[0].c);
 
     res.json({
       success: true,
       data: { total, pending, scheduled, registered, active, todaySubmissions }
     });
   } catch (error) {
+    console.error('Error getting stats:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
-app.get('/api/admin/logs', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+app.get('/api/admin/logs', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 100;
-    const rows = stmts.findLogs.all(limit);
+    const result = await pool.query('SELECT * FROM activity_logs ORDER BY timestamp DESC LIMIT $1', [limit]);
+    const rows = result.rows;
     const data = rows.map(r => ({ ...r, details: r.details ? JSON.parse(r.details) : null }));
     res.json({ success: true, data });
   } catch (error) {
+    console.error('Error fetching logs:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
 // ============ CSV EXPORT ============
-app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (req, res) => {
+app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
-    const rows = stmts.findAllClients.all();
+    const result = await pool.query('SELECT * FROM clients');
+    const rows = result.rows;
     
     if (rows.length === 0) {
       return res.status(404).json({ success: false, message: 'No clients to export' });
@@ -1493,9 +1371,9 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (re
     csvRows.push(headers.join(','));
 
     rows.forEach(row => {
-      const pan = row.panCardNumber ? decrypt(row.panCardNumber) : '';
-      const aadhar = row.aadharNumber ? decrypt(row.aadharNumber) : '';
-      const incomeTypes = row.incomeTypes ? JSON.parse(row.incomeTypes).join('; ') : '';
+      const pan = row.pancardnumber ? decrypt(row.pancardnumber) : '';
+      const aadhar = row.aadharnumber ? decrypt(row.aadharnumber) : '';
+      const incomeTypes = row.incometypes ? JSON.parse(row.incometypes).join('; ') : '';
       
       const escape = (value) => {
         if (value === null || value === undefined) return '';
@@ -1507,32 +1385,16 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (re
       };
 
       const csvRow = [
-        escape(row.name),
-        escape(row.email),
-        escape(row.phone),
-        escape(row.age),
-        escape(pan),
-        escape(aadhar),
-        escape(row.educationLevel),
-        escape(row.professionalQualification),
-        escape(row.occupation),
-        escape(row.clientType),
-        escape(row.debtLoanAmount),
-        escape(row.investmentAmount),
-        escape(incomeTypes),
-        escape(row.annualIncome),
-        escape(row.activeIncome),
-        escape(row.passiveIncome),
-        escape(row.totalNetWorth),
-        escape(row.cashFlowStatus),
-        escape(row.assetRealEstate),
-        escape(row.assetEquity),
-        escape(row.assetAlternatives),
-        escape(row.assetFixedIncomeAndCash),
-        escape(row.status),
-        escape(row.profileComplete ? 'Yes' : 'No'),
-        escape(row.submittedAt),
-        escape(row.registeredAt || '')
+        escape(row.name), escape(row.email), escape(row.phone), escape(row.age),
+        escape(pan), escape(aadhar), escape(row.educationlevel),
+        escape(row.professionalqualification), escape(row.occupation),
+        escape(row.clienttype), escape(row.debtloanamount), escape(row.investmentamount),
+        escape(incomeTypes), escape(row.annualincome), escape(row.activeincome),
+        escape(row.passiveincome), escape(row.totalnetworth), escape(row.cashflowstatus),
+        escape(row.assetrealestate), escape(row.assetequity), escape(row.assetalternatives),
+        escape(row.assetfixedincomeandcash), escape(row.status),
+        escape(row.profilecomplete ? 'Yes' : 'No'), escape(row.submittedat),
+        escape(row.registeredat || '')
       ];
       csvRows.push(csvRow.join(','));
     });
@@ -1552,12 +1414,12 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, (re
     res.send(csvContent);
     
   } catch (error) {
+    console.error('CSV export error:', error);
     res.status(500).json({ success: false, message: 'Error generating CSV export' });
   }
 });
 
 // ============ ERROR HANDLING ============
-
 app.use((req, res) => {
   res.status(404).json({ success: false, message: `Route ${req.originalUrl} not found` });
 });
@@ -1578,23 +1440,33 @@ app.use((err, req, res, next) => {
 
 // ============ START SERVER ============
 const PORT = process.env.PORT || 8000;
-const server = app.listen(PORT, () => {
-  console.log(`🚀 Server running on port ${PORT}`);
-  console.log(`🔒 Environment: ${process.env.NODE_ENV || 'development'}`);
-  createDefaultAdmin();
-});
 
-process.on('SIGTERM', () => {
-  console.log('SIGTERM signal received: closing HTTP server');
-  server.close(() => {
-    db.close();
-    console.log('SQLite connection closed');
-    process.exit(0);
-  });
-});
+async function startServer() {
+  try {
+    await initializeDatabase();
+    
+    const server = app.listen(PORT, () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+      console.log(`🔒 Environment: ${process.env.NODE_ENV || 'development'}`);
+      createDefaultAdmin();
+    });
+
+    process.on('SIGTERM', () => {
+      console.log('SIGTERM signal received: closing HTTP server');
+      server.close(() => {
+        pool.end();
+        console.log('PostgreSQL connection closed');
+        process.exit(0);
+      });
+    });
+  } catch (error) {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  }
+}
 
 // ============ CREATE DEFAULT ADMIN ============
-function createDefaultAdmin() {
+async function createDefaultAdmin() {
   try {
     const adminEmail = process.env.DEFAULT_ADMIN_EMAIL;
     const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD;
@@ -1604,14 +1476,19 @@ function createDefaultAdmin() {
       return;
     }
 
-    const existing = stmts.findUserByEmail.get(adminEmail.toLowerCase());
-    if (existing) return;
+    const existing = await pool.query('SELECT * FROM users WHERE email = $1', [adminEmail.toLowerCase()]);
+    if (existing.rows.length > 0) return;
 
-    bcrypt.hash(adminPassword, 12).then((hashedPassword) => {
-      stmts.insertUser.run(randomUUID(), 'Super Admin', adminEmail.toLowerCase(), hashedPassword, 'admin');
+    bcrypt.hash(adminPassword, 12).then(async (hashedPassword) => {
+      await pool.query(
+        'INSERT INTO users (id, name, email, password, role) VALUES ($1, $2, $3, $4, $5)',
+        [randomUUID(), 'Super Admin', adminEmail.toLowerCase(), hashedPassword, 'admin']
+      );
       console.log('✅ Default admin created from .env credentials');
     });
   } catch (error) {
     console.error('Error creating default admin:', error);
   }
 }
+
+startServer();
