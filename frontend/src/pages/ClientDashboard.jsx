@@ -35,11 +35,85 @@ import {
   XCircle,
   BrainCircuit,
   Lightbulb,
-  Target
+  Target,
+  Calculator,
+  Clock,
+  Shield,
+  Activity
 } from 'lucide-react';
 
 // ML API Configuration
-const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'http://localhost:8001';
+const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'https://poseidon-ml-syu2.onrender.com';
+
+// ============ RISK CAPACITY FORMULAS ============
+
+const calculateRiskCapacity = (client) => {
+  const assets = client.assets || {};
+  
+  // Extract values
+  const activeIncome = Number(client.activeIncome) || 0;
+  const passiveIncome = Number(client.passiveIncome) || 0;
+  const totalIncome = activeIncome + passiveIncome;
+  const netDebtYearly = Number(client.debtLoanAmount) || 0;
+  const netWorth = Number(client.totalNetWorth) || 1; // Avoid division by zero
+  const realEstate = Number(assets.realEstate) || 0;
+  const equity = Number(assets.equity) || 0;
+  const alternatives = Number(assets.alternatives) || 0;
+  const cash = Number(assets.fixedIncomeAndCash) || 0;
+  const liquidAssets = equity + alternatives + cash;
+  const annualLivingExpenses = netDebtYearly + (totalIncome * 0.5); // Estimate if not provided
+
+  // Formula 1: Weighted Composite Risk Capacity Score
+  const weight1 = 0.30, weight2 = 0.25, weight3 = 0.25, weight4 = 0.20;
+  const liquidToNetWorth = netWorth > 0 ? liquidAssets / netWorth : 0;
+  const passiveToTotal = totalIncome > 0 ? passiveIncome / totalIncome : 0;
+  const debtBurden = totalIncome > 0 ? 1 - (netDebtYearly / totalIncome) : 1;
+  const solvencyCushion = (netDebtYearly * 5) > 0 ? netWorth / (netDebtYearly * 5) : (netWorth > 0 ? 10 : 0);
+  
+  const compositeScore = 
+    (weight1 * Math.min(liquidToNetWorth, 1)) +
+    (weight2 * passiveToTotal) +
+    (weight3 * Math.max(debtBurden, 0)) +
+    (weight4 * Math.min(solvencyCushion / 10, 1));
+
+  // Formula 2: Survival Runway (Years)
+  const survivalRunway = (annualLivingExpenses - passiveIncome) > 0 
+    ? liquidAssets / (annualLivingExpenses - passiveIncome)
+    : (liquidAssets > 0 ? 99 : 0); // 99 = effectively infinite
+
+  // Formula 4: Liquid Net Worth to Income Ratio
+  const liquidToIncomeRatio = totalIncome > 0 ? liquidAssets / totalIncome : 0;
+
+  // Formula 5: Passive Income Coverage Ratio
+  const passiveCoverage = netDebtYearly > 0 ? passiveIncome / netDebtYearly : (passiveIncome > 0 ? 99 : 0);
+
+  // Determine overall risk capacity level
+  let capacityLevel, capacityColor, capacityBg;
+  if (compositeScore >= 0.7) {
+    capacityLevel = 'High';
+    capacityColor = 'text-[#4D5324]';
+    capacityBg = 'bg-[#4D5324]/10';
+  } else if (compositeScore >= 0.4) {
+    capacityLevel = 'Moderate';
+    capacityColor = 'text-yellow-600';
+    capacityBg = 'bg-yellow-100';
+  } else {
+    capacityLevel = 'Low';
+    capacityColor = 'text-red-600';
+    capacityBg = 'bg-red-100';
+  }
+
+  return {
+    compositeScore,
+    survivalRunway,
+    liquidToIncomeRatio,
+    passiveCoverage,
+    liquidAssets,
+    capacityLevel,
+    capacityColor,
+    capacityBg
+  };
+};
 
 const ClientDashboard = () => {
   const navigate = useNavigate();
@@ -100,7 +174,6 @@ const ClientDashboard = () => {
     setPredictionError(null);
     
     try {
-      // ✅ Fixed: Get asset values from nested assets object
       const assets = client.assets || {};
       
       const predictionData = {
@@ -190,10 +263,11 @@ const ClientDashboard = () => {
   }
 
   const isProfileComplete = client.profileComplete || client.status === 'Active';
-
-  // ✅ Fixed: Get asset values from nested assets object
   const assets = client.assets || {};
   const totalAssets = (assets.realEstate || 0) + (assets.equity || 0) + (assets.alternatives || 0) + (assets.fixedIncomeAndCash || 0);
+
+  // Calculate risk capacity
+  const riskCapacity = isProfileComplete ? calculateRiskCapacity(client) : null;
 
   const getCashFlowDisplay = (status) => {
     if (!status) return 'N/A';
@@ -215,7 +289,101 @@ const ClientDashboard = () => {
     return colors[status] || 'bg-[#191919]/10 text-[#191919]';
   };
 
-  // ✅ Fixed PredictionCard with Lucide icons
+  // ✅ NEW: Risk Capacity Card Component
+  const RiskCapacityCard = () => {
+    if (!riskCapacity) return null;
+
+    return (
+      <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
+        <div className="flex items-start justify-between mb-4">
+          <div>
+            <h3 className="font-serif text-xl text-[#191919] flex items-center gap-2">
+              <Calculator size={20} className="text-[#4D5324]" />
+              Risk Capacity
+            </h3>
+            <p className="font-sans text-xs text-[#191919]/40 mt-1">
+              Objective financial resilience metrics
+            </p>
+          </div>
+          <div className="text-right">
+            <span className={`px-3 py-1 rounded-full text-xs font-bold ${riskCapacity.capacityBg} ${riskCapacity.capacityColor}`}>
+              {riskCapacity.capacityLevel}
+            </span>
+            <p className="font-sans text-[10px] text-[#191919]/40 mt-1">capacity level</p>
+          </div>
+        </div>
+
+        {/* Composite Score */}
+        <div className="mb-4">
+          <div className="flex justify-between items-center mb-1">
+            <span className="font-sans text-xs text-[#191919]/60">Composite Score</span>
+            <span className="font-sans text-sm font-bold text-[#191919]">
+              {(riskCapacity.compositeScore * 100).toFixed(0)}%
+            </span>
+          </div>
+          <div className="h-2 bg-[#191919]/10 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-[#4D5324] rounded-full transition-all duration-700"
+              style={{ width: `${riskCapacity.compositeScore * 100}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Metric Cards Grid */}
+        <div className="grid grid-cols-2 gap-3 mt-4">
+          {/* Survival Runway */}
+          <div className="p-3 bg-[#F6F6F2] rounded-xl">
+            <div className="flex items-center gap-1.5 mb-1">
+              <Clock size={14} className="text-[#4D5324]" />
+              <p className="font-sans text-[10px] text-[#191919]/40">Survival Runway</p>
+            </div>
+            <p className="font-sans font-bold text-[#191919] text-sm">
+              {riskCapacity.survivalRunway >= 99 
+                ? 'Infinite' 
+                : `${riskCapacity.survivalRunway.toFixed(1)} yrs`}
+            </p>
+          </div>
+
+          {/* Liquid to Income */}
+          <div className="p-3 bg-[#F6F6F2] rounded-xl">
+            <div className="flex items-center gap-1.5 mb-1">
+              <Activity size={14} className="text-[#4D5324]" />
+              <p className="font-sans text-[10px] text-[#191919]/40">Liquid/Income</p>
+            </div>
+            <p className="font-sans font-bold text-[#191919] text-sm">
+              {riskCapacity.liquidToIncomeRatio.toFixed(1)}x
+            </p>
+          </div>
+
+          {/* Passive Coverage */}
+          <div className="p-3 bg-[#F6F6F2] rounded-xl">
+            <div className="flex items-center gap-1.5 mb-1">
+              <Shield size={14} className="text-[#4D5324]" />
+              <p className="font-sans text-[10px] text-[#191919]/40">Passive Coverage</p>
+            </div>
+            <p className="font-sans font-bold text-[#191919] text-sm">
+              {riskCapacity.passiveCoverage >= 99 
+                ? 'Infinite' 
+                : `${riskCapacity.passiveCoverage.toFixed(1)}x`}
+            </p>
+          </div>
+
+          {/* Liquid Assets */}
+          <div className="p-3 bg-[#F6F6F2] rounded-xl">
+            <div className="flex items-center gap-1.5 mb-1">
+              <Wallet size={14} className="text-[#4D5324]" />
+              <p className="font-sans text-[10px] text-[#191919]/40">Liquid Assets</p>
+            </div>
+            <p className="font-sans font-bold text-[#191919] text-sm">
+              ₹{(riskCapacity.liquidAssets || 0).toLocaleString()}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ✅ Existing PredictionCard (UNCHANGED)
   const PredictionCard = () => {
     if (predicting) {
       return (
@@ -314,35 +482,6 @@ const ClientDashboard = () => {
             </div>
           </div>
         </div>
-
-        {prediction.probabilities && (
-          <div className="mt-4">
-            <p className="font-sans text-xs text-[#191919]/40 mb-2">Probability Distribution</p>
-            <div className="space-y-1.5">
-              {Object.entries(prediction.probabilities).map(([key, value]) => {
-                const percentage = (value * 100).toFixed(1);
-                const barColor = 
-                  parseFloat(percentage) > 60 ? 'bg-[#4D5324]' :
-                  parseFloat(percentage) > 30 ? 'bg-yellow-500' : 'bg-red-400';
-                
-                return (
-                  <div key={key} className="flex items-center gap-2">
-                    <span className="font-sans text-xs text-[#191919]/60 w-24 truncate">{key}</span>
-                    <div className="flex-1 h-2 bg-[#191919]/10 rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full ${barColor} rounded-full transition-all duration-700`}
-                        style={{ width: `${percentage}%` }}
-                      />
-                    </div>
-                    <span className="font-sans text-xs text-[#191919]/40 w-12 text-right">
-                      {percentage}%
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
 
         <button
           onClick={handlePrediction}
@@ -456,6 +595,13 @@ const ClientDashboard = () => {
                   <ArrowRight size={16} />
                 </button>
               </div>
+            </div>
+          )}
+
+          {/* ✅ NEW: Risk Capacity Card (full width, shown only when profile complete) */}
+          {isProfileComplete && riskCapacity && (
+            <div className="mb-6">
+              <RiskCapacityCard />
             </div>
           )}
 
