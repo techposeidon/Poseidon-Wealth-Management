@@ -377,6 +377,20 @@ function clientRowToAdminDTO(row) {
     submittedAt: row.submittedat,
     registeredAt: row.registeredat,
     hasPassword: !!row.password,
+    // ✅ Added: Full financial data for Risk Capacity calculations
+    debtLoanAmount: row.debtloanamount,
+    investmentAmount: row.investmentamount,
+    incomeTypes: row.incometypes ? JSON.parse(row.incometypes) : [],
+    annualIncome: row.annualincome,
+    activeIncome: row.activeincome,
+    passiveIncome: row.passiveincome,
+    totalNetWorth: row.totalnetworth,
+    assets: {
+      realEstate: row.assetrealestate || 0,
+      equity: row.assetequity || 0,
+      alternatives: row.assetalternatives || 0,
+      fixedIncomeAndCash: row.assetfixedincomeandcash || 0,
+    },
   };
 }
 
