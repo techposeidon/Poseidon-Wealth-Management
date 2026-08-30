@@ -16,77 +16,248 @@ import {
   Loader2,
   Home,
   Calendar,
-  ChevronRight
+  Building2,
+  Briefcase,
+  FileText,
+  Hash,
+  BadgeCheck,
+  ChevronDown
 } from 'lucide-react';
+
+// Industry and Sub-Industry data
+const industries = {
+  'Automotive & Mobility': [
+    'Auto Parts & Components', 'Automotive Retail', 'Autonomous Vehicles',
+    'Electric Vehicles', 'Mobility Services', 'Vehicle Manufacturing'
+  ],
+  'Construction & Infrastructure': [
+    'Building Materials', 'Commercial Construction', 'Contech',
+    'Infrastructure', 'Residential Construction'
+  ],
+  'Consumer Goods & CPG': [
+    'Apparel & Footwear', 'Consumer Electronics', 'Household Products',
+    'Personal Care & Beauty'
+  ],
+  'Education': [
+    'Edtech', 'Higher Education', 'K-12 Education', 'Vocational & Skills Training'
+  ],
+  'Energy & Utilities': [
+    'Energy Storage & Cleantech', 'Nuclear Energy', 'Oil & Gas',
+    'Renewable Energy', 'Utilities'
+  ],
+  'Financial Services': [
+    'Asset & Wealth Management', 'Banking', 'Capital Markets',
+    'Fintech', 'Insurance', 'Payments Infrastructure'
+  ],
+  'Food, Beverage & Agriculture': [
+    'Agriculture-Agtech', 'Beverage', 'Food Processing-CPG Food',
+    'Foodtech', 'Livestock & Animal Husbandry', 'Restaurants-Food Service'
+  ],
+  'Government & Public Sector': [
+    'Civic Tech-Govtech', 'Defense & Military', 'Public Administration',
+    'Public Safety Tech'
+  ],
+  'Healthcare & Life Sciences': [
+    'Biotechnology', 'Digital Health-Healthtech', 'Health Insurance-Payers',
+    'Healthcare IT & Services', 'Healthcare Providers', 'Medical Devices',
+    'Pharmaceuticals'
+  ],
+  'Manufacturing & Industrials': [
+    'Aerospace & Defense', 'Chemicals & Materials', 'Electronics Manufacturing',
+    'Industrial IoT-Industry 4.0', 'Industrial Machinery & Equipment',
+    'Metals & Mining', 'Textiles Manufacturing'
+  ],
+  'Media, Entertainment & Gaming': [
+    'Adtech-Marketing Tech', 'Film & Television', 'Gaming',
+    'Music Industry', 'Publishing', 'Streaming Services'
+  ],
+  'Nonprofit & Social Sector': [
+    'Charitable Organizations', 'Foundations', 'NGOs-International Development',
+    'Social Enterprises'
+  ],
+  'Professional & Business Services': [
+    'Accounting & Tax', 'Consulting', 'HR Tech',
+    'Legal Services-Legaltech', 'Marketing & Advertising Agencies'
+  ],
+  'Real Estate': [
+    'Commercial', 'Proptech', 'REITs', 'Residential'
+  ],
+  'Retail & E-Commerce': [
+    'E-Commerce', 'Fashion & Apparel Retail', 'Retail Tech', 'Traditional Retail'
+  ],
+  'Technology & IT': [
+    'AI & Machine Learning', 'Cloud Computing', 'Cybersecurity',
+    'Hardware', 'IT Services & Consulting', 'Internet & Digital Platforms', 'Software'
+  ],
+  'Telecommunications': [
+    '5G-Network Infrastructure', 'Broadband-ISPs', 'Satellite Communications',
+    'Telecom Equipment', 'Wireless Carriers'
+  ],
+  'Transportation & Logistics': [
+    'Aviation', 'Freight & Logistics', 'Maritime & Shipping',
+    'Rail Transportation', 'Supply Chain Tech'
+  ],
+  'Travel & Hospitality': [
+    'Cruise Lines', 'Hotels & Accommodations', 'Tourism & Attractions', 'Traveltech'
+  ]
+};
+
+const serviceTypes = ['Private Equity', 'Strategy & Consulting', 'M&A'];
 
 const TryNowPage = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [formData, setFormData] = useState({
+  const [activeTab, setActiveTab] = useState('retail');
+  
+  // Retail form
+  const [retailForm, setRetailForm] = useState({
     name: '',
     email: '',
     phone: '',
     preferredContactTime: '',
   });
 
-  const handleChange = (e) => {
+  // Corporate form
+  const [corporateForm, setCorporateForm] = useState({
+    companyName: '',
+    officialMail: '',
+    officialNumber: '',
+    ceoName: '',
+    duns: '',
+    tan: '',
+    cin: '',
+    industry: '',
+    subIndustry: '',
+    serviceType: ''
+  });
+
+  const handleRetailChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    setRetailForm(prev => ({ ...prev, [name]: value }));
   };
 
-  const validateForm = () => {
-    if (!formData.name || !formData.name.trim()) {
+  const handleCorporateChange = (e) => {
+    const { name, value } = e.target;
+    setCorporateForm(prev => {
+      const updated = { ...prev, [name]: value };
+      if (name === 'industry') {
+        updated.subIndustry = '';
+      }
+      return updated;
+    });
+  };
+
+  const validateRetailForm = () => {
+    if (!retailForm.name || !retailForm.name.trim()) {
       toast.error('Please enter your full name');
       return false;
     }
-
     const emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/;
-    if (!emailRegex.test(formData.email)) {
+    if (!emailRegex.test(retailForm.email)) {
       toast.error('Please enter a valid email address');
       return false;
     }
-
     const phoneRegex = /^[0-9]{10}$/;
-    if (!phoneRegex.test(formData.phone)) {
+    if (!phoneRegex.test(retailForm.phone)) {
       toast.error('Please enter a valid 10-digit phone number');
       return false;
     }
+    return true;
+  };
 
+  const validateCorporateForm = () => {
+    if (!corporateForm.companyName || !corporateForm.companyName.trim()) {
+      toast.error('Please enter company name');
+      return false;
+    }
+    const emailRegex = /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/;
+    if (!emailRegex.test(corporateForm.officialMail)) {
+      toast.error('Please enter a valid official mail id');
+      return false;
+    }
+    const phoneRegex = /^[0-9]{10}$/;
+    if (!phoneRegex.test(corporateForm.officialNumber)) {
+      toast.error('Please enter a valid 10-digit official number');
+      return false;
+    }
+    if (!corporateForm.ceoName || !corporateForm.ceoName.trim()) {
+      toast.error('Please enter CEO name');
+      return false;
+    }
+    // Either DUNS or CIN is required
+    if (!corporateForm.duns && !corporateForm.cin) {
+      toast.error('Please provide either DUNS or CIN');
+      return false;
+    }
+    if (!corporateForm.industry) {
+      toast.error('Please select industry');
+      return false;
+    }
+    if (!corporateForm.subIndustry) {
+      toast.error('Please select sub-industry');
+      return false;
+    }
+    if (!corporateForm.serviceType) {
+      toast.error('Please select type of service');
+      return false;
+    }
     return true;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    if (!validateForm()) return;
-    
-    setLoading(true);
-    
-    try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-      const response = await axios.post(`${API_URL}/api/leads/submit`, formData);
+    if (activeTab === 'retail') {
+      if (!validateRetailForm()) return;
       
-      if (response.data.success) {
-        setSubmitted(true);
-        toast.success('✅ Thank you! We will contact you shortly to schedule a consultation.');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+      setLoading(true);
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+        const response = await axios.post(`${API_URL}/api/leads/submit`, retailForm);
+        
+        if (response.data.success) {
+          setSubmitted(true);
+          toast.success('✅ Thank you! We will contact you shortly to schedule a consultation.');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } catch (error) {
+        console.error('Submission error:', error);
+        if (error.response?.data?.alreadySubmitted) {
+          toast.error('You have already submitted your details. Our team will contact you shortly.');
+          setSubmitted(true);
+        } else if (error.response?.data?.message) {
+          toast.error(error.response.data.message);
+        } else {
+          toast.error('Failed to submit form. Please try again.');
+        }
+      } finally {
+        setLoading(false);
       }
-    } catch (error) {
-      console.error('Submission error:', error);
-      if (error.response?.data?.alreadySubmitted) {
-        toast.error('You have already submitted your details. Our team will contact you shortly.');
-        setSubmitted(true);
-      } else if (error.response?.data?.message) {
-        toast.error(error.response.data.message);
-      } else {
-        toast.error('Failed to submit form. Please try again.');
+    } else {
+      // Corporate
+      if (!validateCorporateForm()) return;
+      
+      setLoading(true);
+      try {
+        const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+        const response = await axios.post(`${API_URL}/api/leads/submit-corporate`, corporateForm);
+        
+        if (response.data.success) {
+          setSubmitted(true);
+          toast.success('✅ Thank you! We will contact you shortly.');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } catch (error) {
+        console.error('Submission error:', error);
+        if (error.response?.data?.message) {
+          toast.error(error.response.data.message);
+        } else {
+          toast.error('Failed to submit form. Please try again.');
+        }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -173,104 +344,329 @@ const TryNowPage = () => {
               <p className="font-sans text-[#191919]/60 mt-2">
                 Share your contact details and our experts will reach out to you
               </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#4D5324]/5 border border-[#4D5324]/10 rounded-full font-sans text-[10px] font-semibold text-[#4D5324] uppercase tracking-wider">
-                  📋 Confidential
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#4D5324]/5 border border-[#4D5324]/10 rounded-full font-sans text-[10px] font-semibold text-[#4D5324] uppercase tracking-wider">
-                  🔒 Encrypted
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#4D5324]/5 border border-[#4D5324]/10 rounded-full font-sans text-[10px] font-semibold text-[#4D5324] uppercase tracking-wider">
-                  ⏱️ 24-48 hrs response
-                </span>
+              
+              {/* Toggle */}
+              <div className="flex justify-center mt-6">
+                <div className="bg-[#F6F6F2] rounded-full p-1.5 flex gap-2 border border-[#191919]/10">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('retail')}
+                    className={`px-6 py-2.5 rounded-full font-sans font-semibold text-sm transition-all ${
+                      activeTab === 'retail'
+                        ? 'bg-[#4D5324] text-white shadow-lg'
+                        : 'text-[#191919]/60 hover:text-[#191919]'
+                    }`}
+                  >
+                    Retail
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('corporate')}
+                    className={`px-6 py-2.5 rounded-full font-sans font-semibold text-sm transition-all ${
+                      activeTab === 'corporate'
+                        ? 'bg-[#4D5324] text-white shadow-lg'
+                        : 'text-[#191919]/60 hover:text-[#191919]'
+                    }`}
+                  >
+                    Corporate
+                  </button>
+                </div>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Name */}
-              <div>
-                <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
-                  Full Name *
-                </label>
-                <div className="relative">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                  <input
-                    type="text"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleChange}
-                    className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
-                    placeholder="Enter your full name"
-                    required
-                  />
-                </div>
-              </div>
+              {/* ============ RETAIL FORM ============ */}
+              {activeTab === 'retail' && (
+                <>
+                  {/* Name */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Full Name *
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="text"
+                        name="name"
+                        value={retailForm.name}
+                        onChange={handleRetailChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="Enter your full name"
+                        required
+                      />
+                    </div>
+                  </div>
 
-              {/* Email */}
-              <div>
-                <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
-                  Email Address *
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
-                    placeholder="your@email.com"
-                    required
-                  />
-                </div>
-              </div>
+                  {/* Email */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Email Address *
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="email"
+                        name="email"
+                        value={retailForm.email}
+                        onChange={handleRetailChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="your@email.com"
+                        required
+                      />
+                    </div>
+                  </div>
 
-              {/* Phone */}
-              <div>
-                <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
-                  Phone Number *
-                </label>
-                <div className="relative">
-                  <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                  <input
-                    type="tel"
-                    name="phone"
-                    value={formData.phone}
-                    onChange={handleChange}
-                    className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
-                    placeholder="9876543210"
-                    maxLength="10"
-                    required
-                  />
-                </div>
-                <p className="font-sans text-xs text-[#191919]/40 mt-1 flex items-center gap-1">
-                  <Lock size={10} />
-                  We'll never share your phone number
-                </p>
-              </div>
+                  {/* Phone */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Phone Number *
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="tel"
+                        name="phone"
+                        value={retailForm.phone}
+                        onChange={handleRetailChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="9876543210"
+                        maxLength="10"
+                        required
+                      />
+                    </div>
+                  </div>
 
-              {/* Preferred Contact Time */}
-              <div>
-                <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
-                  Preferred Contact Time
-                  <span className="font-sans text-[#191919]/40 font-normal ml-1">(Optional)</span>
-                </label>
-                <div className="relative">
-                  <Clock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                  <input
-                    type="text"
-                    name="preferredContactTime"
-                    value={formData.preferredContactTime}
-                    onChange={handleChange}
-                    className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
-                    placeholder="e.g., Weekday evenings, Weekend mornings, 2-4 PM IST"
-                  />
-                </div>
-                <p className="font-sans text-xs text-[#191919]/40 mt-1 flex items-center gap-1">
-                  <Calendar size={10} />
-                  We'll try to contact you at your preferred time
-                </p>
-              </div>
+                  {/* Preferred Contact Time */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Preferred Contact Time
+                      <span className="font-sans text-[#191919]/40 font-normal ml-1">(Optional)</span>
+                    </label>
+                    <div className="relative">
+                      <Clock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="text"
+                        name="preferredContactTime"
+                        value={retailForm.preferredContactTime}
+                        onChange={handleRetailChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="e.g., Weekday evenings, Weekend mornings, 2-4 PM IST"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* ============ CORPORATE FORM ============ */}
+              {activeTab === 'corporate' && (
+                <>
+                  {/* Company Name */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Name of Company *
+                    </label>
+                    <div className="relative">
+                      <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="text"
+                        name="companyName"
+                        value={corporateForm.companyName}
+                        onChange={handleCorporateChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="Enter company name"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* Official Mail */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Official Mail Id *
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="email"
+                        name="officialMail"
+                        value={corporateForm.officialMail}
+                        onChange={handleCorporateChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="official@company.com"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* Official Number */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Official Number *
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="tel"
+                        name="officialNumber"
+                        value={corporateForm.officialNumber}
+                        onChange={handleCorporateChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="9876543210"
+                        maxLength="10"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* CEO Name */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Name of CEO *
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="text"
+                        name="ceoName"
+                        value={corporateForm.ceoName}
+                        onChange={handleCorporateChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="Enter CEO name"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {/* DUNS */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      DUNS (If Applicable)
+                    </label>
+                    <div className="relative">
+                      <Hash className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="text"
+                        name="duns"
+                        value={corporateForm.duns}
+                        onChange={handleCorporateChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="Enter DUNS number"
+                      />
+                    </div>
+                  </div>
+
+                  {/* TAN */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      TAN (If Applicable)
+                    </label>
+                    <div className="relative">
+                      <FileText className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="text"
+                        name="tan"
+                        value={corporateForm.tan}
+                        onChange={handleCorporateChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="Enter TAN"
+                      />
+                    </div>
+                  </div>
+
+                  {/* CIN */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Company Identification Number (CIN)
+                    </label>
+                    <div className="relative">
+                      <BadgeCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <input
+                        type="text"
+                        name="cin"
+                        value={corporateForm.cin}
+                        onChange={handleCorporateChange}
+                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] placeholder:text-[#191919]/40 transition-all"
+                        placeholder="Enter CIN"
+                      />
+                    </div>
+                    <p className="font-sans text-xs text-[#191919]/40 mt-1">
+                      * Either DUNS or CIN is required
+                    </p>
+                  </div>
+
+                  {/* Industry */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Industry *
+                    </label>
+                    <div className="relative">
+                      <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <select
+                        name="industry"
+                        value={corporateForm.industry}
+                        onChange={handleCorporateChange}
+                        required
+                        className="w-full pl-11 pr-10 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] appearance-none transition-all"
+                      >
+                        <option value="">Select Industry *</option>
+                        {Object.keys(industries).map(ind => (
+                          <option key={ind} value={ind}>{ind}</option>
+                        ))}
+                      </select>
+                      <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40 pointer-events-none" />
+                    </div>
+                  </div>
+
+                  {/* Sub-Industry */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Sub-Industry *
+                    </label>
+                    <div className="relative">
+                      <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <select
+                        name="subIndustry"
+                        value={corporateForm.subIndustry}
+                        onChange={handleCorporateChange}
+                        required
+                        disabled={!corporateForm.industry}
+                        className="w-full pl-11 pr-10 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] appearance-none transition-all disabled:bg-gray-100 disabled:text-gray-400"
+                      >
+                        <option value="">
+                          {corporateForm.industry ? 'Select Sub-Industry *' : 'Select Industry First *'}
+                        </option>
+                        {corporateForm.industry && industries[corporateForm.industry]?.map(sub => (
+                          <option key={sub} value={sub}>{sub}</option>
+                        ))}
+                      </select>
+                      <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40 pointer-events-none" />
+                    </div>
+                  </div>
+
+                  {/* Type of Service */}
+                  <div>
+                    <label className="block font-sans font-semibold text-[#191919] text-sm mb-2">
+                      Type of Service *
+                    </label>
+                    <div className="relative">
+                      <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                      <select
+                        name="serviceType"
+                        value={corporateForm.serviceType}
+                        onChange={handleCorporateChange}
+                        required
+                        className="w-full pl-11 pr-10 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl focus:ring-2 focus:ring-[#4D5324] focus:border-transparent font-sans text-[#191919] appearance-none transition-all"
+                      >
+                        <option value="">Type of Service *</option>
+                        {serviceTypes.map(service => (
+                          <option key={service} value={service}>{service}</option>
+                        ))}
+                      </select>
+                      <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40 pointer-events-none" />
+                    </div>
+                  </div>
+                </>
+              )}
 
               {/* Privacy & Submit */}
               <div className="bg-[#4D5324]/5 border border-[#4D5324]/10 rounded-xl p-4">
@@ -302,7 +698,7 @@ const TryNowPage = () => {
                     </>
                   ) : (
                     <>
-                      Get Started
+                      {activeTab === 'retail' ? 'Get Started' : 'Submit Corporate Inquiry'}
                       <ArrowRight size={18} />
                     </>
                   )}

@@ -864,6 +864,117 @@ app.post('/api/leads/submit', async (req, res) => {
   }
 });
 
+// ============ CORPORATE LEAD SUBMISSION ============
+app.post('/api/leads/submit-corporate', async (req, res) => {
+  try {
+    const {
+      companyName,
+      officialMail,
+      officialNumber,
+      ceoName,
+      duns,
+      tan,
+      cin,
+      industry,
+      subIndustry,
+      serviceType
+    } = req.body;
+
+    // Validation
+    if (!companyName || !companyName.trim()) {
+      return res.status(400).json({ success: false, message: 'Company name is required' });
+    }
+    if (!officialMail || !officialMail.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid official mail id' });
+    }
+    if (!officialNumber || !officialNumber.match(/^[0-9]{10}$/)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit official number' });
+    }
+    if (!ceoName || !ceoName.trim()) {
+      return res.status(400).json({ success: false, message: 'CEO name is required' });
+    }
+    // Either DUNS or CIN is required
+    if (!duns && !cin) {
+      return res.status(400).json({ success: false, message: 'Please provide either DUNS or CIN' });
+    }
+    if (!industry) {
+      return res.status(400).json({ success: false, message: 'Industry is required' });
+    }
+    if (!subIndustry) {
+      return res.status(400).json({ success: false, message: 'Sub-Industry is required' });
+    }
+    if (!serviceType) {
+      return res.status(400).json({ success: false, message: 'Type of service is required' });
+    }
+
+    const normalizedEmail = officialMail.toLowerCase();
+    const normalizedPhone = officialNumber;
+
+    // Check for duplicate submission
+    const existing = await pool.query(
+      'SELECT * FROM clients WHERE email = $1 OR phone = $2 LIMIT 1',
+      [normalizedEmail, normalizedPhone]
+    );
+    
+    if (existing.rows.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'You have already submitted your details. Our team will contact you shortly.',
+        alreadySubmitted: true
+      });
+    }
+
+    const id = randomUUID();
+
+    // Insert as a corporate lead into clients table
+    await pool.query(
+      `INSERT INTO clients (
+        id, name, email, phone, preferredContactTime, 
+        clientType, notes, ipAddress, userAgent
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        id,
+        companyName.trim(),
+        normalizedEmail,
+        normalizedPhone,
+        null,
+        'Corporate',
+        JSON.stringify({
+          ceoName: ceoName.trim(),
+          duns: duns || null,
+          tan: tan || null,
+          cin: cin || null,
+          industry,
+          subIndustry,
+          serviceType,
+          submittedVia: 'corporate-contact-form'
+        }),
+        req.ip,
+        req.headers['user-agent'] || null
+      ]
+    );
+
+    const savedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [id]);
+    const saved = savedResult.rows[0];
+
+    logActivity(null, 'CORPORATE_LEAD_SUBMITTED', {
+      clientId: saved.id,
+      companyName: companyName,
+      industry,
+      serviceType
+    }, req);
+
+    res.status(201).json({
+      success: true,
+      message: 'Thank you! We will contact you shortly to discuss your corporate advisory needs.',
+      data: { id, submittedAt: saved.submittedat }
+    });
+  } catch (error) {
+    console.error('Corporate lead submission error:', error);
+    res.status(500).json({ success: false, message: 'Server error. Please try again later.' });
+  }
+});
+
 // ============ ADMIN APPROVE LEAD ============
 app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
