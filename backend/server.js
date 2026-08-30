@@ -291,8 +291,8 @@ async function initializeDatabase() {
         numberOfEmployees INTEGER DEFAULT 0,
         yearsInOperation INTEGER DEFAULT 0,
         companyAddress TEXT,
-        website TEXT
-        corporateFinancialData TEXT DEFAULT '{}'
+        website TEXT,
+        corporatefinancialdata TEXT DEFAULT '{}'
       )
     `);
 
@@ -1385,7 +1385,7 @@ app.put('/api/client-auth/corporate-profile/complete', verifyClientToken, async 
     await pool.query(
       `UPDATE clients SET 
         companyPAN = $1, cinNumber = $2, companyAddress = $3, website = $4,
-        corporateFinancialData = $5,
+        corporatefinancialdata = $5,
         profileComplete = 1, status = 'Active'
       WHERE id = $6`,
       [
