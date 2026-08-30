@@ -219,6 +219,11 @@ export const updateClientProfile = async (profileData) => {
   return response.data;
 };
 
+export const completeCorporateProfile = async (profileData) => {
+  const response = await api.put('/client-auth/corporate-profile/complete', profileData);
+  return response.data;
+};
+
 // ============ CSV EXPORT ============
 export const exportClientsCSV = async () => {
   const response = await api.get('/clients/export/csv', {

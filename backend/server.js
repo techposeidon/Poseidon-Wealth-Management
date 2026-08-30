@@ -80,6 +80,7 @@ app.use('/api/auth/forgot-password', forgotPasswordLimiter);
 app.use('/api/client-auth/login', clientAuthLimiter);
 app.use('/api/client-auth/register', clientAuthLimiter);
 app.use('/api/leads/submit', submitLimiter);
+app.use('/api/leads/submit-corporate', submitLimiter);
 app.use(limiter);
 
 app.use(morgan(morganFormat, { stream: accessLogStream }));
@@ -280,7 +281,18 @@ async function initializeDatabase() {
         occupation TEXT,
         activeIncome REAL DEFAULT 0,
         passiveIncome REAL DEFAULT 0,
-        cashFlowStatus TEXT
+        cashFlowStatus TEXT,
+        companyPAN TEXT,
+        cinNumber TEXT,
+        annualRevenue REAL DEFAULT 0,
+        ebitda REAL DEFAULT 0,
+        totalAssets REAL DEFAULT 0,
+        totalDebt REAL DEFAULT 0,
+        numberOfEmployees INTEGER DEFAULT 0,
+        yearsInOperation INTEGER DEFAULT 0,
+        companyAddress TEXT,
+        website TEXT
+        corporateFinancialData TEXT DEFAULT '{}'
       )
     `);
 
@@ -351,6 +363,18 @@ function clientRowToDTO(row) {
     submittedAt: row.submittedat,
     registeredAt: row.registeredat,
     hasPassword: !!row.password,
+    // Corporate fields
+    companyPAN: row.companypan ? decrypt(row.companypan) : null,
+    cinNumber: row.cinnumber,
+    annualRevenue: row.annualrevenue || 0,
+    ebitda: row.ebitda || 0,
+    totalAssets: row.totalassets || 0,
+    totalDebt: row.totaldebt || 0,
+    numberOfEmployees: row.numberofemployees || 0,
+    yearsInOperation: row.yearsinoperation || 0,
+    companyAddress: row.companyaddress,
+    website: row.website,
+    corporateFinancialData: row.corporatefinancialdata ? JSON.parse(row.corporatefinancialdata) : {},
   };
 }
 
@@ -358,6 +382,7 @@ function clientRowToAdminDTO(row) {
   if (!row) return null;
   const pan = row.pancardnumber ? decrypt(row.pancardnumber) : null;
   const aadhar = row.aadharnumber ? decrypt(row.aadharnumber) : null;
+  const companyPAN = row.companypan ? decrypt(row.companypan) : null;
   return {
     id: row.id,
     name: row.name,
@@ -377,7 +402,6 @@ function clientRowToAdminDTO(row) {
     submittedAt: row.submittedat,
     registeredAt: row.registeredat,
     hasPassword: !!row.password,
-    // ✅ Added: Full financial data for Risk Capacity calculations
     debtLoanAmount: row.debtloanamount,
     investmentAmount: row.investmentamount,
     incomeTypes: row.incometypes ? JSON.parse(row.incometypes) : [],
@@ -391,6 +415,16 @@ function clientRowToAdminDTO(row) {
       alternatives: row.assetalternatives || 0,
       fixedIncomeAndCash: row.assetfixedincomeandcash || 0,
     },
+    // Corporate fields
+    companyPAN: companyPAN ? companyPAN.slice(0, 5) + '****' + companyPAN.slice(-1) : null,
+    cinNumber: row.cinnumber,
+    annualRevenue: row.annualrevenue || 0,
+    ebitda: row.ebitda || 0,
+    totalAssets: row.totalassets || 0,
+    totalDebt: row.totaldebt || 0,
+    numberOfEmployees: row.numberofemployees || 0,
+    yearsInOperation: row.yearsinoperation || 0,
+    corporateFinancialData: row.corporatefinancialdata ? JSON.parse(row.corporatefinancialdata) : {}
   };
 }
 
@@ -868,19 +902,10 @@ app.post('/api/leads/submit', async (req, res) => {
 app.post('/api/leads/submit-corporate', async (req, res) => {
   try {
     const {
-      companyName,
-      officialMail,
-      officialNumber,
-      ceoName,
-      duns,
-      tan,
-      cin,
-      industry,
-      subIndustry,
-      serviceType
+      companyName, officialMail, officialNumber, ceoName,
+      duns, tan, cin, industry, subIndustry, serviceType
     } = req.body;
 
-    // Validation
     if (!companyName || !companyName.trim()) {
       return res.status(400).json({ success: false, message: 'Company name is required' });
     }
@@ -893,7 +918,6 @@ app.post('/api/leads/submit-corporate', async (req, res) => {
     if (!ceoName || !ceoName.trim()) {
       return res.status(400).json({ success: false, message: 'CEO name is required' });
     }
-    // Either DUNS or CIN is required
     if (!duns && !cin) {
       return res.status(400).json({ success: false, message: 'Please provide either DUNS or CIN' });
     }
@@ -910,7 +934,6 @@ app.post('/api/leads/submit-corporate', async (req, res) => {
     const normalizedEmail = officialMail.toLowerCase();
     const normalizedPhone = officialNumber;
 
-    // Check for duplicate submission
     const existing = await pool.query(
       'SELECT * FROM clients WHERE email = $1 OR phone = $2 LIMIT 1',
       [normalizedEmail, normalizedPhone]
@@ -926,31 +949,20 @@ app.post('/api/leads/submit-corporate', async (req, res) => {
 
     const id = randomUUID();
 
-    // Insert as a corporate lead into clients table
     await pool.query(
       `INSERT INTO clients (
         id, name, email, phone, preferredContactTime, 
         clientType, notes, ipAddress, userAgent
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
-        id,
-        companyName.trim(),
-        normalizedEmail,
-        normalizedPhone,
-        null,
+        id, companyName.trim(), normalizedEmail, normalizedPhone, null,
         'Corporate',
         JSON.stringify({
-          ceoName: ceoName.trim(),
-          duns: duns || null,
-          tan: tan || null,
-          cin: cin || null,
-          industry,
-          subIndustry,
-          serviceType,
+          ceoName: ceoName.trim(), duns: duns || null, tan: tan || null,
+          cin: cin || null, industry, subIndustry, serviceType,
           submittedVia: 'corporate-contact-form'
         }),
-        req.ip,
-        req.headers['user-agent'] || null
+        req.ip, req.headers['user-agent'] || null
       ]
     );
 
@@ -958,10 +970,7 @@ app.post('/api/leads/submit-corporate', async (req, res) => {
     const saved = savedResult.rows[0];
 
     logActivity(null, 'CORPORATE_LEAD_SUBMITTED', {
-      clientId: saved.id,
-      companyName: companyName,
-      industry,
-      serviceType
+      clientId: saved.id, companyName, industry, serviceType
     }, req);
 
     res.status(201).json({
@@ -1001,9 +1010,7 @@ app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeou
     const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
     const updated = updatedResult.rows[0];
     logActivity(req.user.id, 'APPROVE_LEAD', {
-      clientId: updated.id,
-      clientName: updated.name,
-      clientEmail: updated.email
+      clientId: updated.id, clientName: updated.name, clientEmail: updated.email
     }, req);
 
     res.json({
@@ -1132,7 +1139,8 @@ app.post('/api/client-auth/login', async (req, res) => {
         name: client.name,
         email: client.email,
         status: client.status,
-        profileComplete: !!client.profilecomplete
+        profileComplete: !!client.profilecomplete,
+        clientType: client.clienttype
       }
     });
   } catch (error) {
@@ -1347,6 +1355,61 @@ app.put('/api/client-auth/profile', verifyClientToken, async (req, res) => {
   }
 });
 
+// ============ CORPORATE PROFILE ROUTE ============
+app.put('/api/client-auth/corporate-profile/complete', verifyClientToken, async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM clients WHERE id = $1', [req.client.id]);
+    const client = result.rows[0];
+    if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
+
+    if (client.profilecomplete) {
+      return res.status(400).json({ success: false, message: 'Profile already completed' });
+    }
+
+    const {
+      companyPAN, cinNumber, companyAddress, website,
+      corporateFinancialData
+    } = req.body;
+
+    // Validation
+    if (!companyPAN || !companyPAN.match(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid Company PAN format (e.g., ABCDE1234F)' });
+    }
+    if (!cinNumber || !cinNumber.trim()) {
+      return res.status(400).json({ success: false, message: 'Company Registration Number (CIN) is required' });
+    }
+    if (!corporateFinancialData) {
+      return res.status(400).json({ success: false, message: 'Financial data is required' });
+    }
+
+    await pool.query(
+      `UPDATE clients SET 
+        companyPAN = $1, cinNumber = $2, companyAddress = $3, website = $4,
+        corporateFinancialData = $5,
+        profileComplete = 1, status = 'Active'
+      WHERE id = $6`,
+      [
+        encrypt(companyPAN.toUpperCase()), cinNumber.trim(),
+        companyAddress || null, website || null,
+        JSON.stringify(corporateFinancialData), client.id
+      ]
+    );
+
+    const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [client.id]);
+    const updated = updatedResult.rows[0];
+    logActivity(null, 'CORPORATE_PROFILE_COMPLETED', { clientId: updated.id, email: updated.email }, req);
+
+    res.json({
+      success: true,
+      message: 'Corporate profile completed successfully!',
+      data: clientRowToDTO(updated)
+    });
+  } catch (error) {
+    console.error('Corporate profile completion error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
 // ============ ADMIN CLIENT ROUTES ============
 app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, async (req, res) => {
   try {
@@ -1395,9 +1458,7 @@ app.put('/api/clients/:id/status', verifyToken, verifyAdmin, sessionTimeout, asy
     const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [req.params.id]);
     const updated = updatedResult.rows[0];
     logActivity(req.user.id, 'UPDATE_CLIENT_STATUS', {
-      clientId: updated.id,
-      clientName: updated.name,
-      newStatus: status
+      clientId: updated.id, clientName: updated.name, newStatus: status
     }, req);
 
     res.json({
@@ -1489,7 +1550,9 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, asy
       'Annual Income', 'Active Income', 'Passive Income', 'Total Net Worth',
       'Cash Flow Status', 'Real Estate Assets', 'Equity Assets', 
       'Alternative Assets', 'Fixed Income & Cash', 'Status', 
-      'Profile Complete', 'Submitted At', 'Registered At'
+      'Profile Complete', 'Submitted At', 'Registered At',
+      'Company PAN', 'CIN', 'Annual Revenue', 'EBITDA',
+      'Total Assets', 'Total Debt', 'Employees', 'Years in Operation'
     ];
 
     const csvRows = [];
@@ -1498,6 +1561,7 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, asy
     rows.forEach(row => {
       const pan = row.pancardnumber ? decrypt(row.pancardnumber) : '';
       const aadhar = row.aadharnumber ? decrypt(row.aadharnumber) : '';
+      const companyPAN = row.companypan ? decrypt(row.companypan) : '';
       const incomeTypes = row.incometypes ? JSON.parse(row.incometypes).join('; ') : '';
       
       const escape = (value) => {
@@ -1519,7 +1583,9 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, asy
         escape(row.assetrealestate), escape(row.assetequity), escape(row.assetalternatives),
         escape(row.assetfixedincomeandcash), escape(row.status),
         escape(row.profilecomplete ? 'Yes' : 'No'), escape(row.submittedat),
-        escape(row.registeredat || '')
+        escape(row.registeredat || ''), escape(companyPAN), escape(row.cinnumber),
+        escape(row.annualrevenue), escape(row.ebitda), escape(row.totalassets),
+        escape(row.totaldebt), escape(row.numberofemployees), escape(row.yearsinoperation)
       ];
       csvRows.push(csvRow.join(','));
     });

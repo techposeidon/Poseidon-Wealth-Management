@@ -5,7 +5,7 @@ import { ClientAuthProvider } from './context/ClientAuthContext'
 
 import Navbar from './components/Layout/Navbar'
 import Footer from './components/Layout/Footer'
-import ScrollToTop from './components/ScrollToTop' // ADD THIS IMPORT
+import ScrollToTop from './components/ScrollToTop'
 import HomePage from './pages/HomePage'
 import AboutUs from './pages/AboutUs'
 import RetailPlanFees from './pages/RetailPlanFees'
@@ -30,6 +30,7 @@ import ClientLogin from './pages/ClientLogin'
 import ClientRegister from './pages/ClientRegister'
 import ClientDashboard from './pages/ClientDashboard'
 import ClientProfileForm from './pages/ClientProfileForm'
+import CorporateProfileForm from './pages/CorporateProfileForm'
 
 import ProtectedRoute from './components/ProtectedRoute'
 import ProtectedClientRoute from './components/ProtectedClientRoute'
@@ -40,7 +41,7 @@ function App() {
     <AuthProvider>
       <ClientAuthProvider>
         <Router>
-          <ScrollToTop /> {/* ADD THIS LINE - Place it inside Router, before the main content */}
+          <ScrollToTop />
           <Toaster
             position="top-right"
             toastOptions={{
@@ -141,6 +142,16 @@ function App() {
                   element={
                     <ProtectedClientRoute requireProfileComplete={true}>
                       <ClientProfileForm mode="edit" />
+                    </ProtectedClientRoute>
+                  }
+                />
+                
+                {/* ============ CORPORATE PROFILE ROUTE ============ */}
+                <Route
+                  path="/corporate-profile/complete"
+                  element={
+                    <ProtectedClientRoute>
+                      <CorporateProfileForm />
                     </ProtectedClientRoute>
                   }
                 />
