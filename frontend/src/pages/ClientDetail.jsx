@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import AnimatedSection from '../components/UI/AnimatedSection'
 import { getClientById, deleteClient, updateClientStatus, approveLead } from '../services/api'
-import { generateClientPDF } from '../utils/pdfGenerator'
+import { generateClientPDF, generateCorporateClientPDF } from '../utils/pdfGenerator'
 import { 
   ArrowLeft, 
   User, 
@@ -104,7 +104,13 @@ const ClientDetail = () => {
   }
 
   const handleDownloadPDF = () => {
-    generateClientPDF(client)
+    if (client.clientType === 'Corporate') {
+      generateCorporateClientPDF(client)
+      toast.success('Corporate financial report downloaded!')
+    } else {
+      generateClientPDF(client)
+      toast.success('Client report downloaded!')
+    }
   }
 
   if (loading) {
@@ -164,27 +170,23 @@ const ClientDetail = () => {
     { label: 'Preferred Contact Time', value: client.preferredContactTime || 'Not specified', icon: Calendar },
   ]
 
-  // Corporate fields
-  const corporateFields = isCorporate && hasFullProfile ? [
-    { label: 'CIN', value: client.cinNumber || 'N/A', icon: FileText },
-    { label: 'Company PAN', value: client.companyPAN || 'N/A', icon: ShieldCheck },
+  // Corporate fields - from contact form notes
+  const corporateFields = isCorporate ? [
+    { label: 'CEO Name', value: corporateNotes.ceoName || 'N/A', icon: User },
     { label: 'Industry', value: corporateNotes.industry || 'N/A', icon: Briefcase },
     { label: 'Sub-Industry', value: corporateNotes.subIndustry || 'N/A', icon: Briefcase },
     { label: 'Service Type', value: corporateNotes.serviceType || 'N/A', icon: TrendingUp },
-    { label: 'CEO Name', value: corporateNotes.ceoName || 'N/A', icon: User },
     { label: 'DUNS', value: corporateNotes.duns || 'N/A', icon: FileText },
     { label: 'TAN', value: corporateNotes.tan || 'N/A', icon: FileText },
-    ...(client.website ? [{ label: 'Website', value: client.website, icon: Globe }] : []),
-    ...(client.companyAddress ? [{ label: 'Address', value: client.companyAddress, icon: MapPin }] : []),
-    { label: 'Annual Revenue', value: client.annualRevenue ? `$${client.annualRevenue.toLocaleString()}` : 'N/A', icon: DollarSign },
-    { label: 'EBITDA', value: client.ebitda ? `$${client.ebitda.toLocaleString()}` : 'N/A', icon: TrendingUp },
-    { label: 'Total Assets', value: client.totalAssets ? `$${client.totalAssets.toLocaleString()}` : 'N/A', icon: Wallet },
-    { label: 'Total Debt', value: client.totalDebt ? `$${client.totalDebt.toLocaleString()}` : 'N/A', icon: Coins },
-    { label: 'Number of Employees', value: client.numberOfEmployees || 'N/A', icon: Users },
-    { label: 'Years in Operation', value: client.yearsInOperation || 'N/A', icon: Calendar },
+    ...(hasFullProfile ? [
+      { label: 'CIN', value: client.cinNumber || 'N/A', icon: FileText },
+      { label: 'Company PAN', value: client.companyPAN || 'N/A', icon: ShieldCheck },
+      ...(client.website ? [{ label: 'Website', value: client.website, icon: Globe }] : []),
+      ...(client.companyAddress ? [{ label: 'Address', value: client.companyAddress, icon: MapPin }] : []),
+    ] : []),
   ] : []
 
-  // Retail profile fields (same as before)
+  // Retail profile fields
   const retailProfileFields = !isCorporate && hasFullProfile ? [
     { label: 'Age', value: client.age || 'N/A', icon: User },
     { label: 'PAN Card Number', value: client.panCardNumber || 'Not provided', icon: ShieldCheck },
@@ -350,57 +352,16 @@ const ClientDetail = () => {
                 })}
               </div>
 
-              {/* Corporate Ratios Section */}
-              {isCorporate && client.corporateRatios && (
-                <div className="mt-8">
-                  <h3 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
-                    <Calculator size={20} className="text-[#4D5324]" />
-                    Ratio Analysis
-                  </h3>
-                  
-                  {/* Valuation Basis */}
-                  {client.corporateRatios.valuationBasis && (
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
-                      {Object.entries(client.corporateRatios.valuationBasis).map(([key, value]) => (
-                        <div key={key} className="p-3 bg-[#F6F6F2] rounded-xl text-center">
-                          <p className="font-sans text-[10px] text-[#191919]/40 uppercase tracking-wider">{key.replace(/([A-Z])/g, ' $1')}</p>
-                          <p className="font-sans font-bold text-[#191919] text-sm">${Number(value).toLocaleString()}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {/* Yearly Ratios Table */}
-                  {client.corporateRatios.yearlyRatios && (
-                    <div className="overflow-x-auto">
-                      <table className="w-full border-collapse">
-                        <thead>
-                          <tr>
-                            <th className="px-3 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Year</th>
-                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">EV/EBITDA</th>
-                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">Debt/EBITDA</th>
-                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">Quick Ratio</th>
-                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">ROE</th>
-                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">Gross Margin</th>
-                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">EBITDA Margin</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {client.corporateRatios.yearlyRatios.map((ratio, idx) => (
-                            <tr key={idx} className="border-t border-[#191919]/5">
-                              <td className="px-3 py-2 text-xs font-semibold">{ratio.year}</td>
-                              <td className="px-3 py-2 text-xs text-center">{ratio.evEbitda}</td>
-                              <td className="px-3 py-2 text-xs text-center">{ratio.debtEbitda}</td>
-                              <td className="px-3 py-2 text-xs text-center">{ratio.quickRatio}</td>
-                              <td className="px-3 py-2 text-xs text-center">{ratio.roe}</td>
-                              <td className="px-3 py-2 text-xs text-center">{ratio.grossMargin}</td>
-                              <td className="px-3 py-2 text-xs text-center">{ratio.ebitdaMargin}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+              {/* Corporate - Download Report Notice */}
+              {isCorporate && hasFullProfile && (
+                <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-xl flex items-start gap-3">
+                  <Download className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-sans text-sm font-semibold text-blue-800">Full Financial Report Available</p>
+                    <p className="font-sans text-xs text-blue-600 mt-0.5">
+                      Download the complete financial report with all projections, schedules, and ratio analysis.
+                    </p>
+                  </div>
                 </div>
               )}
 
@@ -431,7 +392,7 @@ const ClientDetail = () => {
                   className="flex-1 min-w-[150px] py-3 bg-[#191919] text-white rounded-xl font-sans font-semibold hover:bg-black transition-all hover:shadow-lg flex items-center justify-center gap-2"
                 >
                   <Download size={18} />
-                  Download PDF Report
+                  {isCorporate ? 'Download Financial Report' : 'Download PDF Report'}
                 </button>
                 <button
                   onClick={handleDelete}

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getAllClients, deleteClient, approveLead, exportClientsCSV } from '../services/api';
 import AnimatedSection from '../components/UI/AnimatedSection';
-import { generateAllClientsPDF } from '../utils/pdfGenerator';
+import { generateAllClientsPDF, generateCorporateClientPDF } from '../utils/pdfGenerator';
 import { toast } from 'react-hot-toast';
 import {
   Users,
@@ -257,6 +257,11 @@ const AdminDashboard = () => {
     }
   };
 
+  const handleDownloadCorporatePDF = (client) => {
+    generateCorporateClientPDF(client);
+    toast.success('Financial report downloaded!');
+  };
+
   const getStatusColor = (status) => {
     const colors = {
       'Pending': 'bg-[#191919]/10 text-[#191919]',
@@ -398,7 +403,6 @@ const AdminDashboard = () => {
                   <option value="active">Active</option>
                 </select>
               </div>
-              {/* NEW: Type Filter */}
               <div className="min-w-[150px] relative">
                 <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
                 <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans text-sm text-[#191919] focus:ring-2 focus:ring-[#4D5324] focus:border-transparent transition-all appearance-none">
@@ -425,7 +429,6 @@ const AdminDashboard = () => {
                 const riskColor = prediction ? (riskColors[prediction.prediction] || 'bg-gray-100 text-gray-800 border-gray-200') : '';
                 const isCorporate = client.clientType === 'Corporate';
                 const riskCapacity = client.status === 'Active' && !isCorporate ? calculateRiskCapacity(client) : null;
-                const corporateRatios = client.corporateRatios;
                 
                 return (
                   <div key={client.id} className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 overflow-hidden hover:shadow-md transition-all hover:border-[#4D5324]/20">
@@ -442,7 +445,6 @@ const AdminDashboard = () => {
                                 <StatusIcon size={12} />
                                 {getStatusBadge(client.status)}
                               </span>
-                              {/* Corporate/Retail Badge */}
                               <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-semibold ${isCorporate ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>
                                 {isCorporate ? <Building2 size={10} /> : <UserIcon size={10} />}
                                 {isCorporate ? 'Corporate' : 'Retail'}
@@ -458,14 +460,8 @@ const AdminDashboard = () => {
                       <div className="space-y-1.5 font-sans text-sm">
                         <p><span className="text-[#191919]/40">Email:</span> <span className="text-[#191919]">{client.email}</span></p>
                         <p><span className="text-[#191919]/40">Phone:</span> <span className="text-[#191919]">{client.phone}</span></p>
-                        {!isCorporate && (
-                          <p><span className="text-[#191919]/40">PAN:</span> <span className="text-[#191919]">{client.panCardNumber || 'Not provided'}</span></p>
-                        )}
-                        {isCorporate && client.cinNumber && (
-                          <p><span className="text-[#191919]/40">CIN:</span> <span className="text-[#191919]">{client.cinNumber}</span></p>
-                        )}
                         
-                        {/* ML Risk Profile - ONLY for Retail Active clients */}
+                        {/* RETAIL ONLY - ML Risk Profile */}
                         {client.status === 'Active' && !isCorporate && (
                           <div className="mt-3 pt-3 border-t border-[#191919]/10">
                             <p className="text-[#191919]/40 text-xs mb-1.5">Risk Profile:</p>
@@ -481,7 +477,7 @@ const AdminDashboard = () => {
                           </div>
                         )}
 
-                        {/* Risk Capacity - ONLY for Retail Active clients */}
+                        {/* RETAIL ONLY - Risk Capacity */}
                         {client.status === 'Active' && !isCorporate && riskCapacity && (
                           <div className="mt-3 pt-3 border-t border-[#191919]/10">
                             <div className="flex items-center justify-between mb-2">
@@ -500,30 +496,7 @@ const AdminDashboard = () => {
                           </div>
                         )}
 
-                        {/* Corporate Ratios - ONLY for Corporate Active clients */}
-                        {client.status === 'Active' && isCorporate && corporateRatios && (
-                          <div className="mt-3 pt-3 border-t border-[#191919]/10">
-                            <p className="text-[#191919]/40 text-xs mb-1.5 flex items-center gap-1.5">
-                              <Calculator size={12} className="text-[#4D5324]" />
-                              Key Ratios (2025F):
-                            </p>
-                            <div className="grid grid-cols-3 gap-2">
-                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
-                                <p className="text-[9px] text-[#191919]/40">EV/EBITDA</p>
-                                <p className="text-[11px] font-bold text-[#191919]">{corporateRatios.yearlyRatios?.[2]?.evEbitda || 'N/A'}</p>
-                              </div>
-                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
-                                <p className="text-[9px] text-[#191919]/40">Gross Margin</p>
-                                <p className="text-[11px] font-bold text-[#191919]">{corporateRatios.yearlyRatios?.[2]?.grossMargin || 'N/A'}</p>
-                              </div>
-                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
-                                <p className="text-[9px] text-[#191919]/40">EBITDA Margin</p>
-                                <p className="text-[11px] font-bold text-[#191919]">{corporateRatios.yearlyRatios?.[2]?.ebitdaMargin || 'N/A'}</p>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                        
+                        {/* Status messages */}
                         {client.status === 'Pending' && (
                           <p className="text-xs text-yellow-600 mt-1 flex items-center gap-1"><Clock size={12} /> Awaiting approval</p>
                         )}
@@ -540,10 +513,18 @@ const AdminDashboard = () => {
 
                       <div className="mt-4 pt-4 border-t border-[#191919]/10 flex flex-wrap gap-2 justify-between items-center">
                         <span className="font-sans text-xs text-[#191919]/40">Submitted {client.submittedAt ? new Date(client.submittedAt).toLocaleDateString() : 'N/A'}</span>
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 flex-wrap">
                           {client.status === 'Pending' && (
                             <button onClick={(e) => { e.stopPropagation(); handleApprove(client.id, client.name); }} className="text-xs px-3 py-1.5 bg-[#4D5324] text-white rounded-lg font-sans font-semibold hover:bg-[#3d421e] transition-all">Approve</button>
                           )}
+                          
+                          {/* CORPORATE - Download Report Button */}
+                          {isCorporate && client.status === 'Active' && (
+                            <button onClick={(e) => { e.stopPropagation(); handleDownloadCorporatePDF(client); }} className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded-lg font-sans font-semibold hover:bg-blue-700 transition-all inline-flex items-center gap-1">
+                              <Download size={12} /> Report
+                            </button>
+                          )}
+                          
                           <button onClick={() => navigate(`/client/${client.id}`)} className="text-xs px-3 py-1.5 bg-[#F6F6F2] text-[#191919] rounded-lg font-sans font-semibold hover:bg-[#191919]/10 transition-all inline-flex items-center gap-1">
                             View <ChevronRight size={12} />
                           </button>
