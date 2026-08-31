@@ -84,7 +84,7 @@ export const generateCorporateClientPDF = (client) => {
     columnStyles: { 0: { cellWidth: 60, fontStyle: 'bold' }, 1: { cellWidth: 200 } },
     styles: { fontSize: 9, cellPadding: 3 }
   })
-  yPosition = companyTable.finalY + 10
+  yPosition = doc.lastAutoTable.finalY + 10
 
   // DRIVERS SECTION
   if (Object.keys(drivers).length > 0) {
@@ -119,7 +119,7 @@ export const generateCorporateClientPDF = (client) => {
         styles: { fontSize: 7, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' } }
       })
-      yPosition = growthTable.finalY + 8
+      yPosition = doc.lastAutoTable.finalY + 8
     }
 
     // Pricing Increases
@@ -139,7 +139,7 @@ export const generateCorporateClientPDF = (client) => {
         styles: { fontSize: 7, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' } }
       })
-      yPosition = pricingTable.finalY + 8
+      yPosition = doc.lastAutoTable.finalY + 8
     }
 
     // Capex
@@ -159,7 +159,7 @@ export const generateCorporateClientPDF = (client) => {
         styles: { fontSize: 7, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' } }
       })
-      yPosition = capexTable.finalY + 10
+      yPosition = doc.lastAutoTable.finalY + 10
     }
   }
 
@@ -201,7 +201,7 @@ export const generateCorporateClientPDF = (client) => {
       styles: { fontSize: 7, cellPadding: 2 },
       columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' } }
     })
-    yPosition = revenueTable.finalY + 10
+    yPosition = doc.lastAutoTable.finalY + 10
   }
 
   // COST SCHEDULE
@@ -236,7 +236,7 @@ export const generateCorporateClientPDF = (client) => {
         styles: { fontSize: 7, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' } }
       })
-      yPosition = varTable.finalY + 6
+      yPosition = doc.lastAutoTable.finalY + 6
     }
 
     // Fixed Costs
@@ -256,7 +256,7 @@ export const generateCorporateClientPDF = (client) => {
         styles: { fontSize: 7, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' } }
       })
-      yPosition = fixedTable.finalY + 10
+      yPosition = doc.lastAutoTable.finalY + 10
     }
   }
 
@@ -300,7 +300,7 @@ export const generateCorporateClientPDF = (client) => {
       styles: { fontSize: 7, cellPadding: 2 },
       columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' } }
     })
-    yPosition = incomeTable.finalY + 10
+    yPosition = doc.lastAutoTable.finalY + 10
   }
 
   // WORKING CAPITAL
@@ -339,7 +339,7 @@ export const generateCorporateClientPDF = (client) => {
       styles: { fontSize: 7, cellPadding: 2 },
       columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' } }
     })
-    yPosition = wcTable.finalY + 10
+    yPosition = doc.lastAutoTable.finalY + 10
   }
 
   // RATIO ANALYSIS
@@ -374,7 +374,7 @@ export const generateCorporateClientPDF = (client) => {
         styles: { fontSize: 8, cellPadding: 3 },
         columnStyles: { 0: { cellWidth: 80, fontStyle: 'bold' }, 1: { cellWidth: 60 } }
       })
-      yPosition = vbTable.finalY + 8
+      yPosition = doc.lastAutoTable.finalY + 8
     }
 
     // Yearly Ratios
@@ -398,7 +398,7 @@ export const generateCorporateClientPDF = (client) => {
         styles: { fontSize: 7, cellPadding: 2 },
         columnStyles: { 0: { cellWidth: 25, fontStyle: 'bold' } }
       })
-      yPosition = ratioTable.finalY + 10
+      yPosition = doc.lastAutoTable.finalY + 10
     }
   }
 
@@ -480,7 +480,7 @@ export const generateClientPDF = (client) => {
     }
   })
 
-  let yPosition = table1.finalY + 10
+  let yPosition = doc.lastAutoTable.finalY + 10
 
   doc.setFontSize(12)
   doc.setFont('helvetica', 'bold')
@@ -524,7 +524,7 @@ export const generateClientPDF = (client) => {
     }
   })
 
-  yPosition = table2.finalY + 10
+  yPosition = doc.lastAutoTable.finalY + 10
 
   doc.setFontSize(12)
   doc.setFont('helvetica', 'bold')
