@@ -438,7 +438,7 @@ function calculateCorporateRatios(corporateFinancialData) {
 
   const years = ['2023F', '2024F', '2025F', '2026F', '2027F', 'Term'];
   
-  // Enterprise Value, Net Debt, Total Debt, Market Cap (static values from model)
+  // Enterprise Value, Net Debt, Total Debt, Market Cap (static from model)
   const enterpriseValue = 102223;
   const exitMultipleEV = 110027;
   const netDebt = 18642;
@@ -454,42 +454,55 @@ function calculateCorporateRatios(corporateFinancialData) {
   };
 
   const yearlyRatios = years.map(year => {
-    // Extract values from financial data
-    const daysInPeriod = Number(corporateFinancialData.revenue?.['daysInPeriod']?.[year]) || 365;
-    const salesVolumePerDay = Number(corporateFinancialData.revenue?.['salesVolumePerDay']?.[year]) || 0;
-    const unitPrice = Number(corporateFinancialData.revenue?.['unitPrice']?.[year]) || 0;
+    const daysInPeriod = Number(corporateFinancialData.revenue?.daysInPeriod?.[year]) || 365;
+    const salesVolume = Number(corporateFinancialData.revenue?.salesVolume?.[year]) || 0;
+    const salesPrice = Number(corporateFinancialData.revenue?.salesPrice?.[year]) || 0;
+    const unitPrice = Number(corporateFinancialData.revenue?.unitPrice?.[year]) || salesPrice || 0;
     
-    // Calculate Revenue
-    const revenue = salesVolumePerDay * unitPrice * daysInPeriod;
+    // If we have salesVolume, use it directly. Otherwise calculate from units/day
+    let revenue = Number(corporateFinancialData.revenue?.revenue?.[year]) || 0;
+    if (revenue === 0 && salesVolume > 0 && unitPrice > 0) {
+      revenue = salesVolume * unitPrice;
+    } else if (revenue === 0) {
+      const salesVolumePerDay = Number(corporateFinancialData.revenue?.salesVolumePerDay?.[year]) || 0;
+      revenue = salesVolumePerDay * unitPrice * daysInPeriod;
+    }
     
-    // Variable costs per unit
-    const materialsUnit = Number(corporateFinancialData.costs?.variable?.materials?.[year]) || 0;
-    const packagingUnit = Number(corporateFinancialData.costs?.variable?.packaging?.[year]) || 0;
-    const transportationUnit = Number(corporateFinancialData.costs?.variable?.transportation?.[year]) || 0;
-    const variableCostUnit = materialsUnit + packagingUnit + transportationUnit;
-    
-    // Fixed costs per unit
-    const laborUnit = Number(corporateFinancialData.costs?.fixed?.labor?.[year]) || 0;
-    const utilitiesUnit = Number(corporateFinancialData.costs?.fixed?.utilities?.[year]) || 0;
-    const insuranceUnit = Number(corporateFinancialData.costs?.fixed?.insurance?.[year]) || 0;
-    const fixedCostUnit = laborUnit + utilitiesUnit + insuranceUnit;
-    
-    const totalCostUnit = variableCostUnit + fixedCostUnit;
-    const cogs = totalCostUnit * salesVolumePerDay * daysInPeriod;
+    // Costs
+    const variableCostsTotal = Number(corporateFinancialData.costs?.variableCosts?.[year]) || 0;
+    const fixedCostsTotal = Number(corporateFinancialData.costs?.fixedCosts?.[year]) || 0;
+    const totalCosts = Number(corporateFinancialData.costs?.totalCosts?.[year]) || (variableCostsTotal + fixedCostsTotal) || 0;
+    const cogs = totalCosts || 0;
     
     // Gross Profit
     const grossProfit = revenue - cogs;
     
-    // EBITDA (if not directly available, estimate)
-    const ebitdaValue = Number(corporateFinancialData.incomeStatement?.['ebitda']?.[year]) || (grossProfit * 0.3);
+    // Income statement items
+    const sgna = Number(corporateFinancialData.incomeStatement?.sgna?.[year]) || 0;
+    const other = Number(corporateFinancialData.incomeStatement?.other?.[year]) || 0;
+    const depreciation = Number(corporateFinancialData.incomeStatement?.depreciation?.[year]) || 0;
+    const interest = Number(corporateFinancialData.incomeStatement?.interest?.[year]) || 0;
     
-    // Net Income estimate
-    const netIncome = Number(corporateFinancialData.incomeStatement?.['netIncome']?.[year]) || (ebitdaValue * 0.6);
+    // Calculate EBITDA from components: Revenue - COGS - SG&A - Other
+    const ebitda = grossProfit - sgna - other;
+    
+    // EBIT = EBITDA - Depreciation
+    const ebit = ebitda - depreciation;
+    
+    // EBT = EBIT - Interest
+    const ebt = ebit - interest;
+    
+    // Tax Rate
+    const taxRate = Number(corporateFinancialData.incomeStatement?.taxRate?.[year]) || 0;
+    const taxRateDecimal = taxRate > 1 ? taxRate / 100 : taxRate;
+    
+    // Net Income = EBT - Tax
+    const netIncome = ebt - (ebt > 0 ? ebt * taxRateDecimal : 0);
     
     // Working Capital
-    const arDays = Number(corporateFinancialData.workingCapital?.['arDays']?.[year]) || 0;
-    const inventoryDays = Number(corporateFinancialData.workingCapital?.['inventoryDays']?.[year]) || 0;
-    const apDays = Number(corporateFinancialData.workingCapital?.['apDays']?.[year]) || 0;
+    const arDays = Number(corporateFinancialData.workingCapital?.arDays?.[year]) || 0;
+    const inventoryDays = Number(corporateFinancialData.workingCapital?.inventoryDays?.[year]) || 0;
+    const apDays = Number(corporateFinancialData.workingCapital?.apDays?.[year]) || 0;
     
     const ar = (revenue * arDays) / daysInPeriod;
     const inventory = (cogs * inventoryDays) / daysInPeriod;
@@ -498,12 +511,29 @@ function calculateCorporateRatios(corporateFinancialData) {
     const currentLiabilities = ap;
     
     // Calculate Ratios
-    const quickRatio = currentLiabilities > 0 ? ((currentAssets - inventory) / currentLiabilities).toFixed(1) + 'x' : 'N/A';
-    const evEbitda = ebitdaValue > 0 ? (enterpriseValue / ebitdaValue).toFixed(1) + 'x' : 'N/A';
-    const debtEbitda = ebitdaValue > 0 ? (totalDebt / ebitdaValue).toFixed(1) + 'x' : 'N/A';
-    const roe = marketCap > 0 ? ((netIncome / marketCap) * 100).toFixed(1) + '%' : 'N/A';
-    const grossMargin = revenue > 0 ? ((grossProfit / revenue) * 100).toFixed(1) + '%' : 'N/A';
-    const ebitdaMargin = revenue > 0 && ebitdaValue > 0 ? ((ebitdaValue / revenue) * 100).toFixed(1) + '%' : 'N/A';
+    const quickRatio = currentLiabilities > 0 
+      ? ((currentAssets - inventory) / currentLiabilities).toFixed(1) + 'x' 
+      : 'N/A';
+      
+    const evEbitda = ebitda > 0 && revenue > 0
+      ? (enterpriseValue / ebitda).toFixed(1) + 'x' 
+      : 'N/A';
+      
+    const debtEbitda = ebitda > 0
+      ? (totalDebt / ebitda).toFixed(1) + 'x' 
+      : 'N/A';
+      
+    const roe = marketCap > 0 && netIncome !== 0
+      ? ((netIncome / marketCap) * 100).toFixed(1) + '%' 
+      : 'N/A';
+      
+    const grossMargin = revenue > 0
+      ? ((grossProfit / revenue) * 100).toFixed(1) + '%' 
+      : 'N/A';
+      
+    const ebitdaMargin = revenue > 0 && ebitda > 0
+      ? ((ebitda / revenue) * 100).toFixed(1) + '%' 
+      : 'N/A';
 
     return {
       year,
