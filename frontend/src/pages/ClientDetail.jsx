@@ -25,7 +25,13 @@ import {
   TrendingUp,
   Coins,
   Landmark,
-  Loader2
+  Loader2,
+  Building2,
+  Globe,
+  MapPin,
+  Calculator,
+  Users,
+  DollarSign
 } from 'lucide-react'
 
 const ClientDetail = () => {
@@ -114,12 +120,22 @@ const ClientDetail = () => {
 
   if (!client) return null
 
+  const isCorporate = client.clientType === 'Corporate'
   const assets = client.assets || {}
   const incomeTypesDisplay = Array.isArray(client.incomeTypes)
     ? client.incomeTypes.join(', ')
     : (client.incomeTypes || 'N/A')
 
-  // Status configuration
+  // Parse notes for corporate data
+  let corporateNotes = {}
+  if (client.notes) {
+    try {
+      corporateNotes = JSON.parse(client.notes)
+    } catch (e) {
+      corporateNotes = {}
+    }
+  }
+
   const statusOptions = ['Pending', 'Scheduled', 'Registered', 'Active']
   const statusColors = {
     Pending: 'bg-[#191919]/10 text-[#191919]',
@@ -136,14 +152,40 @@ const ClientDetail = () => {
 
   const hasFullProfile = client.profileComplete || client.status === 'Active'
 
-  const baseFields = [
+  // Base fields (shared)
+  const baseFields = isCorporate ? [
+    { label: 'Company Name', value: client.name, icon: Building2 },
+    { label: 'Email', value: client.email, icon: Mail },
+    { label: 'Phone', value: client.phone, icon: Phone },
+  ] : [
     { label: 'Full Name', value: client.name, icon: User },
     { label: 'Email', value: client.email, icon: Mail },
     { label: 'Phone', value: client.phone, icon: Phone },
     { label: 'Preferred Contact Time', value: client.preferredContactTime || 'Not specified', icon: Calendar },
   ]
 
-  const profileFields = hasFullProfile ? [
+  // Corporate fields
+  const corporateFields = isCorporate && hasFullProfile ? [
+    { label: 'CIN', value: client.cinNumber || 'N/A', icon: FileText },
+    { label: 'Company PAN', value: client.companyPAN || 'N/A', icon: ShieldCheck },
+    { label: 'Industry', value: corporateNotes.industry || 'N/A', icon: Briefcase },
+    { label: 'Sub-Industry', value: corporateNotes.subIndustry || 'N/A', icon: Briefcase },
+    { label: 'Service Type', value: corporateNotes.serviceType || 'N/A', icon: TrendingUp },
+    { label: 'CEO Name', value: corporateNotes.ceoName || 'N/A', icon: User },
+    { label: 'DUNS', value: corporateNotes.duns || 'N/A', icon: FileText },
+    { label: 'TAN', value: corporateNotes.tan || 'N/A', icon: FileText },
+    ...(client.website ? [{ label: 'Website', value: client.website, icon: Globe }] : []),
+    ...(client.companyAddress ? [{ label: 'Address', value: client.companyAddress, icon: MapPin }] : []),
+    { label: 'Annual Revenue', value: client.annualRevenue ? `$${client.annualRevenue.toLocaleString()}` : 'N/A', icon: DollarSign },
+    { label: 'EBITDA', value: client.ebitda ? `$${client.ebitda.toLocaleString()}` : 'N/A', icon: TrendingUp },
+    { label: 'Total Assets', value: client.totalAssets ? `$${client.totalAssets.toLocaleString()}` : 'N/A', icon: Wallet },
+    { label: 'Total Debt', value: client.totalDebt ? `$${client.totalDebt.toLocaleString()}` : 'N/A', icon: Coins },
+    { label: 'Number of Employees', value: client.numberOfEmployees || 'N/A', icon: Users },
+    { label: 'Years in Operation', value: client.yearsInOperation || 'N/A', icon: Calendar },
+  ] : []
+
+  // Retail profile fields (same as before)
+  const retailProfileFields = !isCorporate && hasFullProfile ? [
     { label: 'Age', value: client.age || 'N/A', icon: User },
     { label: 'PAN Card Number', value: client.panCardNumber || 'Not provided', icon: ShieldCheck },
     { label: 'Aadhar Number', value: client.aadharNumber || 'Not provided', icon: ShieldCheck },
@@ -173,7 +215,7 @@ const ClientDetail = () => {
     { label: 'Fixed Income and Cash', value: assets.fixedIncomeAndCash ? `₹${assets.fixedIncomeAndCash.toLocaleString()}` : 'N/A', icon: Landmark },
   ] : []
 
-  const fields = [...baseFields, ...profileFields]
+  const fields = isCorporate ? [...baseFields, ...corporateFields] : [...baseFields, ...retailProfileFields]
 
   const registrationInfo = []
   if (client.registeredAt) {
@@ -195,9 +237,11 @@ const ClientDetail = () => {
           <div className="flex justify-between items-center flex-wrap gap-4">
             <div>
               <span className="inline-block px-3 py-1 bg-[#4D5324] text-white text-[10px] font-bold uppercase tracking-[0.2em] rounded mb-4">
-                Client Details
+                {isCorporate ? 'Corporate Client' : 'Client Details'}
               </span>
-              <h1 className="font-serif text-3xl md:text-4xl tracking-tight">Client Profile</h1>
+              <h1 className="font-serif text-3xl md:text-4xl tracking-tight">
+                {isCorporate ? 'Corporate Profile' : 'Client Profile'}
+              </h1>
               <p className="font-sans text-[#AAA] mt-2">Complete client information and status</p>
             </div>
             <button
@@ -217,8 +261,8 @@ const ClientDetail = () => {
             {/* Header Card */}
             <div className="bg-[#F6F6F2] p-6 md:p-8 border-b border-[#191919]/10 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-6">
-                <div className="w-20 h-20 rounded-2xl bg-[#4D5324]/10 flex items-center justify-center flex-shrink-0">
-                  <User className="w-10 h-10 text-[#4D5324]" />
+                <div className={`w-20 h-20 rounded-2xl flex items-center justify-center flex-shrink-0 ${isCorporate ? 'bg-blue-100' : 'bg-[#4D5324]/10'}`}>
+                  {isCorporate ? <Building2 className="w-10 h-10 text-blue-600" /> : <User className="w-10 h-10 text-[#4D5324]" />}
                 </div>
                 <div>
                   <h2 className="font-serif text-2xl text-[#191919]">{client.name}</h2>
@@ -259,20 +303,7 @@ const ClientDetail = () => {
                     </button>
                   )}
                   
-                  {client.status !== 'Pending' && client.status !== 'Active' && (
-                    <select
-                      value={client.status}
-                      onChange={(e) => handleStatusChange(e.target.value)}
-                      disabled={updatingStatus}
-                      className={`px-3 py-1.5 rounded-lg font-sans font-semibold text-sm border cursor-pointer ${statusColors[client.status] || statusColors.Pending} disabled:opacity-50 bg-white`}
-                    >
-                      {statusOptions.map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                      ))}
-                    </select>
-                  )}
-                  
-                  {(client.status === 'Active' || client.status === 'Registered') && (
+                  {client.status !== 'Pending' && (
                     <select
                       value={client.status}
                       onChange={(e) => handleStatusChange(e.target.value)}
@@ -319,6 +350,60 @@ const ClientDetail = () => {
                 })}
               </div>
 
+              {/* Corporate Ratios Section */}
+              {isCorporate && client.corporateRatios && (
+                <div className="mt-8">
+                  <h3 className="font-serif text-xl text-[#191919] mb-4 flex items-center gap-2">
+                    <Calculator size={20} className="text-[#4D5324]" />
+                    Ratio Analysis
+                  </h3>
+                  
+                  {/* Valuation Basis */}
+                  {client.corporateRatios.valuationBasis && (
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+                      {Object.entries(client.corporateRatios.valuationBasis).map(([key, value]) => (
+                        <div key={key} className="p-3 bg-[#F6F6F2] rounded-xl text-center">
+                          <p className="font-sans text-[10px] text-[#191919]/40 uppercase tracking-wider">{key.replace(/([A-Z])/g, ' $1')}</p>
+                          <p className="font-sans font-bold text-[#191919] text-sm">${Number(value).toLocaleString()}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  {/* Yearly Ratios Table */}
+                  {client.corporateRatios.yearlyRatios && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr>
+                            <th className="px-3 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Year</th>
+                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">EV/EBITDA</th>
+                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">Debt/EBITDA</th>
+                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">Quick Ratio</th>
+                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">ROE</th>
+                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">Gross Margin</th>
+                            <th className="px-3 py-2 text-[10px] text-[#191919]/40">EBITDA Margin</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {client.corporateRatios.yearlyRatios.map((ratio, idx) => (
+                            <tr key={idx} className="border-t border-[#191919]/5">
+                              <td className="px-3 py-2 text-xs font-semibold">{ratio.year}</td>
+                              <td className="px-3 py-2 text-xs text-center">{ratio.evEbitda}</td>
+                              <td className="px-3 py-2 text-xs text-center">{ratio.debtEbitda}</td>
+                              <td className="px-3 py-2 text-xs text-center">{ratio.quickRatio}</td>
+                              <td className="px-3 py-2 text-xs text-center">{ratio.roe}</td>
+                              <td className="px-3 py-2 text-xs text-center">{ratio.grossMargin}</td>
+                              <td className="px-3 py-2 text-xs text-center">{ratio.ebitdaMargin}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Registration Info */}
               {registrationInfo.length > 0 && (
                 <div className="mt-6 p-4 bg-[#4D5324]/5 rounded-xl border border-[#4D5324]/10">
@@ -336,15 +421,6 @@ const ClientDetail = () => {
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
-
-              {client.notes && (
-                <div className="mt-6 p-4 bg-[#F6F6F2] rounded-xl border border-[#191919]/10">
-                  <label className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">
-                    Notes
-                  </label>
-                  <p className="font-sans text-[#191919] mt-1">{client.notes}</p>
                 </div>
               )}
 
