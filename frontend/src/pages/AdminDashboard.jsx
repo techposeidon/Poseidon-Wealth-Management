@@ -30,7 +30,9 @@ import {
   Shield,
   Calculator,
   Activity,
-  Wallet
+  Wallet,
+  Building2,
+  User as UserIcon
 } from 'lucide-react';
 
 const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'https://poseidon-ml-syu2.onrender.com';
@@ -55,7 +57,6 @@ const riskIcons = {
 // ============ RISK CAPACITY FORMULAS ============
 const calculateRiskCapacity = (client) => {
   const assets = client.assets || {};
-  
   const activeIncome = Number(client.activeIncome) || 0;
   const passiveIncome = Number(client.passiveIncome) || 0;
   const totalIncome = activeIncome + passiveIncome;
@@ -85,7 +86,6 @@ const calculateRiskCapacity = (client) => {
     : (liquidAssets > 0 ? 99 : 0);
 
   const liquidToIncomeRatio = totalIncome > 0 ? liquidAssets / totalIncome : 0;
-
   const passiveCoverage = netDebtYearly > 0 ? passiveIncome / netDebtYearly : (passiveIncome > 0 ? 99 : 0);
 
   let capacityLevel, capacityColor, capacityBg;
@@ -103,16 +103,7 @@ const calculateRiskCapacity = (client) => {
     capacityBg = 'bg-red-100';
   }
 
-  return {
-    compositeScore,
-    survivalRunway,
-    liquidToIncomeRatio,
-    passiveCoverage,
-    liquidAssets,
-    capacityLevel,
-    capacityColor,
-    capacityBg
-  };
+  return { compositeScore, survivalRunway, liquidToIncomeRatio, passiveCoverage, liquidAssets, capacityLevel, capacityColor, capacityBg };
 };
 
 const AdminDashboard = () => {
@@ -122,6 +113,7 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterType, setFilterType] = useState('all');
   const [isExportingCSV, setIsExportingCSV] = useState(false);
   const [clientPredictions, setClientPredictions] = useState({});
   const [predictingClients, setPredictingClients] = useState({});
@@ -132,8 +124,8 @@ const AdminDashboard = () => {
 
   useEffect(() => {
     if (clients.length > 0) {
-      const activeClients = clients.filter(c => c.status === 'Active');
-      activeClients.forEach(client => {
+      const activeRetailClients = clients.filter(c => c.status === 'Active' && c.clientType !== 'Corporate');
+      activeRetailClients.forEach(client => {
         if (!clientPredictions[client.id] && !predictingClients[client.id]) {
           fetchPredictionForClient(client);
         }
@@ -248,7 +240,6 @@ const AdminDashboard = () => {
     try {
       setIsExportingCSV(true);
       const blob = await exportClientsCSV();
-      
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -257,7 +248,6 @@ const AdminDashboard = () => {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      
       toast.success(`Exported ${clients.length} clients to CSV`);
     } catch (error) {
       console.error('Failed to export CSV:', error);
@@ -307,7 +297,11 @@ const AdminDashboard = () => {
       filterStatus === 'all' ||
       (client.status || '').toLowerCase() === filterStatus;
 
-    return matchesSearch && matchesFilter;
+    const matchesType =
+      filterType === 'all' ||
+      (client.clientType === 'Corporate' ? 'corporate' : 'retail') === filterType;
+
+    return matchesSearch && matchesFilter && matchesType;
   });
 
   const stats = {
@@ -344,46 +338,17 @@ const AdminDashboard = () => {
               <p className="font-sans text-[#AAA] mt-2">Manage all clients and their AI-powered risk profiles</p>
             </div>
             <div className="flex gap-3 flex-wrap">
-              <button
-                onClick={handleExportAll}
-                className="px-4 py-2.5 bg-red-600 text-white rounded-xl font-sans font-semibold text-sm hover:bg-red-700 transition-all hover:shadow-lg flex items-center gap-2"
-              >
-                <FileText size={16} />
-                Export PDF
+              <button onClick={handleExportAll} className="px-4 py-2.5 bg-red-600 text-white rounded-xl font-sans font-semibold text-sm hover:bg-red-700 transition-all hover:shadow-lg flex items-center gap-2">
+                <FileText size={16} />Export PDF
               </button>
-              <button
-                onClick={handleExportCSV}
-                disabled={isExportingCSV}
-                className="px-4 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold text-sm hover:bg-[#3d421e] transition-all hover:shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isExportingCSV ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    Exporting...
-                  </>
-                ) : (
-                  <>
-                    <Download size={16} />
-                    Export CSV
-                  </>
-                )}
+              <button onClick={handleExportCSV} disabled={isExportingCSV} className="px-4 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold text-sm hover:bg-[#3d421e] transition-all hover:shadow-lg flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                {isExportingCSV ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}Export CSV
               </button>
-              <button
-                onClick={() => navigate('/onboard')}
-                className="px-4 py-2.5 bg-white text-[#191919] rounded-xl font-sans font-semibold text-sm hover:bg-[#F6F6F2] transition-all hover:shadow-lg flex items-center gap-2"
-              >
-                <UserPlus size={16} />
-                Add Client
+              <button onClick={() => navigate('/onboard')} className="px-4 py-2.5 bg-white text-[#191919] rounded-xl font-sans font-semibold text-sm hover:bg-[#F6F6F2] transition-all hover:shadow-lg flex items-center gap-2">
+                <UserPlus size={16} />Add Client
               </button>
-              <button
-                onClick={async () => {
-                  await logout();
-                  navigate('/admin-login');
-                }}
-                className="px-4 py-2.5 bg-red-600/80 text-white rounded-xl font-sans font-semibold text-sm hover:bg-red-700 transition-all hover:shadow-lg flex items-center gap-2"
-              >
-                <LogOut size={16} />
-                Logout
+              <button onClick={async () => { await logout(); navigate('/admin-login'); }} className="px-4 py-2.5 bg-red-600/80 text-white rounded-xl font-sans font-semibold text-sm hover:bg-red-700 transition-all hover:shadow-lg flex items-center gap-2">
+                <LogOut size={16} />Logout
               </button>
             </div>
           </div>
@@ -395,38 +360,23 @@ const AdminDashboard = () => {
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mb-8">
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
-              <div className="flex items-center gap-2 mb-1">
-                <Users size={14} className="text-[#4D5324]" />
-                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Total</h3>
-              </div>
+              <div className="flex items-center gap-2 mb-1"><Users size={14} className="text-[#4D5324]" /><h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Total</h3></div>
               <p className="font-serif text-2xl text-[#191919]">{stats.total}</p>
             </div>
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
-              <div className="flex items-center gap-2 mb-1">
-                <Clock size={14} className="text-yellow-600" />
-                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Pending</h3>
-              </div>
+              <div className="flex items-center gap-2 mb-1"><Clock size={14} className="text-yellow-600" /><h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Pending</h3></div>
               <p className="font-serif text-2xl text-yellow-600">{stats.pending}</p>
             </div>
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
-              <div className="flex items-center gap-2 mb-1">
-                <Calendar size={14} className="text-blue-600" />
-                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Scheduled</h3>
-              </div>
+              <div className="flex items-center gap-2 mb-1"><Calendar size={14} className="text-blue-600" /><h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Scheduled</h3></div>
               <p className="font-serif text-2xl text-blue-600">{stats.scheduled}</p>
             </div>
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
-              <div className="flex items-center gap-2 mb-1">
-                <UserCheck size={14} className="text-purple-600" />
-                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Registered</h3>
-              </div>
+              <div className="flex items-center gap-2 mb-1"><UserCheck size={14} className="text-purple-600" /><h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Registered</h3></div>
               <p className="font-serif text-2xl text-purple-600">{stats.registered}</p>
             </div>
             <div className="bg-white p-4 rounded-2xl shadow-sm border border-[#191919]/5">
-              <div className="flex items-center gap-2 mb-1">
-                <CheckCircle size={14} className="text-[#4D5324]" />
-                <h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Active</h3>
-              </div>
+              <div className="flex items-center gap-2 mb-1"><CheckCircle size={14} className="text-[#4D5324]" /><h3 className="font-sans text-[10px] font-semibold text-[#191919]/40 uppercase tracking-wider">Active</h3></div>
               <p className="font-serif text-2xl text-[#4D5324]">{stats.active}</p>
             </div>
           </div>
@@ -436,26 +386,25 @@ const AdminDashboard = () => {
             <div className="flex flex-wrap gap-4">
               <div className="flex-1 min-w-[200px] relative">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                <input
-                  type="text"
-                  placeholder="Search by name, PAN or email..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans text-sm text-[#191919] placeholder:text-[#191919]/40 focus:ring-2 focus:ring-[#4D5324] focus:border-transparent transition-all"
-                />
+                <input type="text" placeholder="Search by name, PAN or email..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans text-sm text-[#191919] placeholder:text-[#191919]/40 focus:ring-2 focus:ring-[#4D5324] focus:border-transparent transition-all" />
               </div>
               <div className="min-w-[150px] relative">
                 <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans text-sm text-[#191919] focus:ring-2 focus:ring-[#4D5324] focus:border-transparent transition-all appearance-none"
-                >
+                <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans text-sm text-[#191919] focus:ring-2 focus:ring-[#4D5324] focus:border-transparent transition-all appearance-none">
                   <option value="all">All Statuses</option>
                   <option value="pending">Pending</option>
                   <option value="scheduled">Scheduled</option>
                   <option value="registered">Registered</option>
                   <option value="active">Active</option>
+                </select>
+              </div>
+              {/* NEW: Type Filter */}
+              <div className="min-w-[150px] relative">
+                <Filter className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
+                <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans text-sm text-[#191919] focus:ring-2 focus:ring-[#4D5324] focus:border-transparent transition-all appearance-none">
+                  <option value="all">All Types</option>
+                  <option value="retail">Retail</option>
+                  <option value="corporate">Corporate</option>
                 </select>
               </div>
             </div>
@@ -474,34 +423,34 @@ const AdminDashboard = () => {
                 const isPredicting = predictingClients[client.id];
                 const RiskIcon = prediction ? (riskIcons[prediction.prediction] || Target) : null;
                 const riskColor = prediction ? (riskColors[prediction.prediction] || 'bg-gray-100 text-gray-800 border-gray-200') : '';
-                const riskCapacity = client.status === 'Active' ? calculateRiskCapacity(client) : null;
+                const isCorporate = client.clientType === 'Corporate';
+                const riskCapacity = client.status === 'Active' && !isCorporate ? calculateRiskCapacity(client) : null;
+                const corporateRatios = client.corporateRatios;
                 
                 return (
-                  <div
-                    key={client.id}
-                    className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 overflow-hidden hover:shadow-md transition-all hover:border-[#4D5324]/20"
-                  >
+                  <div key={client.id} className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 overflow-hidden hover:shadow-md transition-all hover:border-[#4D5324]/20">
                     <div className="p-6">
                       <div className="flex items-start justify-between mb-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-xl bg-[#4D5324]/10 flex items-center justify-center flex-shrink-0">
-                            <Users className="w-6 h-6 text-[#4D5324]" />
+                          <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${isCorporate ? 'bg-blue-100' : 'bg-[#4D5324]/10'}`}>
+                            {isCorporate ? <Building2 className="w-6 h-6 text-blue-600" /> : <Users className="w-6 h-6 text-[#4D5324]" />}
                           </div>
                           <div>
                             <h3 className="font-serif text-lg text-[#191919]">{client.name}</h3>
-                            <span className={`inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full font-semibold ${getStatusColor(client.status)}`}>
-                              <StatusIcon size={12} />
-                              {getStatusBadge(client.status)}
-                            </span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={`inline-flex items-center gap-1 text-xs px-3 py-1 rounded-full font-semibold ${getStatusColor(client.status)}`}>
+                                <StatusIcon size={12} />
+                                {getStatusBadge(client.status)}
+                              </span>
+                              {/* Corporate/Retail Badge */}
+                              <span className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full font-semibold ${isCorporate ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>
+                                {isCorporate ? <Building2 size={10} /> : <UserIcon size={10} />}
+                                {isCorporate ? 'Corporate' : 'Retail'}
+                              </span>
+                            </div>
                           </div>
                         </div>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(client.id, client.name);
-                          }}
-                          className="text-[#191919]/30 hover:text-red-500 transition-colors p-1"
-                        >
+                        <button onClick={(e) => { e.stopPropagation(); handleDelete(client.id, client.name); }} className="text-[#191919]/30 hover:text-red-500 transition-colors p-1">
                           <Trash2 size={18} />
                         </button>
                       </div>
@@ -509,21 +458,22 @@ const AdminDashboard = () => {
                       <div className="space-y-1.5 font-sans text-sm">
                         <p><span className="text-[#191919]/40">Email:</span> <span className="text-[#191919]">{client.email}</span></p>
                         <p><span className="text-[#191919]/40">Phone:</span> <span className="text-[#191919]">{client.phone}</span></p>
-                        <p><span className="text-[#191919]/40">PAN:</span> <span className="text-[#191919]">{client.panCardNumber || 'Not provided'}</span></p>
+                        {!isCorporate && (
+                          <p><span className="text-[#191919]/40">PAN:</span> <span className="text-[#191919]">{client.panCardNumber || 'Not provided'}</span></p>
+                        )}
+                        {isCorporate && client.cinNumber && (
+                          <p><span className="text-[#191919]/40">CIN:</span> <span className="text-[#191919]">{client.cinNumber}</span></p>
+                        )}
                         
-                        {/* ML Risk Profile */}
-                        {client.status === 'Active' && (
+                        {/* ML Risk Profile - ONLY for Retail Active clients */}
+                        {client.status === 'Active' && !isCorporate && (
                           <div className="mt-3 pt-3 border-t border-[#191919]/10">
                             <p className="text-[#191919]/40 text-xs mb-1.5">Risk Profile:</p>
                             {isPredicting ? (
-                              <div className="flex items-center gap-2 text-xs text-[#191919]/40">
-                                <Loader2 size={12} className="animate-spin" />
-                                Analyzing...
-                              </div>
+                              <div className="flex items-center gap-2 text-xs text-[#191919]/40"><Loader2 size={12} className="animate-spin" />Analyzing...</div>
                             ) : prediction ? (
                               <span className={`inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-full font-semibold border ${riskColor}`}>
-                                {RiskIcon && <RiskIcon size={12} />}
-                                {prediction.prediction}
+                                {RiskIcon && <RiskIcon size={12} />}{prediction.prediction}
                               </span>
                             ) : (
                               <span className="text-xs text-[#191919]/40">Not available</span>
@@ -531,101 +481,70 @@ const AdminDashboard = () => {
                           </div>
                         )}
 
-                        {/* ✅ NEW: Risk Capacity Section for Active clients */}
-                        {client.status === 'Active' && riskCapacity && (
+                        {/* Risk Capacity - ONLY for Retail Active clients */}
+                        {client.status === 'Active' && !isCorporate && riskCapacity && (
                           <div className="mt-3 pt-3 border-t border-[#191919]/10">
                             <div className="flex items-center justify-between mb-2">
-                              <p className="text-[#191919]/40 text-xs flex items-center gap-1.5">
-                                <Calculator size={12} className="text-[#4D5324]" />
-                                Risk Capacity:
-                              </p>
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${riskCapacity.capacityBg} ${riskCapacity.capacityColor}`}>
-                                {riskCapacity.capacityLevel}
-                              </span>
+                              <p className="text-[#191919]/40 text-xs flex items-center gap-1.5"><Calculator size={12} className="text-[#4D5324]" />Risk Capacity:</p>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${riskCapacity.capacityBg} ${riskCapacity.capacityColor}`}>{riskCapacity.capacityLevel}</span>
                             </div>
-                            
-                            {/* Composite Score Bar */}
                             <div className="mb-2">
-                              <div className="flex justify-between items-center mb-0.5">
-                                <span className="text-[10px] text-[#191919]/40">Composite Score</span>
-                                <span className="text-[10px] font-bold text-[#191919]">
-                                  {(riskCapacity.compositeScore * 100).toFixed(0)}%
-                                </span>
-                              </div>
-                              <div className="h-1.5 bg-[#191919]/10 rounded-full overflow-hidden">
-                                <div 
-                                  className="h-full bg-[#4D5324] rounded-full"
-                                  style={{ width: `${riskCapacity.compositeScore * 100}%` }}
-                                />
-                              </div>
+                              <div className="flex justify-between items-center mb-0.5"><span className="text-[10px] text-[#191919]/40">Composite Score</span><span className="text-[10px] font-bold text-[#191919]">{(riskCapacity.compositeScore * 100).toFixed(0)}%</span></div>
+                              <div className="h-1.5 bg-[#191919]/10 rounded-full overflow-hidden"><div className="h-full bg-[#4D5324] rounded-full" style={{ width: `${riskCapacity.compositeScore * 100}%` }} /></div>
                             </div>
-
-                            {/* Mini Metrics Grid */}
                             <div className="grid grid-cols-3 gap-2 mt-2">
+                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center"><p className="text-[9px] text-[#191919]/40">Runway</p><p className="text-[11px] font-bold text-[#191919]">{riskCapacity.survivalRunway >= 99 ? '∞' : `${riskCapacity.survivalRunway.toFixed(1)}y`}</p></div>
+                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center"><p className="text-[9px] text-[#191919]/40">Liq/Inc</p><p className="text-[11px] font-bold text-[#191919]">{riskCapacity.liquidToIncomeRatio.toFixed(1)}x</p></div>
+                              <div className="p-2 bg-[#F6F6F2] rounded-lg text-center"><p className="text-[9px] text-[#191919]/40">Pas Cov</p><p className="text-[11px] font-bold text-[#191919]">{riskCapacity.passiveCoverage >= 99 ? '∞' : `${riskCapacity.passiveCoverage.toFixed(1)}x`}</p></div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Corporate Ratios - ONLY for Corporate Active clients */}
+                        {client.status === 'Active' && isCorporate && corporateRatios && (
+                          <div className="mt-3 pt-3 border-t border-[#191919]/10">
+                            <p className="text-[#191919]/40 text-xs mb-1.5 flex items-center gap-1.5">
+                              <Calculator size={12} className="text-[#4D5324]" />
+                              Key Ratios (2025F):
+                            </p>
+                            <div className="grid grid-cols-3 gap-2">
                               <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
-                                <p className="text-[9px] text-[#191919]/40">Runway</p>
-                                <p className="text-[11px] font-bold text-[#191919]">
-                                  {riskCapacity.survivalRunway >= 99 ? '∞' : `${riskCapacity.survivalRunway.toFixed(1)}y`}
-                                </p>
+                                <p className="text-[9px] text-[#191919]/40">EV/EBITDA</p>
+                                <p className="text-[11px] font-bold text-[#191919]">{corporateRatios.yearlyRatios?.[2]?.evEbitda || 'N/A'}</p>
                               </div>
                               <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
-                                <p className="text-[9px] text-[#191919]/40">Liq/Inc</p>
-                                <p className="text-[11px] font-bold text-[#191919]">
-                                  {riskCapacity.liquidToIncomeRatio.toFixed(1)}x
-                                </p>
+                                <p className="text-[9px] text-[#191919]/40">Gross Margin</p>
+                                <p className="text-[11px] font-bold text-[#191919]">{corporateRatios.yearlyRatios?.[2]?.grossMargin || 'N/A'}</p>
                               </div>
                               <div className="p-2 bg-[#F6F6F2] rounded-lg text-center">
-                                <p className="text-[9px] text-[#191919]/40">Pas Cov</p>
-                                <p className="text-[11px] font-bold text-[#191919]">
-                                  {riskCapacity.passiveCoverage >= 99 ? '∞' : `${riskCapacity.passiveCoverage.toFixed(1)}x`}
-                                </p>
+                                <p className="text-[9px] text-[#191919]/40">EBITDA Margin</p>
+                                <p className="text-[11px] font-bold text-[#191919]">{corporateRatios.yearlyRatios?.[2]?.ebitdaMargin || 'N/A'}</p>
                               </div>
                             </div>
                           </div>
                         )}
                         
                         {client.status === 'Pending' && (
-                          <p className="text-xs text-yellow-600 mt-1 flex items-center gap-1">
-                            <Clock size={12} /> Awaiting approval
-                          </p>
+                          <p className="text-xs text-yellow-600 mt-1 flex items-center gap-1"><Clock size={12} /> Awaiting approval</p>
                         )}
                         {client.status === 'Scheduled' && (
-                          <p className="text-xs text-blue-600 mt-1 flex items-center gap-1">
-                            <Calendar size={12} /> Approved for registration
-                          </p>
+                          <p className="text-xs text-blue-600 mt-1 flex items-center gap-1"><Calendar size={12} /> Approved for registration</p>
                         )}
                         {client.status === 'Registered' && (
-                          <p className="text-xs text-purple-600 mt-1 flex items-center gap-1">
-                            <UserCheck size={12} /> Registered, profile pending
-                          </p>
+                          <p className="text-xs text-purple-600 mt-1 flex items-center gap-1"><UserCheck size={12} /> Registered, profile pending</p>
                         )}
                         {client.status === 'Active' && (
-                          <p className="text-xs text-[#4D5324] mt-1 flex items-center gap-1">
-                            <CheckCircle size={12} /> Profile complete
-                          </p>
+                          <p className="text-xs text-[#4D5324] mt-1 flex items-center gap-1"><CheckCircle size={12} /> Profile complete</p>
                         )}
                       </div>
 
                       <div className="mt-4 pt-4 border-t border-[#191919]/10 flex flex-wrap gap-2 justify-between items-center">
-                        <span className="font-sans text-xs text-[#191919]/40">
-                          Submitted {client.submittedAt ? new Date(client.submittedAt).toLocaleDateString() : 'N/A'}
-                        </span>
+                        <span className="font-sans text-xs text-[#191919]/40">Submitted {client.submittedAt ? new Date(client.submittedAt).toLocaleDateString() : 'N/A'}</span>
                         <div className="flex gap-2">
                           {client.status === 'Pending' && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleApprove(client.id, client.name);
-                              }}
-                              className="text-xs px-3 py-1.5 bg-[#4D5324] text-white rounded-lg font-sans font-semibold hover:bg-[#3d421e] transition-all"
-                            >
-                              Approve
-                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); handleApprove(client.id, client.name); }} className="text-xs px-3 py-1.5 bg-[#4D5324] text-white rounded-lg font-sans font-semibold hover:bg-[#3d421e] transition-all">Approve</button>
                           )}
-                          <button
-                            onClick={() => navigate(`/client/${client.id}`)}
-                            className="text-xs px-3 py-1.5 bg-[#F6F6F2] text-[#191919] rounded-lg font-sans font-semibold hover:bg-[#191919]/10 transition-all inline-flex items-center gap-1"
-                          >
+                          <button onClick={() => navigate(`/client/${client.id}`)} className="text-xs px-3 py-1.5 bg-[#F6F6F2] text-[#191919] rounded-lg font-sans font-semibold hover:bg-[#191919]/10 transition-all inline-flex items-center gap-1">
                             View <ChevronRight size={12} />
                           </button>
                         </div>
