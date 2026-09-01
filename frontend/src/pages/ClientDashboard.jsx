@@ -47,10 +47,8 @@ import {
   DollarSign
 } from 'lucide-react';
 
-// ML API Configuration
 const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'https://poseidon-ml-syu2.onrender.com';
 
-// ============ RISK CAPACITY FORMULAS ============
 const calculateRiskCapacity = (client) => {
   const assets = client.assets || {};
   const activeIncome = Number(client.activeIncome) || 0;
@@ -202,7 +200,6 @@ const ClientDashboard = () => {
     }
   };
 
-  // ============ PredictionCard COMPONENT (MISSING - ADDED HERE) ============
   const PredictionCard = () => {
     if (predicting) {
       return (
@@ -226,12 +223,7 @@ const ClientDashboard = () => {
             </div>
             <h3 className="font-serif text-xl text-[#191919]">Unable to Generate</h3>
             <p className="font-sans text-sm text-[#191919]/60 mt-2">{predictionError}</p>
-            <button
-              onClick={handlePrediction}
-              className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg"
-            >
-              Try Again
-            </button>
+            <button onClick={handlePrediction} className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg">Try Again</button>
           </div>
         </div>
       );
@@ -245,16 +237,9 @@ const ClientDashboard = () => {
               <BrainCircuit className="w-8 h-8 text-[#4D5324]" />
             </div>
             <h3 className="font-serif text-xl text-[#191919]">AI Recommendation</h3>
-            <p className="font-sans text-sm text-[#191919]/60 mt-2">
-              Get personalized investment recommendations based on your profile
-            </p>
-            <button
-              onClick={handlePrediction}
-              disabled={predicting}
-              className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2"
-            >
-              <Sparkles size={18} />
-              Get Recommendation
+            <p className="font-sans text-sm text-[#191919]/60 mt-2">Get personalized investment recommendations based on your profile</p>
+            <button onClick={handlePrediction} disabled={predicting} className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2">
+              <Sparkles size={18} />Get Recommendation
             </button>
           </div>
         </div>
@@ -262,62 +247,31 @@ const ClientDashboard = () => {
     }
 
     const confidencePercent = (prediction.confidence * 100).toFixed(1);
-    const confidenceColor = 
-      prediction.confidence > 0.8 ? 'text-[#4D5324]' :
-      prediction.confidence > 0.6 ? 'text-yellow-600' : 'text-red-600';
+    const confidenceColor = prediction.confidence > 0.8 ? 'text-[#4D5324]' : prediction.confidence > 0.6 ? 'text-yellow-600' : 'text-red-600';
 
     return (
       <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
         <div className="flex items-start justify-between mb-4">
           <div>
-            <h3 className="font-serif text-xl text-[#191919] flex items-center gap-2">
-              <Target size={20} className="text-[#4D5324]" />
-              Your Risk Profile
-            </h3>
-            <p className="font-sans text-xs text-[#191919]/40 mt-1">
-              AI-powered analysis
-            </p>
+            <h3 className="font-serif text-xl text-[#191919] flex items-center gap-2"><Target size={20} className="text-[#4D5324]" />Your Risk Profile</h3>
+            <p className="font-sans text-xs text-[#191919]/40 mt-1">AI-powered analysis</p>
           </div>
           <div className="text-right">
-            <span className={`font-sans text-sm font-semibold ${confidenceColor}`}>
-              {confidencePercent}%
-            </span>
+            <span className={`font-sans text-sm font-semibold ${confidenceColor}`}>{confidencePercent}%</span>
             <p className="font-sans text-[10px] text-[#191919]/40">confidence</p>
           </div>
         </div>
-
         <div className="p-4 bg-[#4D5324]/5 rounded-xl border border-[#4D5324]/10">
           <div className="flex items-start gap-3">
             <Lightbulb className="w-5 h-5 text-[#4D5324] shrink-0 mt-0.5" />
             <div>
-              <p className="font-serif text-lg text-[#191919] font-semibold">
-                {prediction.prediction}
-              </p>
-              {prediction.recommendation && (
-                <p className="font-sans text-sm text-[#191919]/70 mt-2 leading-relaxed">
-                  {prediction.recommendation}
-                </p>
-              )}
+              <p className="font-serif text-lg text-[#191919] font-semibold">{prediction.prediction}</p>
+              {prediction.recommendation && <p className="font-sans text-sm text-[#191919]/70 mt-2 leading-relaxed">{prediction.recommendation}</p>}
             </div>
           </div>
         </div>
-
-        <button
-          onClick={handlePrediction}
-          disabled={predicting}
-          className="mt-4 w-full px-4 py-2.5 bg-[#191919] text-white rounded-xl font-sans font-semibold hover:bg-black transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2"
-        >
-          {predicting ? (
-            <>
-              <Loader2 size={16} className="animate-spin" />
-              Analyzing...
-            </>
-          ) : (
-            <>
-              <RefreshCw size={16} />
-              Refresh Analysis
-            </>
-          )}
+        <button onClick={handlePrediction} disabled={predicting} className="mt-4 w-full px-4 py-2.5 bg-[#191919] text-white rounded-xl font-sans font-semibold hover:bg-black transition-all hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-2">
+          {predicting ? <><Loader2 size={16} className="animate-spin" />Analyzing...</> : <><RefreshCw size={16} />Refresh Analysis</>}
         </button>
       </div>
     );
@@ -345,12 +299,7 @@ const ClientDashboard = () => {
         <div className="min-h-screen pt-[80px] flex items-center justify-center bg-[#F6F6F2]">
           <div className="text-center">
             <p className="font-sans text-[#191919]/60">No client data found</p>
-            <button
-              onClick={() => navigate('/client-login')}
-              className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg"
-            >
-              Go to Login
-            </button>
+            <button onClick={() => navigate('/client-login')} className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg">Go to Login</button>
           </div>
         </div>
         <Footer />
@@ -416,6 +365,23 @@ const ClientDashboard = () => {
                   </div>
                   <button onClick={() => navigate('/corporate-profile/complete')} className="px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all inline-flex items-center gap-2">
                     Complete Profile Now<ArrowRight size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {client.profileComplete && (
+              <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-[#4D5324] shrink-0 mt-0.5" />
+                    <div>
+                      <h3 className="font-sans font-bold text-[#191919]">Profile Complete</h3>
+                      <p className="font-sans text-sm text-[#191919]/60">Your corporate financial profile is complete. You can edit it anytime.</p>
+                    </div>
+                  </div>
+                  <button onClick={() => navigate('/corporate-profile/edit')} className="px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all inline-flex items-center gap-2">
+                    <Edit size={14} /> Edit Profile
                   </button>
                 </div>
               </div>

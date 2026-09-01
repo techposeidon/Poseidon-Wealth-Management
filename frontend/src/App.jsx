@@ -146,12 +146,20 @@ function App() {
                   }
                 />
                 
-                {/* ============ CORPORATE PROFILE ROUTE ============ */}
+                {/* ============ CORPORATE PROFILE ROUTES ============ */}
                 <Route
                   path="/corporate-profile/complete"
                   element={
                     <ProtectedClientRoute>
-                      <CorporateProfileForm />
+                      <CorporateProfileForm mode="complete" />
+                    </ProtectedClientRoute>
+                  }
+                />
+                <Route
+                  path="/corporate-profile/edit"
+                  element={
+                    <ProtectedClientRoute requireProfileComplete={true}>
+                      <CorporateProfileForm mode="edit" />
                     </ProtectedClientRoute>
                   }
                 />
