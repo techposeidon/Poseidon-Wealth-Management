@@ -16,27 +16,24 @@ import {
   MapPin,
   Globe,
   ChevronRight,
-  CheckCircle2,
-  Table,
   TrendingUp,
   DollarSign,
   Calculator,
   Wallet,
-  FileSpreadsheet,
-  Briefcase,
-  Users,
-  Calendar
+  FileSpreadsheet
 } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
-const YEARS = ['2020A', '2021A', '2022A', '2023F', '2024F', '2025F', '2026F', '2027F', 'Term'];
+const ALL_YEARS = ['2020A', '2021A', '2022A', '2023F', '2024F', '2025F', '2026F', '2027F', 'Term'];
+const FORECAST_YEARS = ['2023F', '2024F', '2025F', '2026F', '2027F', 'Term'];
 
 const CorporateProfileForm = () => {
   const navigate = useNavigate();
   const { client, updateClient } = useClientAuth();
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
+
   const [formData, setFormData] = useState({
     companyPAN: '',
     cinNumber: '',
@@ -53,7 +50,7 @@ const CorporateProfileForm = () => {
       },
       revenue: {
         daysInPeriod: {},
-        plantCapacity: {},
+        plantCapacity: '1600',
         salesVolumeGrowth: {},
         salesVolumePerDay: {},
         pricingIncreases: {},
@@ -65,8 +62,8 @@ const CorporateProfileForm = () => {
         inflation: {}
       },
       incomeStatement: {
-        interestExpense: {},
-        taxRate: {},
+        interestExpense: '2520',
+        taxRate: '30.0',
         sgna: {},
         other: {},
         depreciation: {},
@@ -95,18 +92,84 @@ const CorporateProfileForm = () => {
     }
   }, [client]);
 
-  const handleCompanyChange = (e) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  // Helper: Get numeric value safely
+  const getNum = (value) => {
+    if (value === undefined || value === null || value === '') return 0;
+    const num = Number(value);
+    return isNaN(num) ? 0 : num;
   };
 
-  const handleDriverSwitchChange = (value) => {
-    setFormData(prev => ({
-      ...prev,
-      corporateFinancialData: {
-        ...prev.corporateFinancialData,
-        drivers: { ...prev.corporateFinancialData.drivers, driverSwitch: value }
-      }
-    }));
+  // Calculate Revenue from Sales Volume and Unit Price
+  const calculateRevenue = (year) => {
+    const daysInPeriod = getNum(formData.corporateFinancialData.revenue.daysInPeriod[year]) || 365;
+    const salesVolumePerDay = getNum(formData.corporateFinancialData.revenue.salesVolumePerDay[year]);
+    const unitPrice = getNum(formData.corporateFinancialData.revenue.unitPrice[year]);
+    const salesVolumeUnits = salesVolumePerDay * daysInPeriod;
+    return salesVolumeUnits * unitPrice;
+  };
+
+  // Calculate COGS from costs
+  const calculateCOGS = (year) => {
+    const daysInPeriod = getNum(formData.corporateFinancialData.revenue.daysInPeriod[year]) || 365;
+    const salesVolumePerDay = getNum(formData.corporateFinancialData.revenue.salesVolumePerDay[year]);
+    const salesVolumeUnits = salesVolumePerDay * daysInPeriod;
+
+    const varMaterials = getNum(formData.corporateFinancialData.costs.variable.materials[year]);
+    const varPackaging = getNum(formData.corporateFinancialData.costs.variable.packaging[year]);
+    const varTransport = getNum(formData.corporateFinancialData.costs.variable.transportation[year]);
+    const fixLabor = getNum(formData.corporateFinancialData.costs.fixed.labor[year]);
+    const fixUtilities = getNum(formData.corporateFinancialData.costs.fixed.utilities[year]);
+    const fixInsurance = getNum(formData.corporateFinancialData.costs.fixed.insurance[year]);
+
+    const totalCostPerUnit = varMaterials + varPackaging + varTransport + fixLabor + fixUtilities + fixInsurance;
+    return totalCostPerUnit * salesVolumeUnits;
+  };
+
+  // Calculate EBITDA
+  const calculateEBITDA = (year) => {
+    const revenue = calculateRevenue(year);
+    const cogs = calculateCOGS(year);
+    const grossProfit = revenue - cogs;
+    const sgna = getNum(formData.corporateFinancialData.incomeStatement.sgna[year]);
+    const other = getNum(formData.corporateFinancialData.incomeStatement.other[year]);
+    return grossProfit - sgna - other;
+  };
+
+  // Calculate Net Income
+  const calculateNetIncome = (year) => {
+    const ebitda = calculateEBITDA(year);
+    const depreciation = getNum(formData.corporateFinancialData.incomeStatement.depreciation[year]);
+    const interest = getNum(formData.corporateFinancialData.incomeStatement.interest[year]);
+    const ebit = ebitda - depreciation;
+    const ebt = ebit - interest;
+    const taxRate = getNum(formData.corporateFinancialData.incomeStatement.taxRate);
+    const taxRateDecimal = taxRate > 1 ? taxRate / 100 : taxRate;
+    const currentTax = getNum(formData.corporateFinancialData.incomeStatement.currentTax[year]);
+    const deferredTax = getNum(formData.corporateFinancialData.incomeStatement.deferredTax[year]);
+    return ebt - currentTax - deferredTax;
+  };
+
+  // Calculate Working Capital
+  const calculateWorkingCapital = (year) => {
+    const daysInPeriod = getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[year]) || 365;
+    const revenue = calculateRevenue(year);
+    const cogs = calculateCOGS(year);
+    const arDays = getNum(formData.corporateFinancialData.workingCapital.arDays[year]);
+    const inventoryDays = getNum(formData.corporateFinancialData.workingCapital.inventoryDays[year]);
+    const apDays = getNum(formData.corporateFinancialData.workingCapital.apDays[year]);
+
+    const ar = (revenue * arDays) / daysInPeriod;
+    const inventory = (cogs * inventoryDays) / daysInPeriod;
+    const ap = (cogs * apDays) / daysInPeriod;
+    const currentAssets = ar + inventory;
+    const currentLiabilities = ap;
+    const netWorkingCapital = currentAssets - currentLiabilities;
+
+    return { ar, inventory, ap, currentAssets, currentLiabilities, netWorkingCapital };
+  };
+
+  const handleCompanyChange = (e) => {
+    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const handleCellChange = (section, subSection, row, year, value) => {
@@ -127,32 +190,59 @@ const CorporateProfileForm = () => {
     });
   };
 
-  const renderYearInputs = (section, subSection, row, prefix = '') => {
-    return YEARS.map(year => (
-      <td key={year} className="px-2 py-2">
+  const handleSingleValueChange = (section, field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      corporateFinancialData: {
+        ...prev.corporateFinancialData,
+        [section]: {
+          ...prev.corporateFinancialData[section],
+          [field]: value
+        }
+      }
+    }));
+  };
+
+  // Render input cell
+  const renderInput = (section, subSection, row, year, placeholder = '0') => {
+    return (
+      <td className="px-1.5 py-1.5">
         <input
           type="text"
           value={formData.corporateFinancialData[section]?.[subSection]?.[row]?.[year] || ''}
           onChange={(e) => handleCellChange(section, subSection, row, year, e.target.value)}
-          className="w-full px-2 py-1.5 text-xs bg-[#F6F6F2] border border-[#191919]/10 rounded focus:ring-1 focus:ring-[#4D5324] focus:border-transparent text-center"
-          placeholder="0"
+          className="w-full px-2 py-1.5 text-[11px] bg-[#F6F6F2] border border-[#191919]/10 rounded focus:ring-1 focus:ring-[#4D5324] focus:border-transparent text-center"
+          placeholder={placeholder}
         />
       </td>
-    ));
+    );
   };
 
-  const renderSimpleYearInputs = (section, row) => {
-    return YEARS.map(year => (
-      <td key={year} className="px-2 py-2">
+  // Render simple input (no subsection)
+  const renderSimpleInput = (section, row, year, placeholder = '0') => {
+    return (
+      <td className="px-1.5 py-1.5">
         <input
           type="text"
           value={formData.corporateFinancialData[section]?.[row]?.[year] || ''}
           onChange={(e) => handleCellChange(section, null, row, year, e.target.value)}
-          className="w-full px-2 py-1.5 text-xs bg-[#F6F6F2] border border-[#191919]/10 rounded focus:ring-1 focus:ring-[#4D5324] focus:border-transparent text-center"
-          placeholder="0"
+          className="w-full px-2 py-1.5 text-[11px] bg-[#F6F6F2] border border-[#191919]/10 rounded focus:ring-1 focus:ring-[#4D5324] focus:border-transparent text-center"
+          placeholder={placeholder}
         />
       </td>
-    ));
+    );
+  };
+
+  // Render calculated cell (greyed out)
+  const renderCalculated = (value, prefix = '') => {
+    const displayValue = value !== 0 && !isNaN(value) ? `${prefix}${Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })}` : '—';
+    return (
+      <td className="px-1.5 py-1.5">
+        <div className="w-full px-2 py-1.5 text-[11px] bg-[#191919]/5 border border-[#191919]/5 rounded text-center text-[#191919]/60 font-medium">
+          {displayValue}
+        </div>
+      </td>
+    );
   };
 
   const validateStep = () => {
@@ -208,11 +298,11 @@ const CorporateProfileForm = () => {
   };
 
   const steps = [
-    { num: 1, label: 'Company Details', icon: Building2 },
+    { num: 1, label: 'Company', icon: Building2 },
     { num: 2, label: 'Drivers', icon: TrendingUp },
     { num: 3, label: 'Revenue', icon: DollarSign },
     { num: 4, label: 'Costs', icon: Calculator },
-    { num: 5, label: 'Income Statement', icon: FileSpreadsheet },
+    { num: 5, label: 'Income', icon: FileSpreadsheet },
     { num: 6, label: 'Working Capital', icon: Wallet }
   ];
 
@@ -220,7 +310,7 @@ const CorporateProfileForm = () => {
     <>
       <Navbar />
       <div className="min-h-screen bg-[#F6F6F2] pt-20 pb-12">
-        <div className="container-custom max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="container-custom max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Progress Bar */}
           <div className="mb-8">
             <div className="flex items-center justify-between flex-wrap gap-2 mb-6">
@@ -242,18 +332,15 @@ const CorporateProfileForm = () => {
               })}
             </div>
             <div className="h-1.5 bg-[#191919]/10 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-[#4D5324] rounded-full transition-all duration-500"
-                style={{ width: `${(step / 6) * 100}%` }}
-              />
+              <div className="h-full bg-[#4D5324] rounded-full transition-all duration-500" style={{ width: `${(step / 6) * 100}%` }} />
             </div>
           </div>
 
           {/* Form Card */}
-          <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-6 md:p-8">
+          <div className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 p-4 md:p-6">
             {/* Step 1: Company Details */}
             {step === 1 && (
-              <div className="space-y-6">
+              <div className="space-y-6 max-w-2xl">
                 <h2 className="font-serif text-2xl text-[#191919] flex items-center gap-2">
                   <Building2 size={24} className="text-[#4D5324]" />
                   Company Details
@@ -263,24 +350,14 @@ const CorporateProfileForm = () => {
                     <label className="block font-sans font-semibold text-sm mb-2">Company PAN *</label>
                     <div className="relative">
                       <BadgeCheck className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                      <input
-                        type="text" name="companyPAN" value={formData.companyPAN}
-                        onChange={handleCompanyChange} maxLength="10"
-                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl uppercase"
-                        placeholder="ABCDE1234F" required
-                      />
+                      <input type="text" name="companyPAN" value={formData.companyPAN} onChange={handleCompanyChange} maxLength="10" className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl uppercase" placeholder="ABCDE1234F" required />
                     </div>
                   </div>
                   <div>
                     <label className="block font-sans font-semibold text-sm mb-2">CIN *</label>
                     <div className="relative">
                       <FileText className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                      <input
-                        type="text" name="cinNumber" value={formData.cinNumber}
-                        onChange={handleCompanyChange}
-                        className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl"
-                        placeholder="U12345MH2023PTC123456" required
-                      />
+                      <input type="text" name="cinNumber" value={formData.cinNumber} onChange={handleCompanyChange} className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl" placeholder="U12345MH2023PTC123456" required />
                     </div>
                   </div>
                 </div>
@@ -288,24 +365,14 @@ const CorporateProfileForm = () => {
                   <label className="block font-sans font-semibold text-sm mb-2">Company Address</label>
                   <div className="relative">
                     <MapPin className="absolute left-4 top-4 w-4 h-4 text-[#191919]/40" />
-                    <textarea
-                      name="companyAddress" value={formData.companyAddress}
-                      onChange={handleCompanyChange} rows="3"
-                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl resize-none"
-                      placeholder="Enter company address"
-                    />
+                    <textarea name="companyAddress" value={formData.companyAddress} onChange={handleCompanyChange} rows="3" className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl resize-none" placeholder="Enter company address" />
                   </div>
                 </div>
                 <div>
                   <label className="block font-sans font-semibold text-sm mb-2">Website (Optional)</label>
                   <div className="relative">
                     <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#191919]/40" />
-                    <input
-                      type="url" name="website" value={formData.website}
-                      onChange={handleCompanyChange}
-                      className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl"
-                      placeholder="https://www.company.com"
-                    />
+                    <input type="url" name="website" value={formData.website} onChange={handleCompanyChange} className="w-full pl-11 pr-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl" placeholder="https://www.company.com" />
                   </div>
                 </div>
               </div>
@@ -319,12 +386,19 @@ const CorporateProfileForm = () => {
                   Drivers
                 </h2>
                 
-                {/* Driver Switch */}
                 <div>
                   <label className="block font-sans font-semibold text-sm mb-2">Model Running:</label>
                   <select
                     value={formData.corporateFinancialData.drivers.driverSwitch}
-                    onChange={(e) => handleDriverSwitchChange(e.target.value)}
+                    onChange={(e) => {
+                      setFormData(prev => ({
+                        ...prev,
+                        corporateFinancialData: {
+                          ...prev.corporateFinancialData,
+                          drivers: { ...prev.corporateFinancialData.drivers, driverSwitch: e.target.value }
+                        }
+                      }));
+                    }}
                     className="w-full md:w-64 px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl font-sans"
                   >
                     <option value="Best">Best Case Drivers</option>
@@ -333,94 +407,94 @@ const CorporateProfileForm = () => {
                   </select>
                 </div>
 
-                {/* Sales Volume Growth */}
+                {/* Sales Volume Growth - Forecast years only */}
                 <div className="overflow-x-auto">
                   <h3 className="font-sans font-bold text-sm mb-2">Sales Volume Growth</h3>
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[600px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Case</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Case</th>
+                        {FORECAST_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {['best', 'base', 'worst'].map(caseType => (
                         <tr key={caseType} className="border-t border-[#191919]/5">
                           <td className="px-2 py-2 text-xs font-semibold capitalize">{caseType}</td>
-                          {renderYearInputs('drivers', 'salesVolumeGrowth', caseType)}
+                          {FORECAST_YEARS.map(y => renderInput('drivers', 'salesVolumeGrowth', caseType, y))}
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
 
-                {/* Pricing Increases */}
+                {/* Pricing Increases - Forecast years only */}
                 <div className="overflow-x-auto">
                   <h3 className="font-sans font-bold text-sm mb-2">Pricing Increases</h3>
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[600px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Case</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Case</th>
+                        {FORECAST_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {['best', 'base', 'worst'].map(caseType => (
                         <tr key={caseType} className="border-t border-[#191919]/5">
                           <td className="px-2 py-2 text-xs font-semibold capitalize">{caseType}</td>
-                          {renderYearInputs('drivers', 'pricingIncreases', caseType)}
+                          {FORECAST_YEARS.map(y => renderInput('drivers', 'pricingIncreases', caseType, y))}
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
 
-                {/* Capex */}
+                {/* Capex - Forecast years only */}
                 <div className="overflow-x-auto">
                   <h3 className="font-sans font-bold text-sm mb-2">Capital Expenditure (USD thousands)</h3>
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[600px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Case</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Case</th>
+                        {FORECAST_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {['best', 'base', 'worst'].map(caseType => (
                         <tr key={caseType} className="border-t border-[#191919]/5">
                           <td className="px-2 py-2 text-xs font-semibold capitalize">{caseType}</td>
-                          {renderYearInputs('drivers', 'capex', caseType)}
+                          {FORECAST_YEARS.map(y => renderInput('drivers', 'capex', caseType, y))}
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
 
-                {/* Inflation */}
+                {/* Inflation - All years */}
                 <div className="overflow-x-auto">
                   <h3 className="font-sans font-bold text-sm mb-2">Inflation Rate (%)</h3>
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[600px]">
                     <thead>
                       <tr>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       <tr className="border-t border-[#191919]/5">
-                        {renderSimpleYearInputs('drivers', 'inflationRate')}
+                        {ALL_YEARS.map(y => renderSimpleInput('drivers', 'inflationRate', y))}
                       </tr>
                     </tbody>
                   </table>
                 </div>
 
-                {/* Working Capital */}
+                {/* Working Capital - Forecast years only */}
                 <div className="overflow-x-auto">
                   <h3 className="font-sans font-bold text-sm mb-2">Working Capital (Days)</h3>
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[600px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Item</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Item</th>
+                        {FORECAST_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
@@ -429,7 +503,7 @@ const CorporateProfileForm = () => {
                           <td className="px-2 py-2 text-xs font-semibold">
                             {item === 'arDays' ? 'Accounts Receivable' : item === 'inventoryDays' ? 'Inventory' : 'Accounts Payable'}
                           </td>
-                          {renderYearInputs('drivers', 'workingCapital', item)}
+                          {FORECAST_YEARS.map(y => renderInput('drivers', 'workingCapital', item, y))}
                         </tr>
                       ))}
                     </tbody>
@@ -445,28 +519,61 @@ const CorporateProfileForm = () => {
                   <DollarSign size={24} className="text-[#4D5324]" />
                   Revenue Schedule
                 </h2>
+                
+                {/* Plant Capacity - single value */}
+                <div className="max-w-xs">
+                  <label className="block font-sans font-semibold text-sm mb-2">Plant Capacity (Units/Day)</label>
+                  <input
+                    type="text"
+                    value={formData.corporateFinancialData.revenue.plantCapacity}
+                    onChange={(e) => handleSingleValueChange('revenue', 'plantCapacity', e.target.value)}
+                    className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl"
+                    placeholder="1600"
+                  />
+                </div>
+
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[700px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Item</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Item</th>
+                        {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
-                      {[
-                        ['daysInPeriod', 'Days in Period'],
-                        ['plantCapacity', 'Plant Capacity (Units/Day)'],
-                        ['salesVolumeGrowth', 'Sales Volume Growth (%)'],
-                        ['salesVolumePerDay', 'Sales Volume (Units/Day)'],
-                        ['pricingIncreases', 'Pricing Increases (%)'],
-                        ['unitPrice', 'Unit Price (USD/Unit)']
-                      ].map(([row, label]) => (
-                        <tr key={row} className="border-t border-[#191919]/5">
-                          <td className="px-2 py-2 text-xs font-semibold">{label}</td>
-                          {renderSimpleYearInputs('revenue', row)}
-                        </tr>
-                      ))}
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Days in Period</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('revenue', 'daysInPeriod', y, '365'))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Sales Volume Growth (%)</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('revenue', 'salesVolumeGrowth', y))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Sales Volume (Units/Day)</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('revenue', 'salesVolumePerDay', y))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Pricing Increases (%)</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('revenue', 'pricingIncreases', y))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Unit Price (USD/Unit)</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('revenue', 'unitPrice', y))}
+                      </tr>
+                      {/* Calculated rows */}
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Sales Volume (Units) — Auto</td>
+                        {ALL_YEARS.map(y => {
+                          const days = getNum(formData.corporateFinancialData.revenue.daysInPeriod[y]) || 365;
+                          const perDay = getNum(formData.corporateFinancialData.revenue.salesVolumePerDay[y]);
+                          return renderCalculated(perDay * days);
+                        })}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Revenue — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateRevenue(y)))}
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -481,60 +588,74 @@ const CorporateProfileForm = () => {
                   Cost Schedule
                 </h2>
                 
-                {/* Variable Costs */}
                 <div className="overflow-x-auto">
                   <h3 className="font-sans font-bold text-sm mb-2">Variable Costs (USD/Unit)</h3>
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[700px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Item</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Item</th>
+                        {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {['materials', 'packaging', 'transportation'].map(item => (
                         <tr key={item} className="border-t border-[#191919]/5">
                           <td className="px-2 py-2 text-xs font-semibold capitalize">{item}</td>
-                          {renderYearInputs('costs', 'variable', item)}
+                          {ALL_YEARS.map(y => renderInput('costs', 'variable', item, y))}
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
 
-                {/* Fixed Costs */}
                 <div className="overflow-x-auto">
                   <h3 className="font-sans font-bold text-sm mb-2">Fixed Costs (USD/Unit)</h3>
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[700px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Item</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Item</th>
+                        {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       {['labor', 'utilities', 'insurance'].map(item => (
                         <tr key={item} className="border-t border-[#191919]/5">
                           <td className="px-2 py-2 text-xs font-semibold capitalize">{item}</td>
-                          {renderYearInputs('costs', 'fixed', item)}
+                          {ALL_YEARS.map(y => renderInput('costs', 'fixed', item, y))}
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
 
-                {/* Inflation */}
                 <div className="overflow-x-auto">
                   <h3 className="font-sans font-bold text-sm mb-2">Inflation Rate (%)</h3>
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[700px]">
                     <thead>
                       <tr>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
                       <tr className="border-t border-[#191919]/5">
-                        {renderSimpleYearInputs('costs', 'inflation')}
+                        {ALL_YEARS.map(y => renderSimpleInput('costs', 'inflation', y))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* COGS Auto-calculated */}
+                <div className="overflow-x-auto">
+                  <h3 className="font-sans font-bold text-sm mb-2">Total COGS — Auto Calculated</h3>
+                  <table className="w-full border-collapse min-w-[700px]">
+                    <thead>
+                      <tr>
+                        {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-t border-[#191919]/5">
+                        {ALL_YEARS.map(y => renderCalculated(calculateCOGS(y)))}
                       </tr>
                     </tbody>
                   </table>
@@ -549,30 +670,94 @@ const CorporateProfileForm = () => {
                   <FileSpreadsheet size={24} className="text-[#4D5324]" />
                   Income Statement
                 </h2>
+                
+                {/* Static values */}
+                <div className="grid grid-cols-2 gap-4 max-w-md">
+                  <div>
+                    <label className="block font-sans font-semibold text-sm mb-2">Interest Expense</label>
+                    <input type="text" value={formData.corporateFinancialData.incomeStatement.interestExpense} onChange={(e) => handleSingleValueChange('incomeStatement', 'interestExpense', e.target.value)} className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl" />
+                  </div>
+                  <div>
+                    <label className="block font-sans font-semibold text-sm mb-2">Tax Rate (%)</label>
+                    <input type="text" value={formData.corporateFinancialData.incomeStatement.taxRate} onChange={(e) => handleSingleValueChange('incomeStatement', 'taxRate', e.target.value)} className="w-full px-4 py-3 bg-[#F6F6F2] border border-[#191919]/10 rounded-xl" />
+                  </div>
+                </div>
+
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[700px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Item</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Item</th>
+                        {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
-                      {[
-                        ['interestExpense', 'Interest Expense'],
-                        ['taxRate', 'Tax Rate (%)'],
-                        ['sgna', 'SG&A'],
-                        ['other', 'Other'],
-                        ['depreciation', 'Depreciation'],
-                        ['interest', 'Interest'],
-                        ['currentTax', 'Current Tax'],
-                        ['deferredTax', 'Deferred Tax']
-                      ].map(([row, label]) => (
-                        <tr key={row} className="border-t border-[#191919]/5">
-                          <td className="px-2 py-2 text-xs font-semibold">{label}</td>
-                          {renderSimpleYearInputs('incomeStatement', row)}
-                        </tr>
-                      ))}
+                      {/* Auto-calculated */}
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Revenue — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateRevenue(y)))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">COGS — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateCOGS(y)))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Gross Profit — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateRevenue(y) - calculateCOGS(y)))}
+                      </tr>
+                      {/* Inputs */}
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">SG&A</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'sgna', y))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Other</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'other', y))}
+                      </tr>
+                      {/* Auto-calculated */}
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">EBITDA — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateEBITDA(y)))}
+                      </tr>
+                      {/* Inputs */}
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Depreciation</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'depreciation', y))}
+                      </tr>
+                      {/* Auto */}
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">EBIT — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateEBITDA(y) - getNum(formData.corporateFinancialData.incomeStatement.depreciation[y])))}
+                      </tr>
+                      {/* Inputs */}
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Interest</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'interest', y))}
+                      </tr>
+                      {/* Auto */}
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">EBT — Auto</td>
+                        {ALL_YEARS.map(y => {
+                          const ebitda = calculateEBITDA(y);
+                          const depreciation = getNum(formData.corporateFinancialData.incomeStatement.depreciation[y]);
+                          const interest = getNum(formData.corporateFinancialData.incomeStatement.interest[y]);
+                          return renderCalculated(ebitda - depreciation - interest);
+                        })}
+                      </tr>
+                      {/* Inputs */}
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Current Tax</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'currentTax', y))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Deferred Tax</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'deferredTax', y))}
+                      </tr>
+                      {/* Auto */}
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Net Income — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateNetIncome(y)))}
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -586,26 +771,57 @@ const CorporateProfileForm = () => {
                   <Wallet size={24} className="text-[#4D5324]" />
                   Working Capital Schedule
                 </h2>
+                
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse">
+                  <table className="w-full border-collapse min-w-[700px]">
                     <thead>
                       <tr>
-                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40">Item</th>
-                        {YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40">{y}</th>)}
+                        <th className="px-2 py-2 text-left text-[10px] uppercase tracking-wider text-[#191919]/40 bg-[#F6F6F2]">Item</th>
+                        {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px] text-[#191919]/40 bg-[#F6F6F2]">{y}</th>)}
                       </tr>
                     </thead>
                     <tbody>
-                      {[
-                        ['daysInPeriod', 'Days in Period'],
-                        ['arDays', 'Accounts Receivable (Days)'],
-                        ['inventoryDays', 'Inventory (Days)'],
-                        ['apDays', 'Accounts Payable (Days)']
-                      ].map(([row, label]) => (
-                        <tr key={row} className="border-t border-[#191919]/5">
-                          <td className="px-2 py-2 text-xs font-semibold">{label}</td>
-                          {renderSimpleYearInputs('workingCapital', row)}
-                        </tr>
-                      ))}
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Days in Period</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('workingCapital', 'daysInPeriod', y, '365'))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Accounts Receivable (Days)</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('workingCapital', 'arDays', y))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Inventory (Days)</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('workingCapital', 'inventoryDays', y))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5">
+                        <td className="px-2 py-2 text-xs font-semibold">Accounts Payable (Days)</td>
+                        {ALL_YEARS.map(y => renderSimpleInput('workingCapital', 'apDays', y))}
+                      </tr>
+                      {/* Auto-calculated */}
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Accounts Receivable — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateWorkingCapital(y).ar))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Inventory — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateWorkingCapital(y).inventory))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Accounts Payable — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateWorkingCapital(y).ap))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Current Assets — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateWorkingCapital(y).currentAssets))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Current Liabilities — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateWorkingCapital(y).currentLiabilities))}
+                      </tr>
+                      <tr className="border-t border-[#191919]/5 bg-[#F6F6F2]/50">
+                        <td className="px-2 py-2 text-xs font-semibold text-[#191919]/60">Net Working Capital — Auto</td>
+                        {ALL_YEARS.map(y => renderCalculated(calculateWorkingCapital(y).netWorkingCapital))}
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -615,11 +831,7 @@ const CorporateProfileForm = () => {
             {/* Navigation Buttons */}
             <div className="flex justify-between gap-4 pt-6 border-t border-[#191919]/10 mt-8">
               {step > 1 ? (
-                <button
-                  type="button"
-                  onClick={handleBack}
-                  className="px-6 py-3 bg-[#F6F6F2] text-[#191919] font-sans font-bold rounded-xl hover:bg-[#191919]/10 transition-all flex items-center gap-2"
-                >
+                <button type="button" onClick={handleBack} className="px-6 py-3 bg-[#F6F6F2] text-[#191919] font-sans font-bold rounded-xl hover:bg-[#191919]/10 transition-all flex items-center gap-2">
                   <ArrowLeft size={16} />
                   Back
                 </button>
@@ -628,21 +840,12 @@ const CorporateProfileForm = () => {
               )}
               
               {step < 6 ? (
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="px-6 py-3 bg-[#4D5324] text-white font-sans font-bold rounded-xl hover:bg-[#3d421e] transition-all flex items-center gap-2"
-                >
+                <button type="button" onClick={handleNext} className="px-6 py-3 bg-[#4D5324] text-white font-sans font-bold rounded-xl hover:bg-[#3d421e] transition-all flex items-center gap-2">
                   Next
                   <ArrowRight size={16} />
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={loading}
-                  className="px-6 py-3 bg-[#4D5324] text-white font-sans font-bold rounded-xl hover:bg-[#3d421e] transition-all flex items-center gap-2 disabled:opacity-50"
-                >
+                <button type="button" onClick={handleSubmit} disabled={loading} className="px-6 py-3 bg-[#4D5324] text-white font-sans font-bold rounded-xl hover:bg-[#3d421e] transition-all flex items-center gap-2 disabled:opacity-50">
                   {loading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                   Submit
                 </button>

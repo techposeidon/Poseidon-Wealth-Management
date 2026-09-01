@@ -431,6 +431,7 @@ function clientRowToAdminDTO(row) {
 }
 
 // ============ CORPORATE RATIO CALCULATIONS ============
+// ============ CORPORATE RATIO CALCULATIONS ============
 function calculateCorporateRatios(corporateFinancialData) {
   if (!corporateFinancialData || Object.keys(corporateFinancialData).length === 0) {
     return null;
@@ -454,25 +455,24 @@ function calculateCorporateRatios(corporateFinancialData) {
   };
 
   const yearlyRatios = years.map(year => {
+    // Get values from the form data structure
     const daysInPeriod = Number(corporateFinancialData.revenue?.daysInPeriod?.[year]) || 365;
-    const salesVolume = Number(corporateFinancialData.revenue?.salesVolume?.[year]) || 0;
-    const salesPrice = Number(corporateFinancialData.revenue?.salesPrice?.[year]) || 0;
-    const unitPrice = Number(corporateFinancialData.revenue?.unitPrice?.[year]) || salesPrice || 0;
+    const salesVolumePerDay = Number(corporateFinancialData.revenue?.salesVolumePerDay?.[year]) || 0;
+    const unitPrice = Number(corporateFinancialData.revenue?.unitPrice?.[year]) || 0;
     
-    // If we have salesVolume, use it directly. Otherwise calculate from units/day
-    let revenue = Number(corporateFinancialData.revenue?.revenue?.[year]) || 0;
-    if (revenue === 0 && salesVolume > 0 && unitPrice > 0) {
-      revenue = salesVolume * unitPrice;
-    } else if (revenue === 0) {
-      const salesVolumePerDay = Number(corporateFinancialData.revenue?.salesVolumePerDay?.[year]) || 0;
-      revenue = salesVolumePerDay * unitPrice * daysInPeriod;
-    }
+    // Calculate Revenue = Sales Volume/Day × Days × Unit Price
+    const revenue = salesVolumePerDay * daysInPeriod * unitPrice;
     
-    // Costs
-    const variableCostsTotal = Number(corporateFinancialData.costs?.variableCosts?.[year]) || 0;
-    const fixedCostsTotal = Number(corporateFinancialData.costs?.fixedCosts?.[year]) || 0;
-    const totalCosts = Number(corporateFinancialData.costs?.totalCosts?.[year]) || (variableCostsTotal + fixedCostsTotal) || 0;
-    const cogs = totalCosts || 0;
+    // Calculate COGS from per-unit costs
+    const varMaterials = Number(corporateFinancialData.costs?.variable?.materials?.[year]) || 0;
+    const varPackaging = Number(corporateFinancialData.costs?.variable?.packaging?.[year]) || 0;
+    const varTransport = Number(corporateFinancialData.costs?.variable?.transportation?.[year]) || 0;
+    const fixLabor = Number(corporateFinancialData.costs?.fixed?.labor?.[year]) || 0;
+    const fixUtilities = Number(corporateFinancialData.costs?.fixed?.utilities?.[year]) || 0;
+    const fixInsurance = Number(corporateFinancialData.costs?.fixed?.insurance?.[year]) || 0;
+    
+    const totalCostPerUnit = varMaterials + varPackaging + varTransport + fixLabor + fixUtilities + fixInsurance;
+    const cogs = totalCostPerUnit * salesVolumePerDay * daysInPeriod;
     
     // Gross Profit
     const grossProfit = revenue - cogs;
@@ -482,6 +482,8 @@ function calculateCorporateRatios(corporateFinancialData) {
     const other = Number(corporateFinancialData.incomeStatement?.other?.[year]) || 0;
     const depreciation = Number(corporateFinancialData.incomeStatement?.depreciation?.[year]) || 0;
     const interest = Number(corporateFinancialData.incomeStatement?.interest?.[year]) || 0;
+    const currentTax = Number(corporateFinancialData.incomeStatement?.currentTax?.[year]) || 0;
+    const deferredTax = Number(corporateFinancialData.incomeStatement?.deferredTax?.[year]) || 0;
     
     // Calculate EBITDA from components: Revenue - COGS - SG&A - Other
     const ebitda = grossProfit - sgna - other;
@@ -492,17 +494,16 @@ function calculateCorporateRatios(corporateFinancialData) {
     // EBT = EBIT - Interest
     const ebt = ebit - interest;
     
-    // Tax Rate
-    const taxRate = Number(corporateFinancialData.incomeStatement?.taxRate?.[year]) || 0;
-    const taxRateDecimal = taxRate > 1 ? taxRate / 100 : taxRate;
-    
-    // Net Income = EBT - Tax
-    const netIncome = ebt - (ebt > 0 ? ebt * taxRateDecimal : 0);
+    // Net Income = EBT - Current Tax - Deferred Tax
+    const netIncome = ebt - currentTax - deferredTax;
     
     // Working Capital
-    const arDays = Number(corporateFinancialData.workingCapital?.arDays?.[year]) || 0;
-    const inventoryDays = Number(corporateFinancialData.workingCapital?.inventoryDays?.[year]) || 0;
-    const apDays = Number(corporateFinancialData.workingCapital?.apDays?.[year]) || 0;
+    const arDays = Number(corporateFinancialData.workingCapital?.arDays?.[year]) || 
+                   Number(corporateFinancialData.drivers?.workingCapital?.arDays?.[year]) || 0;
+    const inventoryDays = Number(corporateFinancialData.workingCapital?.inventoryDays?.[year]) || 
+                          Number(corporateFinancialData.drivers?.workingCapital?.inventoryDays?.[year]) || 0;
+    const apDays = Number(corporateFinancialData.workingCapital?.apDays?.[year]) || 
+                   Number(corporateFinancialData.drivers?.workingCapital?.apDays?.[year]) || 0;
     
     const ar = (revenue * arDays) / daysInPeriod;
     const inventory = (cogs * inventoryDays) / daysInPeriod;
