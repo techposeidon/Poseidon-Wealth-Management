@@ -163,7 +163,14 @@ function App() {
                     </ProtectedClientRoute>
                   }
                 />
-
+                <Route
+                  path="/corporate-profile/edit"
+                  element={
+                    <ProtectedClientRoute requireProfileComplete={true}>
+                      <CorporateProfileForm mode="edit" />
+                    </ProtectedClientRoute>
+                  }
+                />
                 {/* ============ CATCH-ALL ============ */}
                 <Route path="*" element={<HomePage />} />
               </Routes>

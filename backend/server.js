@@ -1549,19 +1549,39 @@ app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, async (req
 });
 
 // ============ CORPORATE PROFILE UPDATE ROUTE ============
+// ============ CORPORATE PROFILE UPDATE ROUTE ============
 app.put('/api/client-auth/corporate-profile', verifyClientToken, async (req, res) => {
   try {
     const { companyPAN, cinNumber, companyAddress, website, corporateFinancialData } = req.body;
-    
+
+    if (!companyPAN || !companyPAN.match(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/)) {
+      return res.status(400).json({ success: false, message: 'Invalid Company PAN format' });
+    }
+    if (!cinNumber || !cinNumber.trim()) {
+      return res.status(400).json({ success: false, message: 'CIN is required' });
+    }
+
     await pool.query(
-      `UPDATE clients SET companyPAN = $1, cinNumber = $2, companyAddress = $3, website = $4, corporatefinancialdata = $5 WHERE id = $6`,
-      [encrypt(companyPAN.toUpperCase()), cinNumber.trim(), companyAddress || null, website || null, JSON.stringify(corporateFinancialData), req.client.id]
+      `UPDATE clients SET 
+        companyPAN = $1, cinNumber = $2, companyAddress = $3, website = $4,
+        corporatefinancialdata = $5
+      WHERE id = $6`,
+      [
+        encrypt(companyPAN.toUpperCase()), cinNumber.trim(),
+        companyAddress || null, website || null,
+        JSON.stringify(corporateFinancialData), req.client.id
+      ]
     );
 
     const updatedResult = await pool.query('SELECT * FROM clients WHERE id = $1', [req.client.id]);
     const updated = updatedResult.rows[0];
-    
-    res.json({ success: true, message: 'Profile updated successfully!', data: clientRowToDTO(updated) });
+    logActivity(null, 'CORPORATE_PROFILE_UPDATED', { clientId: updated.id, email: updated.email }, req);
+
+    res.json({
+      success: true,
+      message: 'Corporate profile updated successfully!',
+      data: clientRowToDTO(updated)
+    });
   } catch (error) {
     console.error('Corporate profile update error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
