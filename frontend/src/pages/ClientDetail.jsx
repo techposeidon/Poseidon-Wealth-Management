@@ -103,14 +103,6 @@ const ClientDetail = () => {
     }
   }
 
-  const handleDownloadPDF = async () => {
-    if (client.clientType === 'Corporate') {
-      await generateCorporateClientExcel(client);
-    } else {
-      generateClientPDF(client);
-    }
-  };
-
   const handleDownloadPDF = () => {
     if (client.clientType === 'Corporate') {
       generateCorporateClientPDF(client)
