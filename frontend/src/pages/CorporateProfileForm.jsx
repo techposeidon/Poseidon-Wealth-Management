@@ -91,23 +91,78 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   });
 
   useEffect(() => {
-    if (mode === 'edit' && client?.corporateFinancialData) {
-      setFormData(prev => ({
-        ...prev,
-        companyPAN: client.companyPAN || '',
-        cinNumber: client.cinNumber || '',
-        companyAddress: client.companyAddress || '',
-        website: client.website || '',
-        corporateFinancialData: client.corporateFinancialData
-      }));
-    } else if (client?.companyPAN) {
-      setFormData(prev => ({
-        ...prev,
-        companyPAN: client.companyPAN || '',
-        cinNumber: client.cinNumber || '',
-        companyAddress: client.companyAddress || '',
-        website: client.website || ''
-      }));
+    if (client?.companyPAN) {
+      setFormData(prev => {
+        const existingData = (mode === 'edit' && client?.corporateFinancialData) ? client.corporateFinancialData : {};
+        
+        return {
+          ...prev,
+          companyPAN: client.companyPAN || '',
+          cinNumber: client.cinNumber || '',
+          companyAddress: client.companyAddress || '',
+          website: client.website || '',
+          corporateFinancialData: {
+            ...prev.corporateFinancialData,
+            ...existingData,
+            drivers: {
+              ...prev.corporateFinancialData.drivers,
+              ...(existingData.drivers || {}),
+              wacc: {
+                ...prev.corporateFinancialData.drivers.wacc,
+                ...(existingData.drivers?.wacc || {})
+              },
+              otherInputs: {
+                ...prev.corporateFinancialData.drivers.otherInputs,
+                ...(existingData.drivers?.otherInputs || {})
+              },
+              salesVolumeGrowth: {
+                ...prev.corporateFinancialData.drivers.salesVolumeGrowth,
+                ...(existingData.drivers?.salesVolumeGrowth || {})
+              },
+              pricingIncreases: {
+                ...prev.corporateFinancialData.drivers.pricingIncreases,
+                ...(existingData.drivers?.pricingIncreases || {})
+              },
+              capex: {
+                ...prev.corporateFinancialData.drivers.capex,
+                ...(existingData.drivers?.capex || {})
+              },
+              inflationRate: {
+                ...prev.corporateFinancialData.drivers.inflationRate,
+                ...(existingData.drivers?.inflationRate || {})
+              },
+              workingCapital: {
+                ...prev.corporateFinancialData.drivers.workingCapital,
+                ...(existingData.drivers?.workingCapital || {})
+              }
+            },
+            revenue: {
+              ...prev.corporateFinancialData.revenue,
+              ...(existingData.revenue || {})
+            },
+            costs: {
+              ...prev.corporateFinancialData.costs,
+              ...(existingData.costs || {}),
+              variable: {
+                ...prev.corporateFinancialData.costs.variable,
+                ...(existingData.costs?.variable || {})
+              },
+              fixed: {
+                ...prev.corporateFinancialData.costs.fixed,
+                ...(existingData.costs?.fixed || {})
+              }
+            },
+            incomeStatement: {
+              ...prev.corporateFinancialData.incomeStatement,
+              ...(existingData.incomeStatement || {})
+            },
+            workingCapital: {
+              ...prev.corporateFinancialData.workingCapital,
+              ...(existingData.workingCapital || {})
+            }
+          }
+        };
+      });
     }
     setFetching(false);
   }, [client, mode]);
