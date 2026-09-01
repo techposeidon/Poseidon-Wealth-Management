@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import AnimatedSection from '../components/UI/AnimatedSection'
 import { getClientById, deleteClient, updateClientStatus, approveLead } from '../services/api'
-import { generateClientPDF, generateCorporateClientPDF } from '../utils/pdfGenerator'
+import { generateClientPDF, generateCorporateClientPDF, generateCorporateClientExcel } from '../utils/pdfGenerator'
 import { 
   ArrowLeft, 
   User, 
@@ -102,6 +102,14 @@ const ClientDetail = () => {
       toast.error('Failed to delete client')
     }
   }
+
+  const handleDownloadPDF = async () => {
+    if (client.clientType === 'Corporate') {
+      await generateCorporateClientExcel(client);
+    } else {
+      generateClientPDF(client);
+    }
+  };
 
   const handleDownloadPDF = () => {
     if (client.clientType === 'Corporate') {

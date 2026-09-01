@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getAllClients, deleteClient, approveLead, exportClientsCSV } from '../services/api';
 import AnimatedSection from '../components/UI/AnimatedSection';
-import { generateAllClientsPDF, generateCorporateClientPDF } from '../utils/pdfGenerator';
+import { generateAllClientsPDF, generateCorporateClientPDF, generateCorporateClientExcel } from '../utils/pdfGenerator';
 import { toast } from 'react-hot-toast';
 import {
   Users,
@@ -270,6 +270,15 @@ const AdminDashboard = () => {
       'Active': 'bg-[#4D5324]/10 text-[#4D5324]'
     };
     return colors[status] || 'bg-[#191919]/10 text-[#191919]';
+  };
+
+  const handleDownloadCorporateExcel = async (client) => {
+    try {
+      await generateCorporateClientExcel(client);
+      toast.success('Excel downloaded!');
+    } catch (error) {
+      toast.error('Failed to generate Excel');
+    }
   };
 
   const getStatusBadge = (status) => {

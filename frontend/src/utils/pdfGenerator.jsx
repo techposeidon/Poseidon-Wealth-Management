@@ -1,8 +1,15 @@
 import jsPDF from 'jspdf'
 import { autoTable } from 'jspdf-autotable'
+import ExcelJS from 'exceljs'
 
-const YEARS = ['2020A', '2021A', '2022A', '2023F', '2024F', '2025F', '2026F', '2027F', 'Term']
-const FORECAST_YEARS = ['2023F', '2024F', '2025F', '2026F', '2027F', 'Term']
+// Dynamic Years
+const currentYear = new Date().getFullYear();
+const ALL_YEARS = [
+  `${currentYear - 3}A`, `${currentYear - 2}A`, `${currentYear - 1}A`,
+  `${currentYear}F`, `${currentYear + 1}F`, `${currentYear + 2}F`, `${currentYear + 3}F`, `${currentYear + 4}F`,
+  'Term'
+];
+const FORECAST_YEARS = [`${currentYear}F`, `${currentYear + 1}F`, `${currentYear + 2}F`, `${currentYear + 3}F`, `${currentYear + 4}F`, 'Term'];
 
 const formatCurrency = (value) => {
   if (value === null || value === undefined || value === '' || isNaN(value)) return 'N/A'
@@ -35,8 +42,9 @@ const calculateCOGS = (finData, year) => {
   const fixUtilities = getNum(finData.costs?.fixed?.utilities?.[year])
   const fixInsurance = getNum(finData.costs?.fixed?.insurance?.[year])
   
-  const totalCostPerUnit = varMaterials + varPackaging + varTransport + fixLabor + fixUtilities + fixInsurance
-  return totalCostPerUnit * salesVolumeUnits
+  const totalCostPerUnit = varMaterials + varPackaging + varTransport
+  const fixedTotal = fixLabor + fixUtilities + fixInsurance
+  return (totalCostPerUnit * salesVolumeUnits) + fixedTotal
 }
 
 const calculateEBITDA = (finData, year) => {
@@ -48,15 +56,400 @@ const calculateEBITDA = (finData, year) => {
   return grossProfit - sgna - other
 }
 
+const calculateEBIT = (finData, year) => {
+  return calculateEBITDA(finData, year) - getNum(finData.incomeStatement?.depreciation?.[year])
+}
+
+const calculateEBT = (finData, year) => {
+  return calculateEBIT(finData, year) - getNum(finData.incomeStatement?.interest?.[year])
+}
+
 const calculateNetIncome = (finData, year) => {
-  const ebitda = calculateEBITDA(finData, year)
-  const depreciation = getNum(finData.incomeStatement?.depreciation?.[year])
-  const interest = getNum(finData.incomeStatement?.interest?.[year])
-  const ebit = ebitda - depreciation
-  const ebt = ebit - interest
+  const ebt = calculateEBT(finData, year)
   const currentTax = getNum(finData.incomeStatement?.currentTax?.[year])
   const deferredTax = getNum(finData.incomeStatement?.deferredTax?.[year])
   return ebt - currentTax - deferredTax
+}
+
+const calculateWorkingCapital = (finData, year) => {
+  const revenue = calculateRevenue(finData, year)
+  const cogs = calculateCOGS(finData, year)
+  const days = getNum(finData.workingCapital?.daysInPeriod?.[year]) || 365
+  const arDays = getNum(finData.workingCapital?.arDays?.[year]) || getNum(finData.drivers?.workingCapital?.arDays?.[year])
+  const invDays = getNum(finData.workingCapital?.inventoryDays?.[year]) || getNum(finData.drivers?.workingCapital?.inventoryDays?.[year])
+  const apDays = getNum(finData.workingCapital?.apDays?.[year]) || getNum(finData.drivers?.workingCapital?.apDays?.[year])
+
+  const ar = (revenue * arDays) / days
+  const inventory = (cogs * invDays) / days
+  const ap = (cogs * apDays) / days
+  const currentAssets = ar + inventory
+  const currentLiabilities = ap
+  const netWC = currentAssets - currentLiabilities
+
+  return { ar, inventory, ap, currentAssets, currentLiabilities, netWC }
+}
+
+// ============ EXCEL EXPORT FOR CORPORATE CLIENTS ============
+export const generateCorporateClientExcel = async (client) => {
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'Poseidon Wealth Planners'
+  workbook.created = new Date()
+
+  let corporateNotes = {}
+  if (client.notes) {
+    try { corporateNotes = JSON.parse(client.notes) } catch (e) { corporateNotes = {} }
+  }
+
+  const finData = client.corporateFinancialData || {}
+  const drivers = finData.drivers || {}
+  const revenue = finData.revenue || {}
+  const costs = finData.costs || {}
+  const incomeStatement = finData.incomeStatement || {}
+  const workingCapital = finData.workingCapital || {}
+  const otherInputs = drivers.otherInputs || {}
+  const wacc = drivers.wacc || {}
+
+  const headerStyle = {
+    font: { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 },
+    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF042719' } },
+    alignment: { horizontal: 'center', vertical: 'middle' }
+  }
+
+  const sectionStyle = {
+    font: { bold: true, color: { argb: 'FF042719' }, size: 12 }
+  }
+
+  const autoCellStyle = {
+    font: { italic: true, color: { argb: 'FF666666' } },
+    fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F5F5' } }
+  }
+
+  // ============ SHEET 1: COMPANY INFO ============
+  const companySheet = workbook.addWorksheet('Company Info')
+  companySheet.columns = [{ width: 30 }, { width: 50 }]
+  companySheet.addRow(['Poseidon Wealth Planners - Corporate Financial Model']).font = { bold: true, size: 14 }
+  companySheet.addRow([`Generated on ${new Date().toLocaleDateString()}`]).font = { italic: true, size: 9, color: { argb: 'FF888888' } }
+  companySheet.addRow([])
+  companySheet.addRow(['Field', 'Value']).eachCell((cell) => { cell.style = { ...headerStyle } })
+
+  const companyData = [
+    ['Company Name', client.name || 'N/A'],
+    ['Email', client.email || 'N/A'],
+    ['Phone', client.phone || 'N/A'],
+    ['CEO Name', corporateNotes.ceoName || 'N/A'],
+    ['Industry', corporateNotes.industry || 'N/A'],
+    ['Sub-Industry', corporateNotes.subIndustry || 'N/A'],
+    ['Service Type', corporateNotes.serviceType || 'N/A'],
+    ['CIN', client.cinNumber || corporateNotes.cin || 'N/A'],
+    ['Company PAN', client.companyPAN || 'N/A'],
+    ['DUNS', corporateNotes.duns || 'N/A'],
+    ['TAN', corporateNotes.tan || 'N/A'],
+    ['Website', client.website || 'N/A'],
+    ['Address', client.companyAddress || 'N/A']
+  ]
+  companyData.forEach(row => companySheet.addRow(row))
+
+  // ============ SHEET 2: DRIVERS ============
+  const driversSheet = workbook.addWorksheet('Drivers')
+  driversSheet.columns = [{ width: 30 }, ...FORECAST_YEARS.map(() => ({ width: 15 }))]
+
+  driversSheet.addRow(['Drivers']).font = { ...sectionStyle }
+  driversSheet.addRow([])
+
+  driversSheet.addRow(['Driver Switch', drivers.driverSwitch || '2'])
+  driversSheet.addRow([])
+
+  // Sales Volume Growth
+  driversSheet.addRow(['Sales Volume Growth']).font = { bold: true }
+  driversSheet.addRow(['Case', ...FORECAST_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+  ;['best', 'base', 'worst'].forEach(caseType => {
+    driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.salesVolumeGrowth?.[caseType]?.[y] || '')])
+  })
+
+  driversSheet.addRow([])
+  driversSheet.addRow(['Pricing Increases']).font = { bold: true }
+  driversSheet.addRow(['Case', ...FORECAST_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+  ;['best', 'base', 'worst'].forEach(caseType => {
+    driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.pricingIncreases?.[caseType]?.[y] || '')])
+  })
+
+  driversSheet.addRow([])
+  driversSheet.addRow(['Capital Expenditure (USD thousands)']).font = { bold: true }
+  driversSheet.addRow(['Case', ...FORECAST_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+  ;['best', 'base', 'worst'].forEach(caseType => {
+    driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.capex?.[caseType]?.[y] || '')])
+  })
+
+  driversSheet.addRow([])
+  driversSheet.addRow(['Inflation Rate (%)']).font = { bold: true }
+  driversSheet.addRow(['', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+  driversSheet.addRow(['Inflation', ...ALL_YEARS.map(y => drivers.inflationRate?.[y] || '')])
+
+  driversSheet.addRow([])
+  driversSheet.addRow(['Working Capital (Days)']).font = { bold: true }
+  driversSheet.addRow(['Item', ...FORECAST_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+  driversSheet.addRow(['AR Days', ...FORECAST_YEARS.map(y => drivers.workingCapital?.arDays?.[y] || '')])
+  driversSheet.addRow(['Inventory Days', ...FORECAST_YEARS.map(y => drivers.workingCapital?.inventoryDays?.[y] || '')])
+  driversSheet.addRow(['AP Days', ...FORECAST_YEARS.map(y => drivers.workingCapital?.apDays?.[y] || '')])
+
+  driversSheet.addRow([])
+  driversSheet.addRow(['WACC Components']).font = { bold: true }
+  driversSheet.addRow(['Risk Free Rate (%)', wacc.riskFreeRate || ''])
+  driversSheet.addRow(['Market Risk Premium (%)', wacc.marketRiskPremium || ''])
+  driversSheet.addRow(['Country Risk Premium (%)', wacc.countryRiskPremium || ''])
+  driversSheet.addRow(['Pre-Tax Cost of Debt (%)', wacc.preTaxCostOfDebt || ''])
+  driversSheet.addRow(['Tax Rate (%)', wacc.taxRate || ''])
+  driversSheet.addRow(['Target Debt Ratio (%)', wacc.targetDebtRatio || ''])
+
+  driversSheet.addRow([])
+  driversSheet.addRow(['Other Inputs']).font = { bold: true }
+  driversSheet.addRow(['Plant Capacity', otherInputs.plantCapacity || ''])
+  driversSheet.addRow(['Interest Expense', otherInputs.interestExpense || ''])
+  driversSheet.addRow(['Terminal Growth Rate (%)', otherInputs.terminalGrowthRate || ''])
+  driversSheet.addRow(['Terminal EBITDA Multiple', otherInputs.terminalEbitdaMultiple || ''])
+  driversSheet.addRow(['Shares Outstanding', otherInputs.sharesOutstanding || ''])
+  driversSheet.addRow(['Current Stock Price', otherInputs.currentStockPrice || ''])
+
+  // ============ SHEET 3: REVENUE SCHEDULE ============
+  const revenueSheet = workbook.addWorksheet('Revenue Schedule')
+  revenueSheet.columns = [{ width: 35 }, ...ALL_YEARS.map(() => ({ width: 15 }))]
+
+  revenueSheet.addRow(['Revenue Schedule']).font = { ...sectionStyle }
+  revenueSheet.addRow([])
+
+  revenueSheet.addRow(['OPERATIONS']).font = { bold: true, color: { argb: 'FF042719' } }
+  revenueSheet.addRow(['Item', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+  revenueSheet.addRow(['Days in Period', ...ALL_YEARS.map(y => revenue.daysInPeriod?.[y] || '365')])
+  revenueSheet.addRow(['Sales Volume Growth (%)', ...ALL_YEARS.map(y => revenue.salesVolumeGrowth?.[y] || '')])
+  revenueSheet.addRow(['Sales Volume (Units/Day)', ...ALL_YEARS.map(y => revenue.salesVolumePerDay?.[y] || '')])
+
+  const plantCapacity = otherInputs.plantCapacity || '1600'
+  revenueSheet.addRow(['Plant Capacity (Units/Day)', ...ALL_YEARS.map(() => plantCapacity)])
+
+  const operationalEffRow = revenueSheet.addRow(['Operational Efficiency', ...ALL_YEARS.map(y => {
+    const sales = getNum(revenue.salesVolumePerDay?.[y])
+    const capacity = getNum(plantCapacity)
+    return capacity > 0 ? `${((sales / capacity) * 100).toFixed(1)}%` : '—'
+  })])
+  operationalEffRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  revenueSheet.addRow([])
+  revenueSheet.addRow(['PRICING']).font = { bold: true, color: { argb: 'FF042719' } }
+  revenueSheet.addRow(['Item', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+  revenueSheet.addRow(['Pricing Increases (%)', ...ALL_YEARS.map(y => revenue.pricingIncreases?.[y] || '')])
+  revenueSheet.addRow(['Unit Price (USD/Unit)', ...ALL_YEARS.map(y => revenue.unitPrice?.[y] || '')])
+
+  revenueSheet.addRow([])
+  revenueSheet.addRow(['REVENUE']).font = { bold: true, color: { argb: 'FF042719' } }
+  revenueSheet.addRow(['Item', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+
+  const salesVolumeRow = revenueSheet.addRow(['Sales Volume (Units)', ...ALL_YEARS.map(y => {
+    const days = getNum(revenue.daysInPeriod?.[y]) || 365
+    const perDay = getNum(revenue.salesVolumePerDay?.[y])
+    return perDay * days
+  })])
+  salesVolumeRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const revenueRow = revenueSheet.addRow(['Revenue (USD thousands)', ...ALL_YEARS.map(y => (calculateRevenue(finData, y) / 1000).toFixed(1))])
+  revenueRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  // ============ SHEET 4: COST SCHEDULE ============
+  const costsSheet = workbook.addWorksheet('Cost Schedule')
+  costsSheet.columns = [{ width: 35 }, ...ALL_YEARS.map(() => ({ width: 15 }))]
+
+  costsSheet.addRow(['Cost Schedule']).font = { ...sectionStyle }
+  costsSheet.addRow([])
+
+  costsSheet.addRow(['VARIABLE COSTS (USD/Unit)']).font = { bold: true, color: { argb: 'FF042719' } }
+  costsSheet.addRow(['Item', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+
+  const variableItems = ['materials', 'packaging', 'transportation']
+  variableItems.forEach(item => {
+    costsSheet.addRow([item.charAt(0).toUpperCase() + item.slice(1) + ' (USD/Unit)', ...ALL_YEARS.map(y => costs.variable?.[item]?.[y] || '')])
+  })
+
+  const varSubtotalRow = costsSheet.addRow(['Subtotal (USD/Unit)', ...ALL_YEARS.map(y => {
+    return variableItems.reduce((sum, item) => sum + getNum(costs.variable?.[item]?.[y]), 0)
+  })])
+  varSubtotalRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  costsSheet.addRow([])
+  costsSheet.addRow(['FIXED COSTS (Total USD thousands)']).font = { bold: true, color: { argb: 'FF042719' } }
+  costsSheet.addRow(['Item', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+
+  const fixedItems = ['labor', 'utilities', 'insurance']
+  fixedItems.forEach(item => {
+    costsSheet.addRow([item.charAt(0).toUpperCase() + item.slice(1) + ' (Total)', ...ALL_YEARS.map(y => costs.fixed?.[item]?.[y] || '')])
+  })
+
+  const fixedSubtotalRow = costsSheet.addRow(['Subtotal (Total)', ...ALL_YEARS.map(y => {
+    return fixedItems.reduce((sum, item) => sum + getNum(costs.fixed?.[item]?.[y]), 0)
+  })])
+  fixedSubtotalRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  costsSheet.addRow([])
+  costsSheet.addRow(['SUMMARY']).font = { bold: true, color: { argb: 'FF042719' } }
+  costsSheet.addRow(['Item', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+
+  const varPerUnitRow = costsSheet.addRow(['Variable Costs (USD/Unit)', ...ALL_YEARS.map(y => {
+    return variableItems.reduce((sum, item) => sum + getNum(costs.variable?.[item]?.[y]), 0)
+  })])
+  varPerUnitRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const fixPerUnitRow = costsSheet.addRow(['Fixed Costs (USD/Unit)', ...ALL_YEARS.map(y => {
+    const fixTotal = fixedItems.reduce((sum, item) => sum + getNum(costs.fixed?.[item]?.[y]), 0)
+    const units = getNum(revenue.salesVolumePerDay?.[y]) * (getNum(revenue.daysInPeriod?.[y]) || 365)
+    return units > 0 ? (fixTotal / units).toFixed(2) : '—'
+  })])
+  fixPerUnitRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const totalPerUnitRow = costsSheet.addRow(['Total Costs (USD/Unit)', ...ALL_YEARS.map(y => {
+    const varPerUnit = variableItems.reduce((sum, item) => sum + getNum(costs.variable?.[item]?.[y]), 0)
+    const fixTotal = fixedItems.reduce((sum, item) => sum + getNum(costs.fixed?.[item]?.[y]), 0)
+    const units = getNum(revenue.salesVolumePerDay?.[y]) * (getNum(revenue.daysInPeriod?.[y]) || 365)
+    return (varPerUnit + (units > 0 ? fixTotal / units : 0)).toFixed(2)
+  })])
+  totalPerUnitRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const varTotalRow = costsSheet.addRow(['Variable Costs (Total)', ...ALL_YEARS.map(y => {
+    const varTotal = variableItems.reduce((sum, item) => sum + getNum(costs.variable?.[item]?.[y]), 0)
+    const units = getNum(revenue.salesVolumePerDay?.[y]) * (getNum(revenue.daysInPeriod?.[y]) || 365)
+    return (varTotal * units / 1000).toFixed(1)
+  })])
+  varTotalRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const fixTotalRow = costsSheet.addRow(['Fixed Costs (Total)', ...ALL_YEARS.map(y => {
+    return fixedItems.reduce((sum, item) => sum + getNum(costs.fixed?.[item]?.[y]), 0)
+  })])
+  fixTotalRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const totalCostsRow = costsSheet.addRow(['Total Costs (Total)', ...ALL_YEARS.map(y => (calculateCOGS(finData, y) / 1000).toFixed(1))])
+  totalCostsRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  // ============ SHEET 5: INCOME STATEMENT ============
+  const incomeSheet = workbook.addWorksheet('Income Statement')
+  incomeSheet.columns = [{ width: 30 }, ...ALL_YEARS.map(() => ({ width: 15 }))]
+
+  incomeSheet.addRow(['Income Statement']).font = { ...sectionStyle }
+  incomeSheet.addRow([])
+  incomeSheet.addRow(['Item', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+
+  const revRow = incomeSheet.addRow(['Revenue', ...ALL_YEARS.map(y => (calculateRevenue(finData, y) / 1000).toFixed(1))])
+  revRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const cogsRow = incomeSheet.addRow(['COGS', ...ALL_YEARS.map(y => (calculateCOGS(finData, y) / 1000).toFixed(1))])
+  cogsRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const gpRow = incomeSheet.addRow(['Gross Profit', ...ALL_YEARS.map(y => ((calculateRevenue(finData, y) - calculateCOGS(finData, y)) / 1000).toFixed(1))])
+  gpRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  incomeSheet.addRow(['SG&A', ...ALL_YEARS.map(y => incomeStatement.sgna?.[y] || '')])
+  incomeSheet.addRow(['Other', ...ALL_YEARS.map(y => incomeStatement.other?.[y] || '')])
+
+  const ebitdaRow = incomeSheet.addRow(['EBITDA', ...ALL_YEARS.map(y => (calculateEBITDA(finData, y) / 1000).toFixed(1))])
+  ebitdaRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  incomeSheet.addRow(['Depreciation', ...ALL_YEARS.map(y => incomeStatement.depreciation?.[y] || '')])
+
+  const ebitRow = incomeSheet.addRow(['EBIT', ...ALL_YEARS.map(y => (calculateEBIT(finData, y) / 1000).toFixed(1))])
+  ebitRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  incomeSheet.addRow(['Interest', ...ALL_YEARS.map(y => incomeStatement.interest?.[y] || '')])
+
+  const ebtRow = incomeSheet.addRow(['EBT', ...ALL_YEARS.map(y => (calculateEBT(finData, y) / 1000).toFixed(1))])
+  ebtRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  incomeSheet.addRow(['Current Tax', ...ALL_YEARS.map(y => incomeStatement.currentTax?.[y] || '')])
+  incomeSheet.addRow(['Deferred Tax', ...ALL_YEARS.map(y => incomeStatement.deferredTax?.[y] || '')])
+
+  const totalTaxRow = incomeSheet.addRow(['Total Tax', ...ALL_YEARS.map(y => {
+    const ct = getNum(incomeStatement.currentTax?.[y])
+    const dt = getNum(incomeStatement.deferredTax?.[y])
+    return ct + dt
+  })])
+  totalTaxRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const niRow = incomeSheet.addRow(['Net Income', ...ALL_YEARS.map(y => (calculateNetIncome(finData, y) / 1000).toFixed(1))])
+  niRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  // ============ SHEET 6: WORKING CAPITAL ============
+  const wcSheet = workbook.addWorksheet('Working Capital')
+  wcSheet.columns = [{ width: 30 }, ...ALL_YEARS.map(() => ({ width: 15 }))]
+
+  wcSheet.addRow(['Working Capital Schedule']).font = { ...sectionStyle }
+  wcSheet.addRow([])
+  wcSheet.addRow(['Item', ...ALL_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+
+  wcSheet.addRow(['Days in Period', ...ALL_YEARS.map(y => workingCapital.daysInPeriod?.[y] || '365')])
+
+  const wcRevRow = wcSheet.addRow(['Revenue', ...ALL_YEARS.map(y => (calculateRevenue(finData, y) / 1000).toFixed(1))])
+  wcRevRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const wcCogsRow = wcSheet.addRow(['COGS', ...ALL_YEARS.map(y => (calculateCOGS(finData, y) / 1000).toFixed(1))])
+  wcCogsRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  wcSheet.addRow(['AR Days', ...ALL_YEARS.map(y => workingCapital.arDays?.[y] || drivers.workingCapital?.arDays?.[y] || '')])
+  wcSheet.addRow(['Inventory Days', ...ALL_YEARS.map(y => workingCapital.inventoryDays?.[y] || drivers.workingCapital?.inventoryDays?.[y] || '')])
+  wcSheet.addRow(['AP Days', ...ALL_YEARS.map(y => workingCapital.apDays?.[y] || drivers.workingCapital?.apDays?.[y] || '')])
+
+  const arTotalRow = wcSheet.addRow(['AR Total', ...ALL_YEARS.map(y => (calculateWorkingCapital(finData, y).ar / 1000).toFixed(1))])
+  arTotalRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const invTotalRow = wcSheet.addRow(['Inventory Total', ...ALL_YEARS.map(y => (calculateWorkingCapital(finData, y).inventory / 1000).toFixed(1))])
+  invTotalRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const apTotalRow = wcSheet.addRow(['AP Total', ...ALL_YEARS.map(y => (calculateWorkingCapital(finData, y).ap / 1000).toFixed(1))])
+  apTotalRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const caRow = wcSheet.addRow(['Current Assets', ...ALL_YEARS.map(y => (calculateWorkingCapital(finData, y).currentAssets / 1000).toFixed(1))])
+  caRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const clRow = wcSheet.addRow(['Current Liabilities', ...ALL_YEARS.map(y => (calculateWorkingCapital(finData, y).currentLiabilities / 1000).toFixed(1))])
+  clRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  const nwcRow = wcSheet.addRow(['Net Working Capital', ...ALL_YEARS.map(y => (calculateWorkingCapital(finData, y).netWC / 1000).toFixed(1))])
+  nwcRow.eachCell((cell, col) => { if (col > 1) cell.style = { ...autoCellStyle } })
+
+  // ============ SHEET 7: RATIOS ============
+  if (client.corporateRatios) {
+    const ratiosSheet = workbook.addWorksheet('Ratios')
+    ratiosSheet.columns = [{ width: 30 }, ...FORECAST_YEARS.map(() => ({ width: 15 }))]
+
+    ratiosSheet.addRow(['Ratio Analysis']).font = { ...sectionStyle }
+    ratiosSheet.addRow([])
+
+    if (client.corporateRatios.valuationBasis) {
+      ratiosSheet.addRow(['Valuation Basis']).font = { bold: true }
+      const vb = client.corporateRatios.valuationBasis
+      ratiosSheet.addRow(['Enterprise Value (Perpetuity)', vb.enterpriseValuePerpetuity || ''])
+      ratiosSheet.addRow(['Enterprise Value (Exit Multiple)', vb.enterpriseValueExitMultiple || ''])
+      ratiosSheet.addRow(['Net Debt', vb.netDebt || ''])
+      ratiosSheet.addRow(['Total Debt', vb.totalDebt || ''])
+      ratiosSheet.addRow(['Market Capitalization', vb.marketCap || ''])
+    }
+
+    ratiosSheet.addRow([])
+    ratiosSheet.addRow(['Year', ...FORECAST_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
+
+    const ratioRows = ['evEbitda', 'debtEbitda', 'quickRatio', 'roe', 'grossMargin', 'ebitdaMargin']
+    const ratioLabels = ['EV/EBITDA', 'Debt/EBITDA', 'Quick Ratio', 'ROE', 'Gross Margin', 'EBITDA Margin']
+
+    ratioRows.forEach((ratioKey, idx) => {
+      ratiosSheet.addRow([ratioLabels[idx], ...FORECAST_YEARS.map(y => {
+        const ratioData = client.corporateRatios.yearlyRatios?.find(r => r.year === y)
+        return ratioData?.[ratioKey] || 'N/A'
+      })])
+    })
+  }
+
+  // Save the Excel file
+  const buffer = await workbook.xlsx.writeBuffer()
+  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = `${(client.name || 'client').replace(/\s+/g, '_')}_financial_model.xlsx`
+  link.click()
+  URL.revokeObjectURL(link.href)
 }
 
 // ============ CORPORATE CLIENT PDF ============
@@ -71,11 +464,6 @@ export const generateCorporateClientPDF = (client) => {
   }
 
   const finData = client.corporateFinancialData || {}
-  const drivers = finData.drivers || {}
-  const revenue = finData.revenue || {}
-  const costs = finData.costs || {}
-  const incomeStatement = finData.incomeStatement || {}
-  const workingCapital = finData.workingCapital || {}
 
   // HEADER
   doc.setFillColor(4, 39, 19)
@@ -84,7 +472,6 @@ export const generateCorporateClientPDF = (client) => {
   doc.setFontSize(18)
   doc.setFont('helvetica', 'bold')
   doc.text('Poseidon Wealth Planners', pageWidth / 2, 15, { align: 'center' })
-
   doc.setTextColor(0, 0, 0)
   doc.setFontSize(14)
   doc.text('Corporate Financial Report', pageWidth / 2, 35, { align: 'center' })
@@ -94,7 +481,7 @@ export const generateCorporateClientPDF = (client) => {
 
   let yPosition = 50
 
-  // COMPANY INFORMATION
+  // COMPANY INFO
   doc.setFontSize(11)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(4, 39, 19)
@@ -131,270 +518,9 @@ export const generateCorporateClientPDF = (client) => {
   })
   yPosition = doc.lastAutoTable.finalY + 10
 
-  // DRIVERS
-  if (Object.keys(drivers).length > 0) {
-    doc.setFontSize(11)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(4, 39, 19)
-    doc.text('Drivers', 15, yPosition)
-    doc.setDrawColor(255, 217, 0)
-    doc.line(15, yPosition + 2, pageWidth - 15, yPosition + 2)
-    yPosition += 8
-
-    const driverSwitch = drivers.driverSwitch || 'Base'
-    doc.setFontSize(9)
-    doc.setFont('helvetica', 'normal')
-    doc.text(`Model Running: ${driverSwitch} Case Drivers`, 15, yPosition)
-    yPosition += 5
-
-    const salesGrowth = drivers.salesVolumeGrowth || {}
-    if (Object.keys(salesGrowth).length > 0) {
-      const growthData = ['best', 'base', 'worst'].map(caseType => [
-        caseType.charAt(0).toUpperCase() + caseType.slice(1),
-        ...FORECAST_YEARS.map(y => salesGrowth[caseType]?.[y] !== undefined && salesGrowth[caseType]?.[y] !== '' ? salesGrowth[caseType][y] : '-')
-      ])
-      
-      autoTable(doc, {
-        startY: yPosition,
-        head: [['Sales Volume Growth', ...FORECAST_YEARS]],
-        body: growthData,
-        theme: 'striped',
-        headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-        styles: { fontSize: 7, cellPadding: 2 },
-        columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' } },
-        margin: { left: 15, right: 15 }
-      })
-      yPosition = doc.lastAutoTable.finalY + 8
-    }
-
-    const pricing = drivers.pricingIncreases || {}
-    if (Object.keys(pricing).length > 0) {
-      const pricingData = ['best', 'base', 'worst'].map(caseType => [
-        caseType.charAt(0).toUpperCase() + caseType.slice(1),
-        ...FORECAST_YEARS.map(y => pricing[caseType]?.[y] !== undefined && pricing[caseType]?.[y] !== '' ? pricing[caseType][y] : '-')
-      ])
-      
-      autoTable(doc, {
-        startY: yPosition,
-        head: [['Pricing Increases', ...FORECAST_YEARS]],
-        body: pricingData,
-        theme: 'striped',
-        headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-        styles: { fontSize: 7, cellPadding: 2 },
-        columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' } },
-        margin: { left: 15, right: 15 }
-      })
-      yPosition = doc.lastAutoTable.finalY + 8
-    }
-
-    const capex = drivers.capex || {}
-    if (Object.keys(capex).length > 0) {
-      const capexData = ['best', 'base', 'worst'].map(caseType => [
-        caseType.charAt(0).toUpperCase() + caseType.slice(1),
-        ...FORECAST_YEARS.map(y => capex[caseType]?.[y] !== undefined && capex[caseType]?.[y] !== '' ? formatCurrency(capex[caseType][y]) : '-')
-      ])
-      
-      autoTable(doc, {
-        startY: yPosition,
-        head: [['Capital Expenditure', ...FORECAST_YEARS]],
-        body: capexData,
-        theme: 'striped',
-        headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-        styles: { fontSize: 7, cellPadding: 2 },
-        columnStyles: { 0: { cellWidth: 30, fontStyle: 'bold' } },
-        margin: { left: 15, right: 15 }
-      })
-      yPosition = doc.lastAutoTable.finalY + 10
-    }
-  }
-
-  // REVENUE SCHEDULE
-  if (Object.keys(revenue).length > 0) {
-    if (yPosition > pageHeight - 40) { doc.addPage(); yPosition = 20 }
-
-    doc.setFontSize(11)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(4, 39, 19)
-    doc.text('Revenue Schedule', 15, yPosition)
-    doc.setDrawColor(255, 217, 0)
-    doc.line(15, yPosition + 2, pageWidth - 15, yPosition + 2)
-    yPosition += 8
-
-    const revenueRows = [
-      ['Days in Period', ...YEARS.map(y => revenue.daysInPeriod?.[y] || '365')],
-      ['Sales Volume Growth (%)', ...YEARS.map(y => revenue.salesVolumeGrowth?.[y] || '-')],
-      ['Sales Volume (Units/Day)', ...YEARS.map(y => revenue.salesVolumePerDay?.[y] || '-')],
-      ['Pricing Increases (%)', ...YEARS.map(y => revenue.pricingIncreases?.[y] || '-')],
-      ['Unit Price (USD/Unit)', ...YEARS.map(y => revenue.unitPrice?.[y] || '-')]
-    ]
-
-    autoTable(doc, {
-      startY: yPosition,
-      head: [['Item', ...YEARS]],
-      body: revenueRows,
-      theme: 'striped',
-      headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-      styles: { fontSize: 7, cellPadding: 2 },
-      columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' } },
-      margin: { left: 15, right: 15 }
-    })
-    yPosition = doc.lastAutoTable.finalY + 6
-
-    const revenueCalcRow = ['Revenue (Auto)', ...YEARS.map(y => formatCurrency(calculateRevenue(finData, y)))]
-    autoTable(doc, {
-      startY: yPosition,
-      head: [['Item', ...YEARS]],
-      body: [revenueCalcRow],
-      theme: 'striped',
-      headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-      styles: { fontSize: 7, cellPadding: 2, fontStyle: 'bold' },
-      columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' } },
-      margin: { left: 15, right: 15 }
-    })
-    yPosition = doc.lastAutoTable.finalY + 10
-  }
-
-  // COST SCHEDULE
-  if (Object.keys(costs).length > 0) {
-    if (yPosition > pageHeight - 40) { doc.addPage(); yPosition = 20 }
-
-    doc.setFontSize(11)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(4, 39, 19)
-    doc.text('Cost Schedule', 15, yPosition)
-    doc.setDrawColor(255, 217, 0)
-    doc.line(15, yPosition + 2, pageWidth - 15, yPosition + 2)
-    yPosition += 8
-
-    const variable = costs.variable || {}
-    if (Object.keys(variable).length > 0) {
-      const varData = ['materials', 'packaging', 'transportation'].map(item => [
-        item.charAt(0).toUpperCase() + item.slice(1),
-        ...YEARS.map(y => variable[item]?.[y] !== undefined && variable[item]?.[y] !== '' ? variable[item][y] : '-')
-      ])
-
-      autoTable(doc, {
-        startY: yPosition,
-        head: [['Variable Costs (USD/Unit)', ...YEARS]],
-        body: varData,
-        theme: 'striped',
-        headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-        styles: { fontSize: 7, cellPadding: 2 },
-        columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' } },
-        margin: { left: 15, right: 15 }
-      })
-      yPosition = doc.lastAutoTable.finalY + 6
-    }
-
-    const fixed = costs.fixed || {}
-    if (Object.keys(fixed).length > 0) {
-      const fixedData = ['labor', 'utilities', 'insurance'].map(item => [
-        item.charAt(0).toUpperCase() + item.slice(1),
-        ...YEARS.map(y => fixed[item]?.[y] !== undefined && fixed[item]?.[y] !== '' ? fixed[item][y] : '-')
-      ])
-
-      autoTable(doc, {
-        startY: yPosition,
-        head: [['Fixed Costs (USD/Unit)', ...YEARS]],
-        body: fixedData,
-        theme: 'striped',
-        headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-        styles: { fontSize: 7, cellPadding: 2 },
-        columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' } },
-        margin: { left: 15, right: 15 }
-      })
-      yPosition = doc.lastAutoTable.finalY + 6
-    }
-
-    const cogsRow = ['Total COGS (Auto)', ...YEARS.map(y => formatCurrency(calculateCOGS(finData, y)))]
-    autoTable(doc, {
-      startY: yPosition,
-      head: [['Item', ...YEARS]],
-      body: [cogsRow],
-      theme: 'striped',
-      headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-      styles: { fontSize: 7, cellPadding: 2, fontStyle: 'bold' },
-      columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' } },
-      margin: { left: 15, right: 15 }
-    })
-    yPosition = doc.lastAutoTable.finalY + 10
-  }
-
-  // INCOME STATEMENT
-  if (Object.keys(incomeStatement).length > 0 || Object.keys(revenue).length > 0) {
-    if (yPosition > pageHeight - 40) { doc.addPage(); yPosition = 20 }
-
-    doc.setFontSize(11)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(4, 39, 19)
-    doc.text('Income Statement', 15, yPosition)
-    doc.setDrawColor(255, 217, 0)
-    doc.line(15, yPosition + 2, pageWidth - 15, yPosition + 2)
-    yPosition += 8
-
-    const incomeRows = [
-      ['Revenue (Auto)', ...YEARS.map(y => formatCurrency(calculateRevenue(finData, y)))],
-      ['COGS (Auto)', ...YEARS.map(y => formatCurrency(calculateCOGS(finData, y)))],
-      ['Gross Profit (Auto)', ...YEARS.map(y => formatCurrency(calculateRevenue(finData, y) - calculateCOGS(finData, y)))],
-      ['SG&A', ...YEARS.map(y => incomeStatement.sgna?.[y] || '-')],
-      ['Other', ...YEARS.map(y => incomeStatement.other?.[y] || '-')],
-      ['EBITDA (Auto)', ...YEARS.map(y => formatCurrency(calculateEBITDA(finData, y)))],
-      ['Depreciation', ...YEARS.map(y => incomeStatement.depreciation?.[y] || '-')],
-      ['Interest', ...YEARS.map(y => incomeStatement.interest?.[y] || '-')],
-      ['Current Tax', ...YEARS.map(y => incomeStatement.currentTax?.[y] || '-')],
-      ['Deferred Tax', ...YEARS.map(y => incomeStatement.deferredTax?.[y] || '-')],
-      ['Net Income (Auto)', ...YEARS.map(y => formatCurrency(calculateNetIncome(finData, y)))]
-    ]
-
-    autoTable(doc, {
-      startY: yPosition,
-      head: [['Item', ...YEARS]],
-      body: incomeRows,
-      theme: 'striped',
-      headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-      styles: { fontSize: 7, cellPadding: 2 },
-      columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' } },
-      margin: { left: 15, right: 15 }
-    })
-    yPosition = doc.lastAutoTable.finalY + 10
-  }
-
-  // WORKING CAPITAL
-  if (Object.keys(workingCapital).length > 0) {
-    if (yPosition > pageHeight - 40) { doc.addPage(); yPosition = 20 }
-
-    doc.setFontSize(11)
-    doc.setFont('helvetica', 'bold')
-    doc.setTextColor(4, 39, 19)
-    doc.text('Working Capital Schedule', 15, yPosition)
-    doc.setDrawColor(255, 217, 0)
-    doc.line(15, yPosition + 2, pageWidth - 15, yPosition + 2)
-    yPosition += 8
-
-    const wcRows = [
-      ['Days in Period', ...YEARS.map(y => workingCapital.daysInPeriod?.[y] || '365')],
-      ['AR Days', ...YEARS.map(y => workingCapital.arDays?.[y] || '-')],
-      ['Inventory Days', ...YEARS.map(y => workingCapital.inventoryDays?.[y] || '-')],
-      ['AP Days', ...YEARS.map(y => workingCapital.apDays?.[y] || '-')]
-    ]
-
-    autoTable(doc, {
-      startY: yPosition,
-      head: [['Item', ...YEARS]],
-      body: wcRows,
-      theme: 'striped',
-      headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 8, fontStyle: 'bold' },
-      styles: { fontSize: 7, cellPadding: 2 },
-      columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' } },
-      margin: { left: 15, right: 15 }
-    })
-    yPosition = doc.lastAutoTable.finalY + 10
-  }
-
   // RATIO ANALYSIS
   if (client.corporateRatios) {
     if (yPosition > pageHeight - 40) { doc.addPage(); yPosition = 20 }
-
     doc.setFontSize(11)
     doc.setFont('helvetica', 'bold')
     doc.setTextColor(4, 39, 19)
@@ -412,7 +538,6 @@ export const generateCorporateClientPDF = (client) => {
         ['Total Debt', formatCurrency(vb.totalDebt)],
         ['Market Capitalization', formatCurrency(vb.marketCap)]
       ]
-
       autoTable(doc, {
         startY: yPosition,
         head: [['Valuation Basis', 'Amount']],
@@ -428,15 +553,8 @@ export const generateCorporateClientPDF = (client) => {
 
     if (client.corporateRatios.yearlyRatios) {
       const ratioData = client.corporateRatios.yearlyRatios.map(r => [
-        r.year,
-        r.evEbitda || 'N/A',
-        r.debtEbitda || 'N/A',
-        r.quickRatio || 'N/A',
-        r.roe || 'N/A',
-        r.grossMargin || 'N/A',
-        r.ebitdaMargin || 'N/A'
+        r.year, r.evEbitda || 'N/A', r.debtEbitda || 'N/A', r.quickRatio || 'N/A', r.roe || 'N/A', r.grossMargin || 'N/A', r.ebitdaMargin || 'N/A'
       ])
-
       autoTable(doc, {
         startY: yPosition,
         head: [['Year', 'EV/EBITDA', 'Debt/EBITDA', 'Quick Ratio', 'ROE', 'Gross Margin', 'EBITDA Margin']],
@@ -447,11 +565,9 @@ export const generateCorporateClientPDF = (client) => {
         columnStyles: { 0: { cellWidth: 25, fontStyle: 'bold' } },
         margin: { left: 15, right: 15 }
       })
-      yPosition = doc.lastAutoTable.finalY + 10
     }
   }
 
-  // FOOTER
   const pageCount = doc.internal.getNumberOfPages()
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i)
@@ -466,34 +582,25 @@ export const generateCorporateClientPDF = (client) => {
 // ============ RETAIL CLIENT PDF ============
 export const generateClientPDF = (client) => {
   const doc = new jsPDF('p', 'mm', 'a4')
-
   doc.setFillColor(4, 39, 19)
   doc.rect(0, 0, 210, 30, 'F')
-
   doc.setTextColor(255, 217, 0)
   doc.setFontSize(20)
   doc.setFont('helvetica', 'bold')
   doc.text('Poseidon Wealth Planners', 105, 18, { align: 'center' })
-
   doc.setTextColor(0, 0, 0)
   doc.setFontSize(16)
   doc.setFont('helvetica', 'bold')
   doc.text('Client Profile Report', 105, 40, { align: 'center' })
 
   if (client.photo) {
-    try {
-      const imgData = client.photo
-      doc.addImage(imgData, 'JPEG', 160, 45, 30, 30)
-    } catch (e) {
-      console.log('Could not add photo to PDF')
-    }
+    try { doc.addImage(client.photo, 'JPEG', 160, 45, 30, 30) } catch (e) {}
   }
 
   doc.setFontSize(12)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(4, 39, 19)
   doc.text('Client Information', 20, 60)
-
   doc.setDrawColor(255, 217, 0)
   doc.setLineWidth(0.5)
   doc.line(20, 63, 190, 63)
@@ -513,20 +620,9 @@ export const generateClientPDF = (client) => {
     head: [['Field', 'Value']],
     body: personalData,
     theme: 'striped',
-    headStyles: {
-      fillColor: [4, 39, 19],
-      textColor: [255, 217, 0],
-      fontSize: 10,
-      fontStyle: 'bold'
-    },
-    columnStyles: {
-      0: { cellWidth: 70, fontStyle: 'bold' },
-      1: { cellWidth: 100 }
-    },
-    styles: {
-      fontSize: 9,
-      cellPadding: 4
-    }
+    headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 10, fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 100 } },
+    styles: { fontSize: 9, cellPadding: 4 }
   })
 
   let yPosition = doc.lastAutoTable.finalY + 10
@@ -535,15 +631,11 @@ export const generateClientPDF = (client) => {
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(4, 39, 19)
   doc.text('Financial Details', 20, yPosition)
-
   yPosition += 3
   doc.setDrawColor(255, 217, 0)
   doc.line(20, yPosition, 190, yPosition)
 
-  const incomeTypesDisplay = Array.isArray(client.incomeTypes)
-    ? client.incomeTypes.join(', ')
-    : (client.incomeTypes || 'N/A')
-
+  const incomeTypesDisplay = Array.isArray(client.incomeTypes) ? client.incomeTypes.join(', ') : (client.incomeTypes || 'N/A')
   const financialData = [
     ['Debt/Loan Amount', client.debtLoanAmount ?? 'N/A'],
     ['Amount for Investments', client.investmentAmount ?? 'N/A'],
@@ -557,35 +649,21 @@ export const generateClientPDF = (client) => {
     head: [['Field', 'Value']],
     body: financialData,
     theme: 'striped',
-    headStyles: {
-      fillColor: [4, 39, 19],
-      textColor: [255, 217, 0],
-      fontSize: 10,
-      fontStyle: 'bold'
-    },
-    columnStyles: {
-      0: { cellWidth: 70, fontStyle: 'bold' },
-      1: { cellWidth: 100 }
-    },
-    styles: {
-      fontSize: 9,
-      cellPadding: 4
-    }
+    headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 10, fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 100 } },
+    styles: { fontSize: 9, cellPadding: 4 }
   })
 
   yPosition = doc.lastAutoTable.finalY + 10
-
   doc.setFontSize(12)
   doc.setFont('helvetica', 'bold')
   doc.setTextColor(4, 39, 19)
   doc.text('Asset Details', 20, yPosition)
-
   yPosition += 3
   doc.setDrawColor(255, 217, 0)
   doc.line(20, yPosition, 190, yPosition)
 
   const assets = client.assets || {}
-
   const assetData = [
     ['1. Real Estate', assets.realEstate ?? 'N/A'],
     ['2. Equity', assets.equity ?? 'N/A'],
@@ -598,20 +676,9 @@ export const generateClientPDF = (client) => {
     head: [['Asset Type', 'Amount']],
     body: assetData,
     theme: 'striped',
-    headStyles: {
-      fillColor: [4, 39, 19],
-      textColor: [255, 217, 0],
-      fontSize: 10,
-      fontStyle: 'bold'
-    },
-    columnStyles: {
-      0: { cellWidth: 70, fontStyle: 'bold' },
-      1: { cellWidth: 100 }
-    },
-    styles: {
-      fontSize: 9,
-      cellPadding: 4
-    }
+    headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 10, fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: 70, fontStyle: 'bold' }, 1: { cellWidth: 100 } },
+    styles: { fontSize: 9, cellPadding: 4 }
   })
 
   const pageCount = doc.internal.getNumberOfPages()
@@ -619,13 +686,7 @@ export const generateClientPDF = (client) => {
     doc.setPage(i)
     doc.setFontSize(8)
     doc.setTextColor(128, 128, 128)
-    doc.text(
-      `Generated on ${new Date().toLocaleDateString()} | Page ${i} of ${pageCount}`,
-      105,
-      doc.internal.pageSize.height - 10,
-      { align: 'center' }
-    )
-
+    doc.text(`Generated on ${new Date().toLocaleDateString()} | Page ${i} of ${pageCount}`, 105, doc.internal.pageSize.height - 10, { align: 'center' })
     doc.setDrawColor(255, 217, 0)
     doc.setLineWidth(0.5)
     doc.line(20, doc.internal.pageSize.height - 15, 190, doc.internal.pageSize.height - 15)
@@ -637,31 +698,21 @@ export const generateClientPDF = (client) => {
 // ============ ALL CLIENTS SUMMARY PDF ============
 export const generateAllClientsPDF = (clients) => {
   const doc = new jsPDF('p', 'mm', 'a4')
-
   doc.setFillColor(4, 39, 19)
   doc.rect(0, 0, 210, 30, 'F')
-
   doc.setTextColor(255, 217, 0)
   doc.setFontSize(20)
   doc.setFont('helvetica', 'bold')
   doc.text('Poseidon Wealth Planners', 105, 18, { align: 'center' })
-
   doc.setTextColor(0, 0, 0)
   doc.setFontSize(16)
   doc.setFont('helvetica', 'bold')
   doc.text('All Clients Summary Report', 105, 40, { align: 'center' })
-
   doc.setFontSize(10)
   doc.setTextColor(128, 128, 128)
   doc.text(`Total Clients: ${clients.length}`, 20, 50)
-  doc.text(
-    `Retail: ${clients.filter(c => (c.clientType || '').toLowerCase() === 'retail').length}`,
-    20, 56
-  )
-  doc.text(
-    `Corporate: ${clients.filter(c => (c.clientType || '').toLowerCase() === 'corporate').length}`,
-    20, 62
-  )
+  doc.text(`Retail: ${clients.filter(c => (c.clientType || '').toLowerCase() === 'retail').length}`, 20, 56)
+  doc.text(`Corporate: ${clients.filter(c => (c.clientType || '').toLowerCase() === 'corporate').length}`, 20, 62)
 
   const tableData = clients.map(client => [
     client.name || 'N/A',
@@ -676,23 +727,9 @@ export const generateAllClientsPDF = (clients) => {
     head: [['Name', 'PAN', 'Type', 'Investment/Revenue', 'Annual Income/Assets']],
     body: tableData,
     theme: 'striped',
-    headStyles: {
-      fillColor: [4, 39, 19],
-      textColor: [255, 217, 0],
-      fontSize: 10,
-      fontStyle: 'bold'
-    },
-    styles: {
-      fontSize: 8,
-      cellPadding: 3
-    },
-    columnStyles: {
-      0: { cellWidth: 40 },
-      1: { cellWidth: 35 },
-      2: { cellWidth: 25 },
-      3: { cellWidth: 35 },
-      4: { cellWidth: 35 }
-    }
+    headStyles: { fillColor: [4, 39, 19], textColor: [255, 217, 0], fontSize: 10, fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 3 },
+    columnStyles: { 0: { cellWidth: 40 }, 1: { cellWidth: 35 }, 2: { cellWidth: 25 }, 3: { cellWidth: 35 }, 4: { cellWidth: 35 } }
   })
 
   const pageCount = doc.internal.getNumberOfPages()
@@ -700,12 +737,7 @@ export const generateAllClientsPDF = (clients) => {
     doc.setPage(i)
     doc.setFontSize(8)
     doc.setTextColor(128, 128, 128)
-    doc.text(
-      `Generated on ${new Date().toLocaleDateString()} | Page ${i} of ${pageCount}`,
-      105,
-      doc.internal.pageSize.height - 10,
-      { align: 'center' }
-    )
+    doc.text(`Generated on ${new Date().toLocaleDateString()} | Page ${i} of ${pageCount}`, 105, doc.internal.pageSize.height - 10, { align: 'center' })
   }
 
   doc.save('all_clients_summary_report.pdf')
