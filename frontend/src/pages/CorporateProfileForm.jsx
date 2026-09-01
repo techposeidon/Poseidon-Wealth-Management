@@ -234,16 +234,16 @@ const CorporateProfileForm = () => {
   };
 
   // Render calculated cell (greyed out)
-  const renderCalculated = (value, prefix = '') => {
-    const displayValue = value !== 0 && !isNaN(value) ? `${prefix}${Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })}` : '—';
-    return (
-      <td className="px-1.5 py-1.5">
-        <div className="w-full px-2 py-1.5 text-[11px] bg-[#191919]/5 border border-[#191919]/5 rounded text-center text-[#191919]/60 font-medium">
-          {displayValue}
-        </div>
-      </td>
-    );
-  };
+    const renderCalculated = (value, prefix = '') => {
+      const displayValue = value !== 0 && !isNaN(value) ? `${prefix}${Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })}` : '—';
+      return (
+        <td className="px-1.5 py-1.5">
+          <div className="w-full px-2 py-1.5 text-[10px] bg-[#4D5324]/10 border border-dashed border-[#4D5324]/30 rounded text-center text-[#4D5324] font-medium italic cursor-not-allowed" title="Auto-calculated">
+            {displayValue}
+          </div>
+        </td>
+      );
+    };
 
   const validateStep = () => {
     if (step === 1) {
@@ -309,7 +309,7 @@ const CorporateProfileForm = () => {
   return (
     <>
       <Navbar />
-      <div className="min-h-screen bg-[#F6F6F2] pt-20 pb-12">
+      <div className="min-h-screen bg-[#F6F6F2] pt-28 pb-12">
         <div className="container-custom max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Progress Bar */}
           <div className="mb-8">
