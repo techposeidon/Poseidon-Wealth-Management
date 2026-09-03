@@ -12,7 +12,7 @@ const TESTIMONIALS = [
   {
     id: 2,
     author: 'Radhika Chitale',
-    quote: 'My experience with Mr Atharva Chitale  as portfolio manager has been professionally improving. As a beginner, he has shown good analytical skills, ROI with him has improved with time. Good Clarity & timely actions in updating the portfolio investments changes made in due period according to the urgency in uncertain market conditions. Bottom line :-professional, trustworthy & skilled to keep the portfolio on track as promised, always available to solve the doubts.',
+    quote: 'Mr Atharva Chitale has been professional, trustworthy & skilled as my portfolio manager. His analytical approach, timely actions during uncertain markets, and clear communication have consistently improved my ROI. Always available to solve doubts',
     rating: 5
   }
 ];
