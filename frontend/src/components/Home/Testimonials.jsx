@@ -12,7 +12,7 @@ const TESTIMONIALS = [
   {
     id: 2,
     author: 'Radhika Chitale',
-    quote: 'He has shown outstanding returns even during global market crashes. Nearly got 8.5 percent returns in just 1 month of investing',
+    quote: 'My experience with Mr Atharva Chitale  as portfolio manager has been professionally improving . As a beginner , he has shown good analytical skills , ROI with him has improved with time. Good Clarity & timely actions in updating the portfolio investments changes made in due period according to the urgency in uncertain market conditions .  Bottom line :-professional , trustworthy & skilled to keep the portfolio on track as promised , always available to solve the doubts .',
     rating: 5
   }
 ];
