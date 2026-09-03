@@ -24,6 +24,7 @@ import AdminLogin from './pages/AdminLogin'
 import AdminSetup from './pages/Adminsetup'
 import ForgotPassword from './pages/Forgotpassword'
 import ResetPassword from './pages/Resetpassword'
+import CorporateComparisonPage from './pages/CorporateComparisonPage';
 
 // Client Pages
 import ClientLogin from './pages/ClientLogin'
@@ -100,6 +101,14 @@ function App() {
                   element={
                     <ProtectedRoute adminOnly>
                       <AdminSetup />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route 
+                  path="/corporate-comparison"
+                  element={
+                    <ProtectedRoute adminOnly>
+                      <CorporateComparisonPage />
                     </ProtectedRoute>
                   }
                 />

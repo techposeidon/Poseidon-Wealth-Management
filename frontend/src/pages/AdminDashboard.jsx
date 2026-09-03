@@ -352,6 +352,9 @@ const AdminDashboard = () => {
               <p className="font-sans text-[#AAA] mt-2">Manage all clients and their AI-powered risk profiles</p>
             </div>
             <div className="flex gap-3 flex-wrap">
+              <button onClick={() => navigate('/corporate-comparison')} className="px-4 py-2.5 bg-blue-600 text-white rounded-xl font-sans font-semibold text-sm hover:bg-blue-700 transition-all hover:shadow-lg flex items-center gap-2">
+                <BarChart3 size={16} /> Comparison
+              </button>
               <button onClick={handleExportAll} className="px-4 py-2.5 bg-red-600 text-white rounded-xl font-sans font-semibold text-sm hover:bg-red-700 transition-all hover:shadow-lg flex items-center gap-2">
                 <FileText size={16} />Export PDF
               </button>
