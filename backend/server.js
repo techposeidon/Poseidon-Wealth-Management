@@ -26,6 +26,49 @@ if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir);
 const accessLogStream = fs.createWriteStream(path.join(logsDir, 'access.log'), { flags: 'a' });
 const morganFormat = ':remote-addr - :remote-user [:date[clf]] ":method :url HTTP/:http-version" :status :res[content-length] ":referrer" ":user-agent" - :response-time ms';
 
+
+
+
+const allowedOrigins = [
+  'https://new-website-bntr.onrender.com',
+  'https://poseidon-ml-syu2.onrender.com',
+  'http://localhost:5173',
+  'http://localhost:8000',
+  'https://www.planposeidon.com',
+  /\.vercel\.app$/
+];
+
+const corsOptions = {
+  origin: function (origin, callback) {
+    if (!origin) {
+      return callback(null, true);
+    }
+    if (origin.match(/^https:\/\/.*\.vercel\.app$/)) {
+      return callback(null, true);
+    }
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    if (origin.match(/^http:\/\/localhost:\d+$/)) {
+      return callback(null, true);
+    }
+    if (origin === 'https://planposideonfinal-mkhn.vercel.app') {
+      return callback(null, true);
+    }
+    callback(new Error('CORS not allowed for this origin'));
+  },
+  credentials: true,
+  optionsSuccessStatus: 200,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Content-Range', 'X-Content-Range'],
+  maxAge: 600
+};
+
+
+
+
+
 // ============ MIDDLEWARE ============
 app.use(helmet({
   contentSecurityPolicy: {
@@ -89,41 +132,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(xss());
 app.use(compression());
 
-const allowedOrigins = [
-  'https://new-website-bntr.onrender.com',
-  'https://poseidon-ml-syu2.onrender.com',
-  'http://localhost:5173',
-  'http://localhost:8000',
-  'https://www.planposeidon.com',
-  /\.vercel\.app$/
-];
 
-const corsOptions = {
-  origin: function (origin, callback) {
-    if (!origin) {
-      return callback(null, true);
-    }
-    if (origin.match(/^https:\/\/.*\.vercel\.app$/)) {
-      return callback(null, true);
-    }
-    if (allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
-    if (origin.match(/^http:\/\/localhost:\d+$/)) {
-      return callback(null, true);
-    }
-    if (origin === 'https://planposideonfinal-mkhn.vercel.app') {
-      return callback(null, true);
-    }
-    callback(new Error('CORS not allowed for this origin'));
-  },
-  credentials: true,
-  optionsSuccessStatus: 200,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-  exposedHeaders: ['Content-Range', 'X-Content-Range'],
-  maxAge: 600
-};
+
+
 
 app.use(cors(corsOptions));
 app.use(cookieParser());
@@ -316,6 +327,22 @@ async function initializeDatabase() {
       )
     `);
 
+    // ============ REGISTRATION REQUESTS TABLE ============
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS registration_requests (
+        id TEXT PRIMARY KEY,
+        email TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')),
+        rejection_reason TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        admin_id TEXT
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_reg_requests_email ON registration_requests(email)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_reg_requests_status ON registration_requests(status)`);
+
     await client.query('COMMIT');
     console.log('✅ Database tables initialized');
   } catch (error) {
@@ -438,7 +465,7 @@ function calculateCorporateRatios(corporateFinancialData) {
   }
 
   const years = ['2023F', '2024F', '2025F', '2026F', '2027F', 'Term'];
-  
+
   // Enterprise Value, Net Debt, Total Debt, Market Cap (static from model)
   const enterpriseValue = 102223;
   const exitMultipleEV = 110027;
@@ -459,10 +486,10 @@ function calculateCorporateRatios(corporateFinancialData) {
     const daysInPeriod = Number(corporateFinancialData.revenue?.daysInPeriod?.[year]) || 365;
     const salesVolumePerDay = Number(corporateFinancialData.revenue?.salesVolumePerDay?.[year]) || 0;
     const unitPrice = Number(corporateFinancialData.revenue?.unitPrice?.[year]) || 0;
-    
+
     // Calculate Revenue = Sales Volume/Day × Days × Unit Price
     const revenue = salesVolumePerDay * daysInPeriod * unitPrice;
-    
+
     // Calculate COGS from per-unit costs
     const varMaterials = Number(corporateFinancialData.costs?.variable?.materials?.[year]) || 0;
     const varPackaging = Number(corporateFinancialData.costs?.variable?.packaging?.[year]) || 0;
@@ -470,13 +497,13 @@ function calculateCorporateRatios(corporateFinancialData) {
     const fixLabor = Number(corporateFinancialData.costs?.fixed?.labor?.[year]) || 0;
     const fixUtilities = Number(corporateFinancialData.costs?.fixed?.utilities?.[year]) || 0;
     const fixInsurance = Number(corporateFinancialData.costs?.fixed?.insurance?.[year]) || 0;
-    
+
     const totalCostPerUnit = varMaterials + varPackaging + varTransport + fixLabor + fixUtilities + fixInsurance;
     const cogs = totalCostPerUnit * salesVolumePerDay * daysInPeriod;
-    
+
     // Gross Profit
     const grossProfit = revenue - cogs;
-    
+
     // Income statement items
     const sgna = Number(corporateFinancialData.incomeStatement?.sgna?.[year]) || 0;
     const other = Number(corporateFinancialData.incomeStatement?.other?.[year]) || 0;
@@ -484,56 +511,56 @@ function calculateCorporateRatios(corporateFinancialData) {
     const interest = Number(corporateFinancialData.incomeStatement?.interest?.[year]) || 0;
     const currentTax = Number(corporateFinancialData.incomeStatement?.currentTax?.[year]) || 0;
     const deferredTax = Number(corporateFinancialData.incomeStatement?.deferredTax?.[year]) || 0;
-    
+
     // Calculate EBITDA from components: Revenue - COGS - SG&A - Other
     const ebitda = grossProfit - sgna - other;
-    
+
     // EBIT = EBITDA - Depreciation
     const ebit = ebitda - depreciation;
-    
+
     // EBT = EBIT - Interest
     const ebt = ebit - interest;
-    
+
     // Net Income = EBT - Current Tax - Deferred Tax
     const netIncome = ebt - currentTax - deferredTax;
-    
+
     // Working Capital
-    const arDays = Number(corporateFinancialData.workingCapital?.arDays?.[year]) || 
-                   Number(corporateFinancialData.drivers?.workingCapital?.arDays?.[year]) || 0;
-    const inventoryDays = Number(corporateFinancialData.workingCapital?.inventoryDays?.[year]) || 
-                          Number(corporateFinancialData.drivers?.workingCapital?.inventoryDays?.[year]) || 0;
-    const apDays = Number(corporateFinancialData.workingCapital?.apDays?.[year]) || 
-                   Number(corporateFinancialData.drivers?.workingCapital?.apDays?.[year]) || 0;
-    
+    const arDays = Number(corporateFinancialData.workingCapital?.arDays?.[year]) ||
+      Number(corporateFinancialData.drivers?.workingCapital?.arDays?.[year]) || 0;
+    const inventoryDays = Number(corporateFinancialData.workingCapital?.inventoryDays?.[year]) ||
+      Number(corporateFinancialData.drivers?.workingCapital?.inventoryDays?.[year]) || 0;
+    const apDays = Number(corporateFinancialData.workingCapital?.apDays?.[year]) ||
+      Number(corporateFinancialData.drivers?.workingCapital?.apDays?.[year]) || 0;
+
     const ar = (revenue * arDays) / daysInPeriod;
     const inventory = (cogs * inventoryDays) / daysInPeriod;
     const ap = (cogs * apDays) / daysInPeriod;
     const currentAssets = ar + inventory;
     const currentLiabilities = ap;
-    
+
     // Calculate Ratios
-    const quickRatio = currentLiabilities > 0 
-      ? ((currentAssets - inventory) / currentLiabilities).toFixed(1) + 'x' 
+    const quickRatio = currentLiabilities > 0
+      ? ((currentAssets - inventory) / currentLiabilities).toFixed(1) + 'x'
       : 'N/A';
-      
+
     const evEbitda = ebitda > 0 && revenue > 0
-      ? (enterpriseValue / ebitda).toFixed(1) + 'x' 
+      ? (enterpriseValue / ebitda).toFixed(1) + 'x'
       : 'N/A';
-      
+
     const debtEbitda = ebitda > 0
-      ? (totalDebt / ebitda).toFixed(1) + 'x' 
+      ? (totalDebt / ebitda).toFixed(1) + 'x'
       : 'N/A';
-      
+
     const roe = marketCap > 0 && netIncome !== 0
-      ? ((netIncome / marketCap) * 100).toFixed(1) + '%' 
+      ? ((netIncome / marketCap) * 100).toFixed(1) + '%'
       : 'N/A';
-      
+
     const grossMargin = revenue > 0
-      ? ((grossProfit / revenue) * 100).toFixed(1) + '%' 
+      ? ((grossProfit / revenue) * 100).toFixed(1) + '%'
       : 'N/A';
-      
+
     const ebitdaMargin = revenue > 0 && ebitda > 0
-      ? ((ebitda / revenue) * 100).toFixed(1) + '%' 
+      ? ((ebitda / revenue) * 100).toFixed(1) + '%'
       : 'N/A';
 
     return {
@@ -574,7 +601,7 @@ const generateTokens = (user, isClient = false) => {
   const secret = isClient ? process.env.CLIENT_JWT_SECRET : process.env.JWT_SECRET;
   const expiry = isClient ? (process.env.CLIENT_JWT_EXPIRY || '7d') : (process.env.JWT_EXPIRY || '15m');
   const refreshExpiry = isClient ? (process.env.CLIENT_JWT_REFRESH_EXPIRY || '30d') : (process.env.JWT_REFRESH_EXPIRY || '7d');
-  
+
   const accessToken = jwt.sign(
     { id: user.id, email: user.email, role: isClient ? 'client' : user.role },
     secret,
@@ -1062,7 +1089,7 @@ app.post('/api/leads/submit-corporate', async (req, res) => {
       'SELECT * FROM clients WHERE email = $1 OR phone = $2 LIMIT 1',
       [normalizedEmail, normalizedPhone]
     );
-    
+
     if (existing.rows.length > 0) {
       return res.status(400).json({
         success: false,
@@ -1148,10 +1175,300 @@ app.post('/api/admin/leads/:id/approve', verifyToken, verifyAdmin, sessionTimeou
   }
 });
 
+// ============ REGISTRATION REQUEST ROUTES (Admin side) ============
+
+// GET all pending registration requests (admin only)
+app.get('/api/admin/registration-requests', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, email, status, rejection_reason, created_at, updated_at
+       FROM registration_requests
+       WHERE status = 'pending'
+       ORDER BY created_at ASC`
+    );
+    res.json({ success: true, data: result.rows, count: result.rows.length });
+  } catch (error) {
+    console.error('Get registration requests error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// POST approve a registration request (admin only)
+app.post('/api/admin/registration-requests/:id/approve', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const reqResult = await pool.query(
+      'SELECT * FROM registration_requests WHERE id = $1',
+      [req.params.id]
+    );
+    const regReq = reqResult.rows[0];
+
+    if (!regReq) {
+      return res.status(404).json({ success: false, message: 'Registration request not found' });
+    }
+    if (regReq.status !== 'pending') {
+      return res.status(400).json({ success: false, message: `Request is already ${regReq.status}` });
+    }
+
+    // Find the client record
+    const clientResult = await pool.query(
+      'SELECT * FROM clients WHERE email = $1',
+      [regReq.email]
+    );
+    const client = clientResult.rows[0];
+
+    if (!client) {
+      // Mark as rejected since client doesn't exist
+      await pool.query(
+        `UPDATE registration_requests SET status = 'rejected', rejection_reason = $1, updated_at = NOW(), admin_id = $2 WHERE id = $3`,
+        ['Client account not found', req.user.id, req.params.id]
+      );
+      return res.status(404).json({ success: false, message: 'Client account not found for this email' });
+    }
+
+    // Apply the hashed password and set status to Registered
+    await pool.query(
+      `UPDATE clients SET password = $1, status = 'Registered', registeredAt = NOW() WHERE id = $2`,
+      [regReq.password_hash, client.id]
+    );
+
+    // Mark registration request as approved
+    await pool.query(
+      `UPDATE registration_requests SET status = 'approved', updated_at = NOW(), admin_id = $1 WHERE id = $2`,
+      [req.user.id, req.params.id]
+    );
+
+    logActivity(req.user.id, 'APPROVE_REGISTRATION_REQUEST', {
+      requestId: req.params.id, clientEmail: regReq.email
+    }, req);
+
+    res.json({ success: true, message: 'Registration approved. Client can now login.' });
+  } catch (error) {
+    console.error('Approve registration request error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// POST reject a registration request (admin only)
+app.post('/api/admin/registration-requests/:id/reject', verifyToken, verifyAdmin, async (req, res) => {
+  try {
+    const { reason } = req.body;
+    const reqResult = await pool.query(
+      'SELECT * FROM registration_requests WHERE id = $1',
+      [req.params.id]
+    );
+    const regReq = reqResult.rows[0];
+
+    if (!regReq) {
+      return res.status(404).json({ success: false, message: 'Registration request not found' });
+    }
+    if (regReq.status !== 'pending') {
+      return res.status(400).json({ success: false, message: `Request is already ${regReq.status}` });
+    }
+
+    await pool.query(
+      `UPDATE registration_requests SET status = 'rejected', rejection_reason = $1, updated_at = NOW(), admin_id = $2 WHERE id = $3`,
+      [reason || 'Rejected by admin', req.user.id, req.params.id]
+    );
+
+    logActivity(req.user.id, 'REJECT_REGISTRATION_REQUEST', {
+      requestId: req.params.id, clientEmail: regReq.email, reason
+    }, req);
+
+    res.json({ success: true, message: 'Registration request rejected.' });
+  } catch (error) {
+    console.error('Reject registration request error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
 // ============ CLIENT AUTH ROUTES ============
+// POST new registration request (client submits, waits for admin approval)
+app.post('/api/client-auth/request-registration', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !email.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)) {
+      return res.status(400).json({ message: 'Please enter a valid email address' });
+    }
+    if (!password || password.length < 8) {
+      return res.status(400).json({ message: 'Password must be at least 8 characters' });
+    }
+    if (!/[A-Z]/.test(password)) {
+      return res.status(400).json({ message: 'Password must contain at least one uppercase letter' });
+    }
+    if (!/[0-9]/.test(password)) {
+      return res.status(400).json({ message: 'Password must contain at least one number' });
+    }
+    if (!/[!@#$%^&*]/.test(password)) {
+      return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
+    }
+
+    // const emailLower = email.toLowerCase();
+
+    // Check if client exists in the system
+    // const clientResult = await pool.query('SELECT * FROM clients WHERE email = $1', [emailLower]);
+    // const client = clientResult.rows[0];
+
+    // if (!client) {
+    //   return res.status(400).json({ message: 'No account found with this email. Please submit your details first.' });
+    // }
+    // console.log("client " + client);
+    // console.log("client status " + client.status);
+
+    // if (client.status === 'Pending') {
+    //   return res.status(400).json({ message: 'Your lead is still pending approval. Please wait for the initial admin review.' });
+    // }
+
+    // if (client.password && (client.status === 'Registered' || client.status === 'Active')) {
+    //   return res.status(400).json({ message: 'This account is already registered. Please login.' });
+    // }
+
+    // Check for existing pending registration request
+    // const existingReqResult = await pool.query(
+    //   `SELECT id FROM registration_requests WHERE email = $1 AND status = 'pending'`,
+    //   [emailLower]
+    // );
+    // if (existingReqResult.rows.length > 0) {
+    //   return res.json({
+    //     message: 'A registration request is already pending admin approval.',
+    //     requestId: existingReqResult.rows[0].id,
+    //     alreadyPending: true
+    //   });
+    // }
+
+    // Hash the password
+    //   const hashedPassword = await bcrypt.hash(password, 12);
+    //   const requestId = randomUUID();
+
+    //   await pool.query(
+    //     `INSERT INTO registration_requests (id, email, password_hash, status, created_at, updated_at)
+    //      VALUES ($1, $2, $3, 'pending', NOW(), NOW())`,
+    //     [requestId, emailLower, hashedPassword]
+    //   );
+
+    //   logActivity(null, 'REGISTRATION_REQUEST_SUBMITTED', { requestId, email: emailLower }, req);
+
+    //   res.json({
+    //     success: true,
+    //     message: 'Registration request submitted. Please wait for admin approval.',
+    //     requestId
+    //   });
+    // } catch (error) {
+    //   console.error('Request registration error:', error);
+    //   res.status(500).json({ message: 'Server error' });
+    // }
+
+
+    const emailLower = email.toLowerCase();
+
+    // 2. Check whether an actual account already exists
+    const clientResult = await pool.query(
+      'SELECT * FROM clients WHERE email = $1',
+      [emailLower]
+    );
+
+    const client = clientResult.rows[0];
+
+    if (client) {
+      if (
+        client.password &&
+        (client.status === 'Registered' || client.status === 'Active')
+      ) {
+        return res.status(400).json({
+          message: 'This account is already registered. Please login.'
+        });
+      }
+    }
+
+    // 3. Check existing pending request
+    const existingReqResult = await pool.query(
+      `SELECT id, status
+       FROM registration_requests
+       WHERE email = $1
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [emailLower]
+    );
+
+    const existingRequest = existingReqResult.rows[0];
+
+    if (existingRequest?.status === 'pending') {
+      return res.json({
+        success: true,
+        message: 'A registration request is already pending admin approval.',
+        requestId: existingRequest.id,
+        alreadyPending: true
+      });
+    }
+
+    // 4. Create NEW registration request
+    const hashedPassword = await bcrypt.hash(password, 12);
+    const requestId = randomUUID();
+
+    await pool.query(
+      `INSERT INTO registration_requests
+       (id, email, password_hash, status, created_at, updated_at)
+       VALUES ($1, $2, $3, 'pending', NOW(), NOW())`,
+      [requestId, emailLower, hashedPassword]
+    );
+
+    logActivity(
+      null,
+      'REGISTRATION_REQUEST_SUBMITTED',
+      { requestId, email: emailLower },
+      req
+    );
+
+    return res.json({
+      success: true,
+      message: 'Registration request submitted. Please wait for admin approval.',
+      requestId
+    });
+
+  } catch (error) {
+    console.error('Request registration error:', error);
+
+    return res.status(500).json({
+      message: 'Server error'
+    });
+  }
+
+
+
+});
+
+// GET polling endpoint — client checks their registration request status
+app.get('/api/client-auth/registration-status/:requestId', async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, email, status, rejection_reason, created_at FROM registration_requests WHERE id = $1',
+      [req.params.requestId]
+    );
+    const regReq = result.rows[0];
+
+    if (!regReq) {
+      return res.status(404).json({ message: 'Registration request not found' });
+    }
+
+    res.json({
+      success: true,
+      status: regReq.status,
+      rejectionReason: regReq.rejection_reason,
+      email: regReq.email,
+      createdAt: regReq.created_at
+    });
+  } catch (error) {
+    console.error('Registration status check error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+
 app.post('/api/client-auth/register', async (req, res) => {
   try {
     const { email, password } = req.body;
+
+    console.log("email that is trying to register " + email);
 
     if (!email || !email.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)) {
       return res.status(400).json({ message: 'Please enter a valid email address' });
@@ -1226,7 +1543,7 @@ app.post('/api/client-auth/register', async (req, res) => {
 app.post('/api/client-auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    
+
     if (!email || !password) {
       return res.status(400).json({ message: 'Email and password are required' });
     }
@@ -1334,12 +1651,12 @@ app.put('/api/client-auth/profile/complete', verifyClientToken, async (req, res)
     const {
       age, panCardNumber, aadharNumber, educationLevel, professionalQualification,
       occupation, clientType, debtLoanAmount, investmentAmount, incomeTypes,
-      annualIncome, activeIncome, passiveIncome, totalNetWorth, 
+      annualIncome, activeIncome, passiveIncome, totalNetWorth,
       cashFlowStatus, assets
     } = req.body;
 
     if (!age || !panCardNumber || !aadharNumber || !educationLevel || !clientType ||
-        !investmentAmount || !totalNetWorth) {
+      !investmentAmount || !totalNetWorth) {
       return res.status(400).json({
         success: false,
         message: 'All required fields must be filled to complete your profile.'
@@ -1702,18 +2019,18 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, asy
   try {
     const result = await pool.query('SELECT * FROM clients');
     const rows = result.rows;
-    
+
     if (rows.length === 0) {
       return res.status(404).json({ success: false, message: 'No clients to export' });
     }
 
     const headers = [
-      'Name', 'Email', 'Phone', 'Age', 'PAN Card', 'Aadhar Number', 
+      'Name', 'Email', 'Phone', 'Age', 'PAN Card', 'Aadhar Number',
       'Education Level', 'Professional Qualification', 'Occupation',
       'Client Type', 'Debt/Loan Amount', 'Investment Amount', 'Income Types',
       'Annual Income', 'Active Income', 'Passive Income', 'Total Net Worth',
-      'Cash Flow Status', 'Real Estate Assets', 'Equity Assets', 
-      'Alternative Assets', 'Fixed Income & Cash', 'Status', 
+      'Cash Flow Status', 'Real Estate Assets', 'Equity Assets',
+      'Alternative Assets', 'Fixed Income & Cash', 'Status',
       'Profile Complete', 'Submitted At', 'Registered At',
       'Company PAN', 'CIN', 'Annual Revenue', 'EBITDA',
       'Total Assets', 'Total Debt', 'Employees', 'Years in Operation'
@@ -1727,7 +2044,7 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, asy
       const aadhar = row.aadharnumber ? decrypt(row.aadharnumber) : '';
       const companyPAN = row.companypan ? decrypt(row.companypan) : '';
       const incomeTypes = row.incometypes ? JSON.parse(row.incometypes).join('; ') : '';
-      
+
       const escape = (value) => {
         if (value === null || value === undefined) return '';
         const str = String(value);
@@ -1755,19 +2072,19 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, asy
     });
 
     const csvContent = '\uFEFF' + csvRows.join('\n');
-    
-    logActivity(req.user.id, 'EXPORT_CSV', { 
+
+    logActivity(req.user.id, 'EXPORT_CSV', {
       count: rows.length,
-      exportedBy: req.user.email 
+      exportedBy: req.user.email
     }, req);
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename=clients_${new Date().toISOString().split('T')[0]}.csv`);
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Pragma', 'no-cache');
-    
+
     res.send(csvContent);
-    
+
   } catch (error) {
     console.error('CSV export error:', error);
     res.status(500).json({ success: false, message: 'Error generating CSV export' });
@@ -1785,7 +2102,7 @@ app.use((err, req, res, next) => {
     error: err.message, stack: err.stack,
     url: req.originalUrl, method: req.method, ip: req.ip
   };
-  fs.appendFile(path.join(logsDir, 'error.log'), JSON.stringify(errorLog) + '\n', () => {});
+  fs.appendFile(path.join(logsDir, 'error.log'), JSON.stringify(errorLog) + '\n', () => { });
 
   if (err.name === 'JsonWebTokenError') return res.status(401).json({ message: 'Invalid token' });
   if (err.name === 'TokenExpiredError') return res.status(401).json({ message: 'Token expired' });
@@ -1799,7 +2116,7 @@ const PORT = process.env.PORT || 8000;
 async function startServer() {
   try {
     await initializeDatabase();
-    
+
     const server = app.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
       console.log(`🔒 Environment: ${process.env.NODE_ENV || 'development'}`);
