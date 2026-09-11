@@ -48,9 +48,9 @@ api.interceptors.response.use(
     // ✅ If 401 and not already retried, try to refresh token
     if (error.response?.status === 401 && !originalRequest._retry) {
       // Don't try to refresh if it's a login or refresh request itself
-      if (originalRequest.url === '/auth/login' || 
-          originalRequest.url === '/auth/refresh' ||
-          originalRequest.url === '/auth/logout') {
+      if (originalRequest.url === '/auth/login' ||
+        originalRequest.url === '/auth/refresh' ||
+        originalRequest.url === '/auth/logout') {
         return Promise.reject(error);
       }
 
@@ -72,28 +72,28 @@ api.interceptors.response.use(
       try {
         // Try to refresh the token
         await api.post('/auth/refresh');
-        
+
         // Process queued requests
         processQueue(null);
-        
+
         // Retry the original request
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError);
-        
+
         // If refresh fails, clear local data and redirect to login
         localStorage.removeItem('adminUser');
         localStorage.removeItem('adminToken');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('clientUser');
         localStorage.removeItem('clientToken');
-        
+
         // Only redirect if not already on login page
-        if (window.location.pathname !== '/login' && 
-            window.location.pathname !== '/admin-login') {
+        if (window.location.pathname !== '/login' &&
+          window.location.pathname !== '/admin-login') {
           window.location.href = '/login';
         }
-        
+
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
@@ -229,6 +229,36 @@ export const exportClientsCSV = async () => {
   const response = await api.get('/clients/export/csv', {
     responseType: 'blob',
   });
+  return response.data;
+};
+
+// ============ ADMIN-APPROVAL REGISTRATION FLOW ============
+export const requestRegistration = async (email, password) => {
+  console.log("the  email will be " + email);
+  const response = await api.post('/client-auth/request-registration', { email, password });
+  console.log("reponse datai i " + response.data);
+  return response.data;
+};
+
+export const getRegistrationStatus = async (requestId) => {
+  console.log("inside the getRegistration functions");
+  const response = await api.get(`/client-auth/registration-status/${requestId}`);
+  console.log("response data from same" + response.data);
+  return response.data;
+};
+
+export const getRegistrationRequests = async () => {
+  const response = await api.get('/admin/registration-requests');
+  return response.data;
+};
+
+export const approveRegistrationRequest = async (id) => {
+  const response = await api.post(`/admin/registration-requests/${id}/approve`);
+  return response.data;
+};
+
+export const rejectRegistrationRequest = async (id, reason) => {
+  const response = await api.post(`/admin/registration-requests/${id}/reject`, { reason });
   return response.data;
 };
 
