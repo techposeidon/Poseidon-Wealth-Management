@@ -1194,176 +1194,542 @@ app.get('/api/admin/registration-requests', verifyToken, verifyAdmin, async (req
 });
 
 // POST approve a registration request (admin only)
-app.post('/api/admin/registration-requests/:id/approve', verifyToken, verifyAdmin, async (req, res) => {
-  try {
-    const reqResult = await pool.query(
-      'SELECT * FROM registration_requests WHERE id = $1',
-      [req.params.id]
-    );
-    const regReq = reqResult.rows[0];
+// app.post('/api/admin/registration-requests/:id/approve', verifyToken, verifyAdmin, async (req, res) => {
+//   try {
+//     const reqResult = await pool.query(
+//       'SELECT * FROM registration_requests WHERE id = $1',
+//       [req.params.id]
+//     );
+//     const regReq = reqResult.rows[0];
 
-    if (!regReq) {
-      return res.status(404).json({ success: false, message: 'Registration request not found' });
-    }
-    if (regReq.status !== 'pending') {
-      return res.status(400).json({ success: false, message: `Request is already ${regReq.status}` });
-    }
+//     if (!regReq) {
+//       return res.status(404).json({ success: false, message: 'Registration request not found' });
+//     }
+//     if (regReq.status !== 'pending') {
+//       return res.status(400).json({ success: false, message: `Request is already ${regReq.status}` });
+//     }
 
-    // Find the client record
-    const clientResult = await pool.query(
-      'SELECT * FROM clients WHERE email = $1',
-      [regReq.email]
-    );
-    const client = clientResult.rows[0];
+//     // Find the client record
+//     const clientResult = await pool.query(
+//       'SELECT * FROM clients WHERE email = $1',
+//       [regReq.email]
+//     );
+//     const client = clientResult.rows[0];
 
-    if (!client) {
-      // Mark as rejected since client doesn't exist
-      await pool.query(
-        `UPDATE registration_requests SET status = 'rejected', rejection_reason = $1, updated_at = NOW(), admin_id = $2 WHERE id = $3`,
-        ['Client account not found', req.user.id, req.params.id]
+//     if (!client) {
+//       // Mark as rejected since client doesn't exist
+//       await pool.query(
+//         `UPDATE registration_requests SET status = 'rejected', rejection_reason = $1, updated_at = NOW(), admin_id = $2 WHERE id = $3`,
+//         ['Client account not found', req.user.id, req.params.id]
+//       );
+//       return res.status(404).json({ success: false, message: 'Client account not found for this email' });
+//     }
+
+//     // Apply the hashed password and set status to Registered
+//     await pool.query(
+//       `UPDATE clients SET password = $1, status = 'Registered', registeredAt = NOW() WHERE id = $2`,
+//       [regReq.password_hash, client.id]
+//     );
+
+//     // Mark registration request as approved
+//     await pool.query(
+//       `UPDATE registration_requests SET status = 'approved', updated_at = NOW(), admin_id = $1 WHERE id = $2`,
+//       [req.user.id, req.params.id]
+//     );
+
+//     logActivity(req.user.id, 'APPROVE_REGISTRATION_REQUEST', {
+//       requestId: req.params.id, clientEmail: regReq.email
+//     }, req);
+
+//     res.json({ success: true, message: 'Registration approved. Client can now login.' });
+//   } catch (error) {
+//     console.error('Approve registration request error:', error);
+//     res.status(500).json({ success: false, message: 'Server error' });
+//   }
+// });
+
+
+app.post(
+  '/api/admin/registration-requests/:id/approve',
+  verifyToken,
+  verifyAdmin,
+  async (req, res) => {
+    const dbClient = await pool.connect();
+
+    try {
+      await dbClient.query('BEGIN');
+
+      // ----------------------------------------
+      // 1. Get registration request
+      // ----------------------------------------
+      const reqResult = await dbClient.query(
+        `SELECT *
+         FROM registration_requests
+         WHERE id = $1
+         FOR UPDATE`,
+        [req.params.id]
       );
-      return res.status(404).json({ success: false, message: 'Client account not found for this email' });
+
+      const regReq = reqResult.rows[0];
+
+      if (!regReq) {
+        await dbClient.query('ROLLBACK');
+
+        return res.status(404).json({
+          success: false,
+          message: 'Registration request not found'
+        });
+      }
+
+      // ----------------------------------------
+      // 2. Make sure request is still pending
+      // ----------------------------------------
+      if (regReq.status !== 'pending') {
+        await dbClient.query('ROLLBACK');
+
+        return res.status(400).json({
+          success: false,
+          message: `Request is already ${regReq.status}`
+        });
+      }
+
+      const emailLower = regReq.email.toLowerCase();
+
+      // ----------------------------------------
+      // 3. Check if client already exists
+      // ----------------------------------------
+      const clientResult = await dbClient.query(
+        `SELECT *
+         FROM clients
+         WHERE LOWER(email) = $1
+         FOR UPDATE`,
+        [emailLower]
+      );
+
+      const existingClient = clientResult.rows[0];
+
+      let clientId;
+
+      // =====================================================
+      // CASE 1: CLIENT ALREADY EXISTS
+      // =====================================================
+      if (existingClient) {
+        clientId = existingClient.id;
+
+        await dbClient.query(
+          `UPDATE clients
+           SET
+             password = $1,
+             status = 'Registered',
+             registeredAt = NOW()
+           WHERE id = $2`,
+          [
+            regReq.password_hash,
+            existingClient.id
+          ]
+        );
+      }
+
+      // =====================================================
+      // CASE 2: NEW CLIENT
+      // =====================================================
+      else {
+        clientId = randomUUID();
+
+        // Since your current registration_requests table
+        // doesn't contain name or phone, we generate
+        // temporary/default values.
+        const generatedName =
+          emailLower.split('@')[0] || 'New Client';
+
+        const defaultPhone = 'N/A';
+
+        await dbClient.query(
+          `INSERT INTO clients
+           (
+             id,
+             name,
+             email,
+             phone,
+             password,
+             status,
+             profileComplete,
+             registeredAt
+           )
+           VALUES
+           (
+             $1,
+             $2,
+             $3,
+             $4,
+             $5,
+             'Registered',
+             0,
+             NOW()
+           )`,
+          [
+            clientId,
+            generatedName,
+            emailLower,
+            defaultPhone,
+            regReq.password_hash
+          ]
+        );
+      }
+
+      // ----------------------------------------
+      // 4. Mark registration request approved
+      // ----------------------------------------
+      await dbClient.query(
+        `UPDATE registration_requests
+         SET
+           status = 'approved',
+           rejection_reason = NULL,
+           updated_at = NOW(),
+           admin_id = $1
+         WHERE id = $2`,
+        [
+          req.user.id,
+          req.params.id
+        ]
+      );
+
+      // ----------------------------------------
+      // 5. Commit transaction
+      // ----------------------------------------
+      await dbClient.query('COMMIT');
+
+      // ----------------------------------------
+      // 6. Activity log
+      // ----------------------------------------
+      logActivity(
+        req.user.id,
+        'APPROVE_REGISTRATION_REQUEST',
+        {
+          requestId: req.params.id,
+          clientId,
+          clientEmail: emailLower,
+          newClient: !existingClient
+        },
+        req
+      );
+
+      // ----------------------------------------
+      // 7. Send response
+      // ----------------------------------------
+      return res.json({
+        success: true,
+        message: 'Registration approved. Client can now login.',
+        requestId: req.params.id,
+        clientId,
+        status: 'approved',
+        newClient: !existingClient
+      });
+
+    } catch (error) {
+      await dbClient.query('ROLLBACK');
+
+      console.error(
+        'Approve registration request error:',
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: 'Server error while approving registration'
+      });
+
+    } finally {
+      dbClient.release();
     }
-
-    // Apply the hashed password and set status to Registered
-    await pool.query(
-      `UPDATE clients SET password = $1, status = 'Registered', registeredAt = NOW() WHERE id = $2`,
-      [regReq.password_hash, client.id]
-    );
-
-    // Mark registration request as approved
-    await pool.query(
-      `UPDATE registration_requests SET status = 'approved', updated_at = NOW(), admin_id = $1 WHERE id = $2`,
-      [req.user.id, req.params.id]
-    );
-
-    logActivity(req.user.id, 'APPROVE_REGISTRATION_REQUEST', {
-      requestId: req.params.id, clientEmail: regReq.email
-    }, req);
-
-    res.json({ success: true, message: 'Registration approved. Client can now login.' });
-  } catch (error) {
-    console.error('Approve registration request error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
   }
-});
+);
 
 // POST reject a registration request (admin only)
-app.post('/api/admin/registration-requests/:id/reject', verifyToken, verifyAdmin, async (req, res) => {
-  try {
-    const { reason } = req.body;
-    const reqResult = await pool.query(
-      'SELECT * FROM registration_requests WHERE id = $1',
-      [req.params.id]
-    );
-    const regReq = reqResult.rows[0];
+// app.post('/api/admin/registration-requests/:id/reject', verifyToken, verifyAdmin, async (req, res) => {
+//   try {
+//     const { reason } = req.body;
+//     const reqResult = await pool.query(
+//       'SELECT * FROM registration_requests WHERE id = $1',
+//       [req.params.id]
+//     );
+//     const regReq = reqResult.rows[0];
 
-    if (!regReq) {
-      return res.status(404).json({ success: false, message: 'Registration request not found' });
+//     if (!regReq) {
+//       return res.status(404).json({ success: false, message: 'Registration request not found' });
+//     }
+//     if (regReq.status !== 'pending') {
+//       return res.status(400).json({ success: false, message: `Request is already ${regReq.status}` });
+//     }
+
+//     await pool.query(
+//       `UPDATE registration_requests SET status = 'rejected', rejection_reason = $1, updated_at = NOW(), admin_id = $2 WHERE id = $3`,
+//       [reason || 'Rejected by admin', req.user.id, req.params.id]
+//     );
+
+//     logActivity(req.user.id, 'REJECT_REGISTRATION_REQUEST', {
+//       requestId: req.params.id, clientEmail: regReq.email, reason
+//     }, req);
+
+//     res.json({ success: true, message: 'Registration request rejected.' });
+//   } catch (error) {
+//     console.error('Reject registration request error:', error);
+//     res.status(500).json({ success: false, message: 'Server error' });
+//   }
+// });
+
+
+app.post(
+  '/api/admin/registration-requests/:id/reject',
+  verifyToken,
+  verifyAdmin,
+  async (req, res) => {
+    try {
+      const { rejectionReason } = req.body;
+
+      if (
+        !rejectionReason ||
+        !rejectionReason.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Rejection reason is required'
+        });
+      }
+
+      const reqResult = await pool.query(
+        `SELECT *
+         FROM registration_requests
+         WHERE id = $1`,
+        [req.params.id]
+      );
+
+      const regReq = reqResult.rows[0];
+
+      if (!regReq) {
+        return res.status(404).json({
+          success: false,
+          message: 'Registration request not found'
+        });
+      }
+
+      if (regReq.status !== 'pending') {
+        return res.status(400).json({
+          success: false,
+          message: `Request is already ${regReq.status}`
+        });
+      }
+
+      await pool.query(
+        `UPDATE registration_requests
+         SET
+           status = 'rejected',
+           rejection_reason = $1,
+           updated_at = NOW(),
+           admin_id = $2
+         WHERE id = $3`,
+        [
+          rejectionReason.trim(),
+          req.user.id,
+          req.params.id
+        ]
+      );
+
+      logActivity(
+        req.user.id,
+        'REJECT_REGISTRATION_REQUEST',
+        {
+          requestId: req.params.id,
+          clientEmail: regReq.email,
+          rejectionReason: rejectionReason.trim()
+        },
+        req
+      );
+
+      return res.json({
+        success: true,
+        message: 'Registration request rejected.',
+        requestId: req.params.id,
+        status: 'rejected',
+        rejectionReason: rejectionReason.trim()
+      });
+
+    } catch (error) {
+      console.error(
+        'Reject registration request error:',
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: 'Server error while rejecting registration'
+      });
     }
-    if (regReq.status !== 'pending') {
-      return res.status(400).json({ success: false, message: `Request is already ${regReq.status}` });
-    }
-
-    await pool.query(
-      `UPDATE registration_requests SET status = 'rejected', rejection_reason = $1, updated_at = NOW(), admin_id = $2 WHERE id = $3`,
-      [reason || 'Rejected by admin', req.user.id, req.params.id]
-    );
-
-    logActivity(req.user.id, 'REJECT_REGISTRATION_REQUEST', {
-      requestId: req.params.id, clientEmail: regReq.email, reason
-    }, req);
-
-    res.json({ success: true, message: 'Registration request rejected.' });
-  } catch (error) {
-    console.error('Reject registration request error:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
   }
-});
+);
+
+
 
 // ============ CLIENT AUTH ROUTES ============
 // POST new registration request (client submits, waits for admin approval)
+// app.post('/api/client-auth/request-registration', async (req, res) => {
+//   try {
+//     const { email, password } = req.body;
+
+//     if (!email || !email.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)) {
+//       return res.status(400).json({ message: 'Please enter a valid email address' });
+//     }
+//     if (!password || password.length < 8) {
+//       return res.status(400).json({ message: 'Password must be at least 8 characters' });
+//     }
+//     if (!/[A-Z]/.test(password)) {
+//       return res.status(400).json({ message: 'Password must contain at least one uppercase letter' });
+//     }
+//     if (!/[0-9]/.test(password)) {
+//       return res.status(400).json({ message: 'Password must contain at least one number' });
+//     }
+//     if (!/[!@#$%^&*]/.test(password)) {
+//       return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
+//     }
+
+//     const emailLower = email.toLowerCase();
+
+//     // 2. Check whether an actual account already exists
+//     const clientResult = await pool.query(
+//       'SELECT * FROM clients WHERE email = $1',
+//       [emailLower]
+//     );
+
+//     const client = clientResult.rows[0];
+
+//     if (client) {
+//       if (
+//         client.password &&
+//         (client.status === 'Registered' || client.status === 'Active')
+//       ) {
+//         return res.status(400).json({
+//           message: 'This account is already registered. Please login.'
+//         });
+//       }
+//     }
+
+//     // 3. Check existing pending request
+//     const existingReqResult = await pool.query(
+//       `SELECT id, status
+//        FROM registration_requests
+//        WHERE email = $1
+//        ORDER BY created_at DESC
+//        LIMIT 1`,
+//       [emailLower]
+//     );
+
+//     const existingRequest = existingReqResult.rows[0];
+
+//     if (existingRequest?.status === 'pending') {
+//       return res.json({
+//         success: true,
+//         message: 'A registration request is already pending admin approval.',
+//         requestId: existingRequest.id,
+//         alreadyPending: true
+//       });
+//     }
+
+//     // 4. Create NEW registration request
+//     const hashedPassword = await bcrypt.hash(password, 12);
+//     const requestId = randomUUID();
+
+//     await pool.query(
+//       `INSERT INTO registration_requests
+//        (id, email, password_hash, status, created_at, updated_at)
+//        VALUES ($1, $2, $3, 'pending', NOW(), NOW())`,
+//       [requestId, emailLower, hashedPassword]
+//     );
+
+//     logActivity(
+//       null,
+//       'REGISTRATION_REQUEST_SUBMITTED',
+//       { requestId, email: emailLower },
+//       req
+//     );
+
+//     return res.json({
+//       success: true,
+//       message: 'Registration request submitted. Please wait for admin approval.',
+//       requestId
+//     });
+
+//   } catch (error) {
+//     console.error('Request registration error:', error);
+
+//     return res.status(500).json({
+//       message: 'Server error'
+//     });
+//   }
+
+
+
+// });
+
+
 app.post('/api/client-auth/request-registration', async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !email.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)) {
-      return res.status(400).json({ message: 'Please enter a valid email address' });
+    // -----------------------------
+    // Validate email
+    // -----------------------------
+    if (
+      !email ||
+      !email.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid email address'
+      });
     }
+
+    // -----------------------------
+    // Validate password
+    // -----------------------------
     if (!password || password.length < 8) {
-      return res.status(400).json({ message: 'Password must be at least 8 characters' });
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters'
+      });
     }
+
     if (!/[A-Z]/.test(password)) {
-      return res.status(400).json({ message: 'Password must contain at least one uppercase letter' });
+      return res.status(400).json({
+        success: false,
+        message: 'Password must contain at least one uppercase letter'
+      });
     }
+
     if (!/[0-9]/.test(password)) {
-      return res.status(400).json({ message: 'Password must contain at least one number' });
+      return res.status(400).json({
+        success: false,
+        message: 'Password must contain at least one number'
+      });
     }
+
     if (!/[!@#$%^&*]/.test(password)) {
-      return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
+      return res.status(400).json({
+        success: false,
+        message:
+          'Password must contain at least one special character (!@#$%^&*)'
+      });
     }
 
-    // const emailLower = email.toLowerCase();
+    const emailLower = email.trim().toLowerCase();
 
-    // Check if client exists in the system
-    // const clientResult = await pool.query('SELECT * FROM clients WHERE email = $1', [emailLower]);
-    // const client = clientResult.rows[0];
-
-    // if (!client) {
-    //   return res.status(400).json({ message: 'No account found with this email. Please submit your details first.' });
-    // }
-    // console.log("client " + client);
-    // console.log("client status " + client.status);
-
-    // if (client.status === 'Pending') {
-    //   return res.status(400).json({ message: 'Your lead is still pending approval. Please wait for the initial admin review.' });
-    // }
-
-    // if (client.password && (client.status === 'Registered' || client.status === 'Active')) {
-    //   return res.status(400).json({ message: 'This account is already registered. Please login.' });
-    // }
-
-    // Check for existing pending registration request
-    // const existingReqResult = await pool.query(
-    //   `SELECT id FROM registration_requests WHERE email = $1 AND status = 'pending'`,
-    //   [emailLower]
-    // );
-    // if (existingReqResult.rows.length > 0) {
-    //   return res.json({
-    //     message: 'A registration request is already pending admin approval.',
-    //     requestId: existingReqResult.rows[0].id,
-    //     alreadyPending: true
-    //   });
-    // }
-
-    // Hash the password
-    //   const hashedPassword = await bcrypt.hash(password, 12);
-    //   const requestId = randomUUID();
-
-    //   await pool.query(
-    //     `INSERT INTO registration_requests (id, email, password_hash, status, created_at, updated_at)
-    //      VALUES ($1, $2, $3, 'pending', NOW(), NOW())`,
-    //     [requestId, emailLower, hashedPassword]
-    //   );
-
-    //   logActivity(null, 'REGISTRATION_REQUEST_SUBMITTED', { requestId, email: emailLower }, req);
-
-    //   res.json({
-    //     success: true,
-    //     message: 'Registration request submitted. Please wait for admin approval.',
-    //     requestId
-    //   });
-    // } catch (error) {
-    //   console.error('Request registration error:', error);
-    //   res.status(500).json({ message: 'Server error' });
-    // }
-
-
-    const emailLower = email.toLowerCase();
-
-    // 2. Check whether an actual account already exists
+    // -----------------------------
+    // Check if an already registered
+    // client account exists
+    // -----------------------------
     const clientResult = await pool.query(
-      'SELECT * FROM clients WHERE email = $1',
+      `SELECT id, email, password, status
+       FROM clients
+       WHERE LOWER(email) = $1`,
       [emailLower]
     );
 
@@ -1372,19 +1738,22 @@ app.post('/api/client-auth/request-registration', async (req, res) => {
     if (client) {
       if (
         client.password &&
-        (client.status === 'Registered' || client.status === 'Active')
+        ['Registered', 'Active'].includes(client.status)
       ) {
         return res.status(400).json({
+          success: false,
           message: 'This account is already registered. Please login.'
         });
       }
     }
 
-    // 3. Check existing pending request
+    // -----------------------------
+    // Check existing registration request
+    // -----------------------------
     const existingReqResult = await pool.query(
       `SELECT id, status
        FROM registration_requests
-       WHERE email = $1
+       WHERE LOWER(email) = $1
        ORDER BY created_at DESC
        LIMIT 1`,
       [emailLower]
@@ -1392,76 +1761,169 @@ app.post('/api/client-auth/request-registration', async (req, res) => {
 
     const existingRequest = existingReqResult.rows[0];
 
-    if (existingRequest?.status === 'pending') {
+    // Existing pending request
+    if (existingRequest && existingRequest.status === 'pending') {
       return res.json({
         success: true,
-        message: 'A registration request is already pending admin approval.',
+        message:
+          'A registration request is already pending admin approval.',
         requestId: existingRequest.id,
         alreadyPending: true
       });
     }
 
-    // 4. Create NEW registration request
+    // -----------------------------
+    // Hash password
+    // -----------------------------
     const hashedPassword = await bcrypt.hash(password, 12);
+
+    // -----------------------------
+    // Create new registration request
+    // -----------------------------
     const requestId = randomUUID();
 
     await pool.query(
       `INSERT INTO registration_requests
-       (id, email, password_hash, status, created_at, updated_at)
-       VALUES ($1, $2, $3, 'pending', NOW(), NOW())`,
-      [requestId, emailLower, hashedPassword]
+       (
+         id,
+         email,
+         password_hash,
+         status,
+         rejection_reason,
+         created_at,
+         updated_at,
+         admin_id
+       )
+       VALUES
+       (
+         $1,
+         $2,
+         $3,
+         'pending',
+         NULL,
+         NOW(),
+         NOW(),
+         NULL
+       )`,
+      [
+        requestId,
+        emailLower,
+        hashedPassword
+      ]
     );
 
+    // -----------------------------
+    // Log activity
+    // -----------------------------
     logActivity(
       null,
       'REGISTRATION_REQUEST_SUBMITTED',
-      { requestId, email: emailLower },
+      {
+        requestId,
+        email: emailLower
+      },
       req
     );
 
-    return res.json({
+    // -----------------------------
+    // Response
+    // -----------------------------
+    return res.status(201).json({
       success: true,
-      message: 'Registration request submitted. Please wait for admin approval.',
-      requestId
+      message:
+        'Registration request submitted. Please wait for admin approval.',
+      requestId,
+      status: 'pending'
     });
 
   } catch (error) {
     console.error('Request registration error:', error);
 
     return res.status(500).json({
+      success: false,
       message: 'Server error'
     });
   }
-
-
-
 });
 
 // GET polling endpoint — client checks their registration request status
-app.get('/api/client-auth/registration-status/:requestId', async (req, res) => {
-  try {
-    const result = await pool.query(
-      'SELECT id, email, status, rejection_reason, created_at FROM registration_requests WHERE id = $1',
-      [req.params.requestId]
-    );
-    const regReq = result.rows[0];
+// app.get('/api/client-auth/registration-status/:requestId', async (req, res) => {
+//   try {
+//     const result = await pool.query(
+//       'SELECT id, email, status, rejection_reason, created_at FROM registration_requests WHERE id = $1',
+//       [req.params.requestId]
+//     );
+//     const regReq = result.rows[0];
 
-    if (!regReq) {
-      return res.status(404).json({ message: 'Registration request not found' });
+//     if (!regReq) {
+//       return res.status(404).json({ message: 'Registration request not found' });
+//     }
+
+//     res.json({
+//       success: true,
+//       status: regReq.status,
+//       rejectionReason: regReq.rejection_reason,
+//       email: regReq.email,
+//       createdAt: regReq.created_at
+//     });
+//   } catch (error) {
+//     console.error('Registration status check error:', error);
+//     res.status(500).json({ message: 'Server error' });
+//   }
+// });
+
+app.get(
+  '/api/client-auth/registration-status/:id',
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      const result = await pool.query(
+        `SELECT
+           id,
+           email,
+           status,
+           rejection_reason,
+           created_at,
+           updated_at
+         FROM registration_requests
+         WHERE id = $1`,
+        [id]
+      );
+
+      const registrationRequest = result.rows[0];
+
+      if (!registrationRequest) {
+        return res.status(404).json({
+          success: false,
+          message: 'Registration request not found'
+        });
+      }
+
+      return res.json({
+        success: true,
+        requestId: registrationRequest.id,
+        email: registrationRequest.email,
+        status: registrationRequest.status,
+        rejectionReason:
+          registrationRequest.rejection_reason || null,
+        createdAt: registrationRequest.created_at,
+        updatedAt: registrationRequest.updated_at
+      });
+
+    } catch (error) {
+      console.error(
+        'Registration status error:',
+        error
+      );
+
+      return res.status(500).json({
+        success: false,
+        message: 'Server error'
+      });
     }
-
-    res.json({
-      success: true,
-      status: regReq.status,
-      rejectionReason: regReq.rejection_reason,
-      email: regReq.email,
-      createdAt: regReq.created_at
-    });
-  } catch (error) {
-    console.error('Registration status check error:', error);
-    res.status(500).json({ message: 'Server error' });
   }
-});
+);
 
 
 app.post('/api/client-auth/register', async (req, res) => {
@@ -1540,40 +2002,160 @@ app.post('/api/client-auth/register', async (req, res) => {
   }
 });
 
+// app.post('/api/client-auth/login', async (req, res) => {
+//   try {
+//     const { email, password } = req.body;
+
+//     if (!email || !password) {
+//       return res.status(400).json({ message: 'Email and password are required' });
+//     }
+
+//     const result = await pool.query(
+//       "SELECT * FROM clients WHERE email = $1 AND status IN ('Scheduled', 'Registered', 'Active')",
+//       [email.toLowerCase()]
+//     );
+//     const client = result.rows[0];
+
+//     if (!client) {
+//       return res.status(400).json({ message: 'Invalid credentials or account not yet approved' });
+//     }
+
+//     if (!client.password) {
+//       return res.status(400).json({ message: 'This account has not been registered yet. Please complete registration first.' });
+//     }
+
+//     const isMatch = await bcrypt.compare(password, client.password);
+//     if (!isMatch) {
+//       return res.status(400).json({ message: 'Invalid credentials' });
+//     }
+
+//     const { accessToken, refreshToken } = generateTokens(client, true);
+
+//     setAuthCookies(res, accessToken, refreshToken, true);
+
+//     logActivity(null, 'CLIENT_LOGIN', { clientId: client.id, email: client.email }, req);
+
+//     res.json({
+//       message: 'Login successful',
+//       user: {
+//         id: client.id,
+//         name: client.name,
+//         email: client.email,
+//         status: client.status,
+//         profileComplete: !!client.profilecomplete,
+//         clientType: client.clienttype
+//       }
+//     });
+//   } catch (error) {
+//     console.error('Client login error:', error);
+//     res.status(500).json({ message: 'Server error' });
+//   }
+// });
+
+
+
 app.post('/api/client-auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
 
+    // ----------------------------------------
+    // Validate input
+    // ----------------------------------------
     if (!email || !password) {
-      return res.status(400).json({ message: 'Email and password are required' });
+      return res.status(400).json({
+        success: false,
+        message: 'Email and password are required'
+      });
     }
 
+    const emailLower = email.trim().toLowerCase();
+
+    // ----------------------------------------
+    // Find approved/registered client
+    // ----------------------------------------
     const result = await pool.query(
-      "SELECT * FROM clients WHERE email = $1 AND status IN ('Scheduled', 'Registered', 'Active')",
-      [email.toLowerCase()]
+      `SELECT *
+       FROM clients
+       WHERE LOWER(email) = $1
+       AND status IN ('Scheduled', 'Registered', 'Active')`,
+      [emailLower]
     );
+
     const client = result.rows[0];
 
+    // ----------------------------------------
+    // Client doesn't exist
+    // ----------------------------------------
     if (!client) {
-      return res.status(400).json({ message: 'Invalid credentials or account not yet approved' });
+      return res.status(400).json({
+        success: false,
+        message:
+          'Invalid credentials or account not yet approved'
+      });
     }
 
+    // ----------------------------------------
+    // Password not configured
+    // ----------------------------------------
     if (!client.password) {
-      return res.status(400).json({ message: 'This account has not been registered yet. Please complete registration first.' });
+      return res.status(400).json({
+        success: false,
+        message:
+          'This account has not been registered yet. Please complete registration first.'
+      });
     }
 
-    const isMatch = await bcrypt.compare(password, client.password);
+    // ----------------------------------------
+    // Compare password
+    // ----------------------------------------
+    const isMatch = await bcrypt.compare(
+      password,
+      client.password
+    );
+
     if (!isMatch) {
-      return res.status(400).json({ message: 'Invalid credentials' });
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid credentials'
+      });
     }
 
-    const { accessToken, refreshToken } = generateTokens(client, true);
+    // ----------------------------------------
+    // Generate authentication tokens
+    // ----------------------------------------
+    const {
+      accessToken,
+      refreshToken
+    } = generateTokens(client, true);
 
-    setAuthCookies(res, accessToken, refreshToken, true);
+    // ----------------------------------------
+    // Set authentication cookies
+    // ----------------------------------------
+    setAuthCookies(
+      res,
+      accessToken,
+      refreshToken,
+      true
+    );
 
-    logActivity(null, 'CLIENT_LOGIN', { clientId: client.id, email: client.email }, req);
+    // ----------------------------------------
+    // Activity log
+    // ----------------------------------------
+    logActivity(
+      null,
+      'CLIENT_LOGIN',
+      {
+        clientId: client.id,
+        email: client.email
+      },
+      req
+    );
 
-    res.json({
+    // ----------------------------------------
+    // Response
+    // ----------------------------------------
+    return res.json({
+      success: true,
       message: 'Login successful',
       user: {
         id: client.id,
@@ -1584,11 +2166,20 @@ app.post('/api/client-auth/login', async (req, res) => {
         clientType: client.clienttype
       }
     });
+
   } catch (error) {
-    console.error('Client login error:', error);
-    res.status(500).json({ message: 'Server error' });
+    console.error(
+      'Client login error:',
+      error
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: 'Server error'
+    });
   }
 });
+
 
 app.post('/api/client-auth/logout', verifyClientToken, (req, res) => {
   try {
@@ -1865,7 +2456,9 @@ app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, async (req
   }
 });
 
-// ============ CORPORATE PROFILE UPDATE ROUTE ============
+
+
+
 // ============ CORPORATE PROFILE UPDATE ROUTE ============
 app.put('/api/client-auth/corporate-profile', verifyClientToken, async (req, res) => {
   try {
