@@ -1699,6 +1699,215 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     </td>
   );
 
+
+  // =========================================================
+  // PERCENTAGE INPUT VALIDATION
+  // Allows:
+  // 0
+  // 10
+  // 4.7
+  // 10%
+  // 4.7%
+  // 100%
+  //
+  // Internally stores the value WITHOUT % so calculations
+  // continue to work correctly.
+  // Range: 0% to 100%
+  // =========================================================
+
+  const handlePercentageChange = (
+    section,
+    subsection,
+    key,
+    year,
+    value
+  ) => {
+    // Remove % if user types it
+    let cleanedValue = value.replace(/%/g, "");
+
+    // Allow empty input while editing
+    if (cleanedValue === "") {
+      if (subsection === null) {
+        handleSingleValueChange(
+          section,
+          null,
+          key,
+          ""
+        );
+      } else {
+        handleSingleValueChange(
+          section,
+          subsection,
+          key,
+          ""
+        );
+      }
+      return;
+    }
+
+    // Only numbers and ONE decimal point
+    if (!/^\d*\.?\d*$/.test(cleanedValue)) {
+      return;
+    }
+
+    // Prevent values greater than 100
+    const numericValue = Number(cleanedValue);
+
+    if (!Number.isNaN(numericValue) && numericValue > 100) {
+      return;
+    }
+
+    if (year !== undefined) {
+      setFormData((prev) => {
+        const updated = structuredClone(prev);
+
+        if (
+          section === "drivers" &&
+          subsection === "salesVolumeGrowth"
+        ) {
+          if (!updated.corporateFinancialData.drivers.salesVolumeGrowth[key]) {
+            updated.corporateFinancialData.drivers.salesVolumeGrowth[key] = {};
+          }
+
+          updated.corporateFinancialData.drivers.salesVolumeGrowth[key][year] =
+            cleanedValue;
+        }
+
+        else if (
+          section === "drivers" &&
+          subsection === "pricingIncreases"
+        ) {
+          if (!updated.corporateFinancialData.drivers.pricingIncreases[key]) {
+            updated.corporateFinancialData.drivers.pricingIncreases[key] = {};
+          }
+
+          updated.corporateFinancialData.drivers.pricingIncreases[key][year] =
+            cleanedValue;
+        }
+
+        else if (
+          section === "drivers" &&
+          subsection === "inflationRate"
+        ) {
+          if (!updated.corporateFinancialData.drivers.inflationRate) {
+            updated.corporateFinancialData.drivers.inflationRate = {};
+          }
+
+          updated.corporateFinancialData.drivers.inflationRate[year] =
+            cleanedValue;
+        }
+
+        return updated;
+      });
+
+      return;
+    }
+
+    handleSingleValueChange(
+      section,
+      subsection,
+      key,
+      cleanedValue
+    );
+  };
+
+
+  // =========================================================
+  // PERCENTAGE TABLE INPUT
+  // =========================================================
+
+  const renderPercentageInput = (
+    section,
+    subsection,
+    key,
+    year
+  ) => {
+    let value = "";
+
+    if (
+      subsection === "salesVolumeGrowth"
+    ) {
+      value =
+        formData.corporateFinancialData.drivers
+          .salesVolumeGrowth?.[key]?.[year] ?? "";
+    }
+
+    else if (
+      subsection === "pricingIncreases"
+    ) {
+      value =
+        formData.corporateFinancialData.drivers
+          .pricingIncreases?.[key]?.[year] ?? "";
+    }
+
+    else if (
+      subsection === "inflationRate"
+    ) {
+      value =
+        formData.corporateFinancialData.drivers
+          .inflationRate?.[year] ?? "";
+    }
+
+    return (
+      <td
+        key={`${subsection}-${key}-${year}`}
+        className="px-2 py-2"
+      >
+        <input
+          type="text"
+          inputMode="decimal"
+          value={value}
+          placeholder="0%"
+          onChange={(e) =>
+            handlePercentageChange(
+              section,
+              subsection,
+              key,
+              year,
+              e.target.value
+            )
+          }
+          className="w-full min-w-[90px] px-2 py-1.5 border rounded text-sm text-center"
+        />
+      </td>
+    );
+  };
+
+
+  // =========================================================
+  // SINGLE PERCENTAGE INPUT
+  // Used for WACC / Other Inputs
+  // =========================================================
+
+  const renderSinglePercentageInput = (
+    section,
+    subsection,
+    key
+  ) => {
+    const value =
+      formData.corporateFinancialData[section]?.[subsection]?.[key] ?? "";
+
+    return (
+      <input
+        type="text"
+        inputMode="decimal"
+        value={value}
+        placeholder="0%"
+        onChange={(e) =>
+          handlePercentageChange(
+            section,
+            subsection,
+            key,
+            undefined,
+            e.target.value
+          )
+        }
+        className="w-full px-3 py-2 border rounded text-sm"
+      />
+    );
+  };
+
+
   const renderSimpleInput = (
     section,
     row,
@@ -2117,6 +2326,10 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
             {step === 2 && (
               <div className="space-y-6">
 
+                {/* =========================================================
+        DRIVER HEADER
+    ========================================================= */}
+
                 <h2 className="text-2xl font-serif flex items-center gap-2">
                   <TrendingUp
                     size={24}
@@ -2124,6 +2337,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   />
                   Drivers
                 </h2>
+
 
                 {/* =========================================================
         DRIVER SWITCH
@@ -2136,8 +2350,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                   <select
                     value={
-                      formData.corporateFinancialData.drivers
-                        .driverSwitch
+                      formData.corporateFinancialData.drivers.driverSwitch
                     }
                     onChange={(e) =>
                       handleSingleValueChange(
@@ -2163,114 +2376,237 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   </select>
                 </div>
 
+
                 {/* =========================================================
         SALES VOLUME GROWTH
     ========================================================= */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2">
                     Sales Volume Growth
                   </h3>
 
                   <table className="w-full min-w-[950px]">
+
                     <thead>
                       {renderYearHeaders("Case")}
                     </thead>
 
                     <tbody>
+
+                      {/* SELECTED VALUE */}
+
+                      <tr className="border-t bg-[#F8F8F4]">
+
+                        <td className="px-2 py-2 text-xs font-bold">
+                          Selected
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const selectedCase =
+                            formData.corporateFinancialData.drivers.driverSwitch === "1"
+                              ? "best"
+                              : formData.corporateFinancialData.drivers.driverSwitch === "2"
+                                ? "base"
+                                : "worst";
+
+                          const value =
+                            formData.corporateFinancialData.drivers
+                              .salesVolumeGrowth?.[selectedCase]?.[y] ?? "";
+
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2 text-center text-sm font-bold"
+                            >
+                              {value !== "" ? `${value}%` : ""}
+                            </td>
+                          );
+                        })}
+
+                      </tr>
+
+
+                      {/* BEST / BASE / WORST */}
+
                       {["best", "base", "worst"].map(
                         (caseType) => (
                           <tr
                             key={caseType}
                             className="border-t"
                           >
+
                             <td className="px-2 py-2 text-xs font-semibold capitalize">
-                              {caseType}
+                              {caseType} Case
                             </td>
 
-                            {/* IMPORTANT:
-                    VISIBLE_YEARS = 6 visible columns
-                    2021A, 2022A, 2023A,
-                    2024F, 2025F, 2026F
-                */}
                             {VISIBLE_YEARS.map((y) =>
-                              renderInput(
+                              renderPercentageInput(
                                 "drivers",
                                 "salesVolumeGrowth",
                                 caseType,
                                 y
                               )
                             )}
+
                           </tr>
                         )
                       )}
+
                     </tbody>
                   </table>
                 </div>
+
 
                 {/* =========================================================
         PRICING INCREASES
     ========================================================= */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2">
                     Pricing Increases
                   </h3>
 
                   <table className="w-full min-w-[950px]">
+
                     <thead>
                       {renderYearHeaders("Case")}
                     </thead>
 
                     <tbody>
+
+                      {/* SELECTED VALUE */}
+
+                      <tr className="border-t bg-[#F8F8F4]">
+
+                        <td className="px-2 py-2 text-xs font-bold">
+                          Selected
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const selectedCase =
+                            formData.corporateFinancialData.drivers.driverSwitch === "1"
+                              ? "best"
+                              : formData.corporateFinancialData.drivers.driverSwitch === "2"
+                                ? "base"
+                                : "worst";
+
+                          const value =
+                            formData.corporateFinancialData.drivers
+                              .pricingIncreases?.[selectedCase]?.[y] ?? "";
+
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2 text-center text-sm font-bold"
+                            >
+                              {value !== "" ? `${value}%` : ""}
+                            </td>
+                          );
+                        })}
+
+                      </tr>
+
+
+                      {/* BEST / BASE / WORST */}
+
                       {["best", "base", "worst"].map(
                         (caseType) => (
                           <tr
                             key={caseType}
                             className="border-t"
                           >
+
                             <td className="px-2 py-2 text-xs font-semibold capitalize">
-                              {caseType}
+                              {caseType} Case
                             </td>
 
                             {VISIBLE_YEARS.map((y) =>
-                              renderInput(
+                              renderPercentageInput(
                                 "drivers",
                                 "pricingIncreases",
                                 caseType,
                                 y
                               )
                             )}
+
                           </tr>
                         )
                       )}
+
                     </tbody>
                   </table>
                 </div>
 
+
                 {/* =========================================================
-        CAPEX
+        CAPITAL EXPENDITURE
+        NOT PERCENTAGE
     ========================================================= */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2">
                     Capital Expenditure (USD thousands)
                   </h3>
 
                   <table className="w-full min-w-[950px]">
+
                     <thead>
                       {renderYearHeaders("Case")}
                     </thead>
 
                     <tbody>
+
+                      {/* SELECTED VALUE */}
+
+                      <tr className="border-t bg-[#F8F8F4]">
+
+                        <td className="px-2 py-2 text-xs font-bold">
+                          Selected
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const selectedCase =
+                            formData.corporateFinancialData.drivers.driverSwitch === "1"
+                              ? "best"
+                              : formData.corporateFinancialData.drivers.driverSwitch === "2"
+                                ? "base"
+                                : "worst";
+
+                          const value =
+                            formData.corporateFinancialData.drivers
+                              .capex?.[selectedCase]?.[y] ?? "";
+
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2 text-center text-sm font-bold"
+                            >
+                              {value !== "" ? value : ""}
+                            </td>
+                          );
+                        })}
+
+                      </tr>
+
+
+                      {/* BEST / BASE / WORST */}
+
                       {["best", "base", "worst"].map(
                         (caseType) => (
                           <tr
                             key={caseType}
                             className="border-t"
                           >
+
                             <td className="px-2 py-2 text-xs font-semibold capitalize">
-                              {caseType}
+                              {caseType} Case
                             </td>
 
                             {VISIBLE_YEARS.map((y) =>
@@ -2281,79 +2617,171 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                                 y
                               )
                             )}
+
                           </tr>
                         )
                       )}
+
                     </tbody>
                   </table>
                 </div>
 
+
                 {/* =========================================================
-        INFLATION
+        INFLATION RATE
+        0% - 100%
     ========================================================= */}
 
-                <div className="overflow-x-auto">
+                {/* <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2">
                     Inflation Rate (%)
                   </h3>
 
                   <table className="w-full min-w-[950px]">
+
                     <thead>
                       {renderYearHeaders("Item")}
                     </thead>
 
                     <tbody>
+
                       <tr className="border-t">
 
-                        {/* IMPORTANT:
-                This td was missing in your code.
-            */}
                         <td className="px-2 py-2 text-xs font-semibold">
                           Inflation Rate
                         </td>
 
                         {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
+                          renderPercentageInput(
                             "drivers",
                             "inflationRate",
+                            null,
                             y
                           )
                         )}
+
+                      </tr>
+
+                    </tbody>
+                  </table>
+                </div> */}
+
+                <div className="overflow-x-auto">
+                  <h3 className="font-bold text-sm mb-2">Inflation Rate (%)</h3>
+
+                  <table className="w-full min-w-[950px]">
+                    <thead>{renderYearHeaders("Item")}</thead>
+
+                    <tbody>
+                      <tr className="border-t">
+                        <td className="px-2 py-2 text-xs font-semibold">
+                          Inflation Rate
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => {
+                          const inflationValue =
+                            formData.corporateFinancialData?.drivers?.inflationRate?.[y] ?? "";
+
+                          return (
+                            <td key={y} className="px-2 py-2">
+                              <div className="relative">
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={inflationValue}
+                                  onChange={(e) => {
+                                    let value = e.target.value;
+
+                                    // Allow the input to become completely empty
+                                    if (value === "") {
+                                      handleSingleValueChange(
+                                        "drivers",
+                                        "inflationRate",
+                                        y,
+                                        ""
+                                      );
+                                      return;
+                                    }
+
+                                    // Remove % if user types it
+                                    value = value.replace(/%/g, "");
+
+                                    // Allow only numbers and one decimal point
+                                    if (!/^\d*\.?\d*$/.test(value)) {
+                                      return;
+                                    }
+
+                                    // Allow only 0 to 100
+                                    const numericValue = Number(value);
+
+                                    if (numericValue > 100) {
+                                      return;
+                                    }
+
+                                    // Save the value
+                                    handleSingleValueChange(
+                                      "drivers",
+                                      "inflationRate",
+                                      y,
+                                      value
+                                    );
+                                  }}
+                                  className="w-full px-3 py-2 border rounded text-sm pr-8 text-center"
+                                  placeholder="0"
+                                />
+
+                                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm pointer-events-none">
+                                  %
+                                </span>
+                              </div>
+                            </td>
+                          );
+                        })}
                       </tr>
                     </tbody>
                   </table>
                 </div>
 
+
                 {/* =========================================================
         WORKING CAPITAL
+        NOT PERCENTAGE
     ========================================================= */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2">
                     Working Capital (Days)
                   </h3>
 
                   <table className="w-full min-w-[950px]">
+
                     <thead>
                       {renderYearHeaders("Item")}
                     </thead>
 
                     <tbody>
+
                       {[
                         "arDays",
                         "inventoryDays",
                         "apDays",
                       ].map((item) => (
+
                         <tr
                           key={item}
                           className="border-t"
                         >
+
                           <td className="px-2 py-2 text-xs font-semibold">
+
                             {item === "arDays"
                               ? "AR Days"
                               : item === "inventoryDays"
                                 ? "Inventory Days"
                                 : "AP Days"}
+
                           </td>
 
                           {VISIBLE_YEARS.map((y) =>
@@ -2364,182 +2792,159 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                               y
                             )
                           )}
+
                         </tr>
+
                       ))}
+
                     </tbody>
                   </table>
                 </div>
 
+
                 {/* =========================================================
-        WACC
+        WACC COMPONENTS
+        PERCENTAGE FIELDS = 0% TO 100%
     ========================================================= */}
 
                 <div className="border-t pt-4">
+
                   <h3 className="font-bold text-sm mb-2">
                     WACC Components
                   </h3>
 
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl">
 
+
+                    {/* Risk Free Rate */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Risk Free Rate (%)
                       </label>
 
-                      <input
-                        type="text"
-                        value={
-                          formData.corporateFinancialData
-                            .drivers.wacc.riskFreeRate
-                        }
-                        onChange={(e) =>
-                          handleSingleValueChange(
-                            "drivers",
-                            "wacc",
-                            "riskFreeRate",
-                            e.target.value
-                          )
-                        }
-                        className="w-full px-3 py-2 border rounded text-sm"
-                      />
+                      {renderSinglePercentageInput(
+                        "drivers",
+                        "wacc",
+                        "riskFreeRate"
+                      )}
+
                     </div>
 
+
+                    {/* Market Risk Premium */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Market Risk Premium (%)
                       </label>
 
-                      <input
-                        type="text"
-                        value={
-                          formData.corporateFinancialData
-                            .drivers.wacc.marketRiskPremium
-                        }
-                        onChange={(e) =>
-                          handleSingleValueChange(
-                            "drivers",
-                            "wacc",
-                            "marketRiskPremium",
-                            e.target.value
-                          )
-                        }
-                        className="w-full px-3 py-2 border rounded text-sm"
-                      />
+                      {renderSinglePercentageInput(
+                        "drivers",
+                        "wacc",
+                        "marketRiskPremium"
+                      )}
+
                     </div>
 
+
+                    {/* Country Risk Premium */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Country Risk Premium (%)
                       </label>
 
-                      <input
-                        type="text"
-                        value={
-                          formData.corporateFinancialData
-                            .drivers.wacc.countryRiskPremium
-                        }
-                        onChange={(e) =>
-                          handleSingleValueChange(
-                            "drivers",
-                            "wacc",
-                            "countryRiskPremium",
-                            e.target.value
-                          )
-                        }
-                        className="w-full px-3 py-2 border rounded text-sm"
-                      />
+                      {renderSinglePercentageInput(
+                        "drivers",
+                        "wacc",
+                        "countryRiskPremium"
+                      )}
+
                     </div>
 
+
+                    {/* Pre-Tax Cost of Debt */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Pre-Tax Cost of Debt (%)
                       </label>
 
-                      <input
-                        type="text"
-                        value={
-                          formData.corporateFinancialData
-                            .drivers.wacc.preTaxCostOfDebt
-                        }
-                        onChange={(e) =>
-                          handleSingleValueChange(
-                            "drivers",
-                            "wacc",
-                            "preTaxCostOfDebt",
-                            e.target.value
-                          )
-                        }
-                        className="w-full px-3 py-2 border rounded text-sm"
-                      />
+                      {renderSinglePercentageInput(
+                        "drivers",
+                        "wacc",
+                        "preTaxCostOfDebt"
+                      )}
+
                     </div>
 
+
+                    {/* Tax Rate */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Tax Rate (%)
                       </label>
 
-                      <input
-                        type="text"
-                        value={
-                          formData.corporateFinancialData
-                            .drivers.wacc.taxRate
-                        }
-                        onChange={(e) =>
-                          handleSingleValueChange(
-                            "drivers",
-                            "wacc",
-                            "taxRate",
-                            e.target.value
-                          )
-                        }
-                        className="w-full px-3 py-2 border rounded text-sm"
-                      />
+                      {renderSinglePercentageInput(
+                        "drivers",
+                        "wacc",
+                        "taxRate"
+                      )}
+
                     </div>
 
+
+                    {/* Target Debt Ratio */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Target Debt Ratio (%)
                       </label>
 
-                      <input
-                        type="text"
-                        value={
-                          formData.corporateFinancialData
-                            .drivers.wacc.targetDebtRatio
-                        }
-                        onChange={(e) =>
-                          handleSingleValueChange(
-                            "drivers",
-                            "wacc",
-                            "targetDebtRatio",
-                            e.target.value
-                          )
-                        }
-                        className="w-full px-3 py-2 border rounded text-sm"
-                      />
+                      {renderSinglePercentageInput(
+                        "drivers",
+                        "wacc",
+                        "targetDebtRatio"
+                      )}
+
                     </div>
 
                   </div>
                 </div>
+
 
                 {/* =========================================================
         OTHER INPUTS
     ========================================================= */}
 
                 <div className="border-t pt-4">
+
                   <h3 className="font-bold text-sm mb-2">
                     Other Inputs
                   </h3>
 
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl">
 
+
+                    {/* Plant Capacity */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Plant Capacity
                       </label>
 
                       <input
                         type="text"
+                        inputMode="decimal"
                         value={
                           formData.corporateFinancialData
                             .drivers.otherInputs.plantCapacity
@@ -2554,15 +2959,21 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         }
                         className="w-full px-3 py-2 border rounded text-sm"
                       />
+
                     </div>
 
+
+                    {/* Interest Expense */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Interest Expense
                       </label>
 
                       <input
                         type="text"
+                        inputMode="decimal"
                         value={
                           formData.corporateFinancialData
                             .drivers.otherInputs.interestExpense
@@ -2577,43 +2988,41 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         }
                         className="w-full px-3 py-2 border rounded text-sm"
                       />
+
                     </div>
 
+
+                    {/* Terminal Growth Rate */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Terminal Growth Rate (%)
                       </label>
 
-                      <input
-                        type="text"
-                        value={
-                          formData.corporateFinancialData
-                            .drivers.otherInputs
-                            .terminalGrowthRate
-                        }
-                        onChange={(e) =>
-                          handleSingleValueChange(
-                            "drivers",
-                            "otherInputs",
-                            "terminalGrowthRate",
-                            e.target.value
-                          )
-                        }
-                        className="w-full px-3 py-2 border rounded text-sm"
-                      />
+                      {renderSinglePercentageInput(
+                        "drivers",
+                        "otherInputs",
+                        "terminalGrowthRate"
+                      )}
+
                     </div>
 
+
+                    {/* Terminal EBITDA Multiple */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Terminal EBITDA Multiple
                       </label>
 
                       <input
                         type="text"
+                        inputMode="decimal"
                         value={
                           formData.corporateFinancialData
-                            .drivers.otherInputs
-                            .terminalEbitdaMultiple
+                            .drivers.otherInputs.terminalEbitdaMultiple
                         }
                         onChange={(e) =>
                           handleSingleValueChange(
@@ -2625,19 +3034,24 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         }
                         className="w-full px-3 py-2 border rounded text-sm"
                       />
+
                     </div>
 
+
+                    {/* Shares Outstanding */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Shares Outstanding
                       </label>
 
                       <input
                         type="text"
+                        inputMode="decimal"
                         value={
                           formData.corporateFinancialData
-                            .drivers.otherInputs
-                            .sharesOutstanding
+                            .drivers.otherInputs.sharesOutstanding
                         }
                         onChange={(e) =>
                           handleSingleValueChange(
@@ -2649,19 +3063,24 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         }
                         className="w-full px-3 py-2 border rounded text-sm"
                       />
+
                     </div>
 
+
+                    {/* Current Stock Price */}
+
                     <div>
+
                       <label className="text-xs font-semibold">
                         Current Stock Price
                       </label>
 
                       <input
                         type="text"
+                        inputMode="decimal"
                         value={
                           formData.corporateFinancialData
-                            .drivers.otherInputs
-                            .currentStockPrice
+                            .drivers.otherInputs.currentStockPrice
                         }
                         onChange={(e) =>
                           handleSingleValueChange(
@@ -2673,9 +3092,35 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         }
                         className="w-full px-3 py-2 border rounded text-sm"
                       />
+
                     </div>
 
                   </div>
+                </div>
+
+
+                {/* =========================================================
+        BOTTOM NAVIGATION
+    ========================================================= */}
+
+                <div className="flex justify-between items-center pt-6 border-t">
+
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="px-6 py-3 border rounded-xl font-semibold hover:bg-gray-50"
+                  >
+                    Back
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="px-6 py-3 bg-[#4D5324] text-white rounded-xl font-semibold hover:opacity-90"
+                  >
+                    Next
+                  </button>
+
                 </div>
 
               </div>
