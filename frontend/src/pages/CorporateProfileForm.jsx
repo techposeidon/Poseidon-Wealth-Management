@@ -1131,12 +1131,15 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     </span>
   );
 
-  // ============================================================
-  // VALIDATION
-  // ============================================================
+
 
   const validateStep = () => {
+
+    // ============================================================
+    // STEP 1 - COMPANY
+    // ============================================================
     if (step === 1) {
+
       if (
         !formData.companyPAN ||
         !formData.companyPAN.match(
@@ -1154,7 +1157,483 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         toast.error('CIN is required');
         return false;
       }
+
+      if (
+        !formData.companyAddress ||
+        !formData.companyAddress.trim()
+      ) {
+        toast.error('Company Address is required');
+        return false;
+      }
     }
+
+
+    // ============================================================
+    // STEP 2 - DRIVERS
+    // ============================================================
+    if (step === 2) {
+
+      const drivers =
+        formData.corporateFinancialData?.drivers;
+
+      const wacc = drivers?.wacc;
+      const otherInputs = drivers?.otherInputs;
+
+
+      // ----------------------------------------------------------
+      // DRIVER SWITCH
+      // ----------------------------------------------------------
+      if (
+        drivers?.driverSwitch === "" ||
+        drivers?.driverSwitch === undefined ||
+        drivers?.driverSwitch === null
+      ) {
+        toast.error('Please select a Driver Case');
+        return false;
+      }
+
+
+      // ----------------------------------------------------------
+      // SALES VOLUME GROWTH
+      // Validate ALL 3 cases for all visible years
+      // ----------------------------------------------------------
+      const cases = ['best', 'base', 'worst'];
+
+      for (const caseType of cases) {
+
+        for (const year of VISIBLE_YEARS) {
+
+          const value =
+            drivers?.salesVolumeGrowth?.[caseType]?.[year];
+
+          if (
+            value === "" ||
+            value === undefined ||
+            value === null
+          ) {
+            toast.error(
+              `Sales Volume Growth is required for ${caseType} Case - ${year}`
+            );
+            return false;
+          }
+        }
+      }
+
+
+      // ----------------------------------------------------------
+      // PRICING INCREASES
+      // Validate ALL 3 cases
+      // ----------------------------------------------------------
+      for (const caseType of cases) {
+
+        for (const year of VISIBLE_YEARS) {
+
+          const value =
+            drivers?.pricingIncreases?.[caseType]?.[year];
+
+          if (
+            value === "" ||
+            value === undefined ||
+            value === null
+          ) {
+            toast.error(
+              `Pricing Increase is required for ${caseType} Case - ${year}`
+            );
+            return false;
+          }
+        }
+      }
+
+
+      // ----------------------------------------------------------
+      // CAPEX
+      // Validate ALL 3 cases
+      // ----------------------------------------------------------
+      for (const caseType of cases) {
+
+        for (const year of VISIBLE_YEARS) {
+
+          const value =
+            drivers?.capex?.[caseType]?.[year];
+
+          if (
+            value === "" ||
+            value === undefined ||
+            value === null
+          ) {
+            toast.error(
+              `Capex is required for ${caseType} Case - ${year}`
+            );
+            return false;
+          }
+        }
+      }
+
+
+      // ----------------------------------------------------------
+      // INFLATION RATE
+      // ----------------------------------------------------------
+      for (const year of VISIBLE_YEARS) {
+
+        const value =
+          drivers?.inflationRate?.[year];
+
+        if (
+          value === "" ||
+          value === undefined ||
+          value === null
+        ) {
+          toast.error(
+            `Inflation Rate is required for ${year}`
+          );
+          return false;
+        }
+      }
+
+
+      // ----------------------------------------------------------
+      // WORKING CAPITAL DAYS
+      // ----------------------------------------------------------
+      for (const year of VISIBLE_YEARS) {
+
+        const arDays =
+          drivers?.workingCapital?.arDays?.[year];
+
+        const inventoryDays =
+          drivers?.workingCapital?.inventoryDays?.[year];
+
+        const apDays =
+          drivers?.workingCapital?.apDays?.[year];
+
+
+        if (
+          arDays === "" ||
+          arDays === undefined ||
+          arDays === null
+        ) {
+          toast.error(`AR Days is required for ${year}`);
+          return false;
+        }
+
+
+        if (
+          inventoryDays === "" ||
+          inventoryDays === undefined ||
+          inventoryDays === null
+        ) {
+          toast.error(
+            `Inventory Days is required for ${year}`
+          );
+          return false;
+        }
+
+
+        if (
+          apDays === "" ||
+          apDays === undefined ||
+          apDays === null
+        ) {
+          toast.error(`AP Days is required for ${year}`);
+          return false;
+        }
+      }
+
+
+      // ----------------------------------------------------------
+      // WACC
+      // ----------------------------------------------------------
+      const waccFields = [
+        ['riskFreeRate', 'Risk Free Rate'],
+        ['marketRiskPremium', 'Market Risk Premium'],
+        ['countryRiskPremium', 'Country Risk Premium'],
+        ['preTaxCostOfDebt', 'Pre-Tax Cost of Debt'],
+        ['taxRate', 'Tax Rate'],
+        ['targetDebtRatio', 'Target Debt Ratio']
+      ];
+
+      for (const [field, label] of waccFields) {
+
+        const value = wacc?.[field];
+
+        if (
+          value === "" ||
+          value === undefined ||
+          value === null
+        ) {
+          toast.error(`${label} is required`);
+          return false;
+        }
+      }
+
+
+      // ----------------------------------------------------------
+      // OTHER INPUTS
+      // ----------------------------------------------------------
+      const otherFields = [
+        ['plantCapacity', 'Plant Capacity'],
+        ['interestExpense', 'Interest Expense'],
+        ['terminalGrowthRate', 'Terminal Growth Rate'],
+        ['terminalEbitdaMultiple', 'Terminal EBITDA Multiple'],
+        ['sharesOutstanding', 'Shares Outstanding'],
+        ['currentStockPrice', 'Current Stock Price']
+      ];
+
+      for (const [field, label] of otherFields) {
+
+        const value = otherInputs?.[field];
+
+        if (
+          value === "" ||
+          value === undefined ||
+          value === null
+        ) {
+          toast.error(`${label} is required`);
+          return false;
+        }
+      }
+    }
+
+
+    // ============================================================
+    // STEP 3 - REVENUE
+    // ============================================================
+    if (step === 3) {
+
+      const revenue =
+        formData.corporateFinancialData?.revenue;
+
+
+      // Days in Period
+      for (const year of VISIBLE_YEARS) {
+
+        const days =
+          revenue?.daysInPeriod?.[year];
+
+        if (
+          days === "" ||
+          days === undefined ||
+          days === null
+        ) {
+          toast.error(
+            `Days in Period is required for ${year}`
+          );
+          return false;
+        }
+      }
+
+
+      // 2021A and 2022A are manual inputs
+      const historicalYears = ALL_MODEL_YEARS.slice(0, 2);
+
+      for (const year of historicalYears) {
+
+        const salesVolume =
+          revenue?.salesVolumePerDay?.[year];
+
+        if (
+          salesVolume === "" ||
+          salesVolume === undefined ||
+          salesVolume === null
+        ) {
+          toast.error(
+            `Sales Volume per Day is required for ${year}`
+          );
+          return false;
+        }
+
+
+        const unitPrice =
+          revenue?.unitPrice?.[year];
+
+        if (
+          unitPrice === "" ||
+          unitPrice === undefined ||
+          unitPrice === null
+        ) {
+          toast.error(
+            `Unit Price is required for ${year}`
+          );
+          return false;
+        }
+      }
+    }
+
+
+    // ============================================================
+    // STEP 4 - COSTS
+    // ============================================================
+    if (step === 4) {
+
+      const costs =
+        formData.corporateFinancialData?.costs;
+
+      const historicalYears =
+        ALL_MODEL_YEARS.slice(0, 2);
+
+
+      // ----------------------------------------------------------
+      // COST INFLATION
+      // 2021A and 2022A are manual
+      // 2023A onward comes from Drivers automatically
+      // ----------------------------------------------------------
+      for (const year of historicalYears) {
+
+        const value =
+          costs?.inflation?.[year];
+
+        if (
+          value === "" ||
+          value === undefined ||
+          value === null
+        ) {
+          toast.error(
+            `Cost Inflation is required for ${year}`
+          );
+          return false;
+        }
+      }
+
+
+      // ----------------------------------------------------------
+      // VARIABLE COSTS
+      // 2021A and 2022A are manual
+      // ----------------------------------------------------------
+      const variableItems = [
+        ['materials', 'Materials'],
+        ['packaging', 'Packaging'],
+        ['transportation', 'Transportation']
+      ];
+
+      for (const year of historicalYears) {
+
+        for (const [item, label] of variableItems) {
+
+          const value =
+            costs?.variable?.[item]?.[year];
+
+          if (
+            value === "" ||
+            value === undefined ||
+            value === null
+          ) {
+            toast.error(
+              `${label} cost is required for ${year}`
+            );
+            return false;
+          }
+        }
+      }
+
+
+      // ----------------------------------------------------------
+      // FIXED COSTS
+      // 2021A and 2022A are manual
+      // ----------------------------------------------------------
+      const fixedItems = [
+        ['labor', 'Labor'],
+        ['utilities', 'Utilities'],
+        ['insurance', 'Insurance']
+      ];
+
+      for (const year of historicalYears) {
+
+        for (const [item, label] of fixedItems) {
+
+          const value =
+            costs?.fixed?.[item]?.[year];
+
+          if (
+            value === "" ||
+            value === undefined ||
+            value === null
+          ) {
+            toast.error(
+              `${label} cost is required for ${year}`
+            );
+            return false;
+          }
+        }
+      }
+    }
+
+
+    // ============================================================
+    // STEP 5 - INCOME STATEMENT
+    // ============================================================
+    if (step === 5) {
+
+      const incomeStatement =
+        formData.corporateFinancialData?.incomeStatement;
+
+      const historicalYears =
+        ALL_MODEL_YEARS.slice(0, 2);
+
+
+      const fields = [
+        ['sgna', 'SG&A'],
+        ['other', 'Other'],
+        ['depreciation', 'Depreciation'],
+        ['interest', 'Interest'],
+        ['currentTax', 'Current Tax'],
+        ['deferredTax', 'Deferred Tax']
+      ];
+
+
+      for (const year of historicalYears) {
+
+        for (const [field, label] of fields) {
+
+          const value =
+            incomeStatement?.[field]?.[year];
+
+          if (
+            value === "" ||
+            value === undefined ||
+            value === null
+          ) {
+            toast.error(
+              `${label} is required for ${year}`
+            );
+            return false;
+          }
+        }
+      }
+    }
+
+
+    // ============================================================
+    // STEP 6 - WORKING CAPITAL
+    // ============================================================
+    if (step === 6) {
+
+      const workingCapital =
+        formData.corporateFinancialData?.workingCapital;
+
+
+      // Days in Period is manual
+      for (const year of VISIBLE_YEARS) {
+
+        const days =
+          workingCapital?.daysInPeriod?.[year];
+
+        if (
+          days === "" ||
+          days === undefined ||
+          days === null
+        ) {
+          toast.error(
+            `Days in Period is required for ${year}`
+          );
+          return false;
+        }
+      }
+
+
+      // AR Days, Inventory Days and AP Days
+      // come automatically from Step 2.
+      // Therefore DO NOT validate them here.
+    }
+
 
     return true;
   };
@@ -1871,7 +2350,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                     value={formData.website}
                     onChange={handleCompanyChange}
                     className="w-full px-4 py-3 bg-[#F6F6F2] border rounded-xl"
-                    placeholder="https://..."
+                    placeholder="Add Any Social Link of Company "
                   />
                 </div>
 
@@ -5084,25 +5563,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         })}
                       </tr>
 
-
-                      {/* =========================================================
-              CASH FROM WC ITEMS
-
-              Formula:
-
-              Previous Year NWC - Current Year NWC
-
-              Example:
-
-              2021A NWC = 100
-              2022A NWC = 120
-
-              Cash from WC Items for 2022A:
-              100 - 120 = -20
-
-              Previous year comes from ALL_MODEL_YEARS,
-              NOT VISIBLE_YEARS.
-          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
