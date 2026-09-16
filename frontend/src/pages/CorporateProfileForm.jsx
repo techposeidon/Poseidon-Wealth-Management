@@ -1,1161 +1,3 @@
-// import React, { useState, useEffect } from 'react';
-// import { useNavigate } from 'react-router-dom';
-// import { useClientAuth } from '../context/ClientAuthContext';
-// import Navbar from '../components/Layout/Navbar';
-// import Footer from '../components/Layout/Footer';
-// import { toast } from 'react-hot-toast';
-// import {
-//   Building2, ArrowLeft, ArrowRight, Save, Loader2, FileText, BadgeCheck, MapPin, Globe,
-//   ChevronRight, TrendingUp, DollarSign, Calculator, Wallet, FileSpreadsheet, CheckCircle2
-// } from 'lucide-react';
-
-// const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-
-// // Dynamic Years
-// const currentYear = new Date().getFullYear();
-// const ALL_YEARS = [
-//   `${currentYear - 3}A`, `${currentYear - 2}A`, `${currentYear - 1}A`,
-//   `${currentYear}F`, `${currentYear + 1}F`, `${currentYear + 2}F`, `${currentYear + 3}F`, `${currentYear + 4}F`,
-//   'Term'
-// ];
-// const FORECAST_YEARS = [`${currentYear}F`, `${currentYear + 1}F`, `${currentYear + 2}F`, `${currentYear + 3}F`, `${currentYear + 4}F`, 'Term'];
-// const HISTORICAL_YEARS = [`${currentYear - 3}A`, `${currentYear - 2}A`, `${currentYear - 1}A`];
-
-// const CorporateProfileForm = ({ mode = 'complete' }) => {
-//   const navigate = useNavigate();
-//   const { client, updateClient } = useClientAuth();
-//   const [loading, setLoading] = useState(false);
-//   const [step, setStep] = useState(1);
-//   const [fetching, setFetching] = useState(true);
-
-//   const [formData, setFormData] = useState({
-//     companyPAN: '',
-//     cinNumber: '',
-//     companyAddress: '',
-//     website: '',
-//     corporateFinancialData: {
-//       drivers: {
-//         driverSwitch: '2',
-//         salesVolumeGrowth: { best: {}, base: {}, worst: {} },
-//         pricingIncreases: { best: {}, base: {}, worst: {} },
-//         capex: { best: {}, base: {}, worst: {} },
-//         inflationRate: {},
-//         workingCapital: { arDays: {}, inventoryDays: {}, apDays: {} },
-//         wacc: {
-//           riskFreeRate: '',
-//           marketRiskPremium: '',
-//           countryRiskPremium: '',
-//           preTaxCostOfDebt: '',
-//           taxRate: '',
-//           targetDebtRatio: ''
-//         },
-//         otherInputs: {
-//           plantCapacity: '1600',
-//           interestExpense: '2520',
-//           terminalGrowthRate: '',
-//           terminalEbitdaMultiple: '',
-//           sharesOutstanding: '',
-//           currentStockPrice: '',
-//           netDebt: ''
-//         }
-//       },
-//       revenue: {
-//         daysInPeriod: {},
-//         salesVolumeGrowth: {},
-//         salesVolumePerDay: {},
-//         operationalEfficiency: {},
-//         pricingIncreases: {},
-//         unitPrice: {}
-//       },
-//       costs: {
-//         inflation: {},
-//         variable: { materials: {}, packaging: {}, transportation: {} },
-//         fixed: { labor: {}, utilities: {}, insurance: {} }
-//       },
-//       incomeStatement: {
-//         inflation: {},
-//         sgna: {},
-//         other: {},
-//         depreciation: {},
-//         interest: {},
-//         currentTax: {},
-//         deferredTax: {}
-//       },
-//       workingCapital: {
-//         daysInPeriod: {},
-//         arDays: {},
-//         inventoryDays: {},
-//         apDays: {}
-//       }
-//     }
-//   });
-
-//   useEffect(() => {
-//     if (client?.companyPAN) {
-//       setFormData(prev => {
-//         const existingData = (mode === 'edit' && client?.corporateFinancialData) ? client.corporateFinancialData : {};
-
-//         return {
-//           ...prev,
-//           companyPAN: client.companyPAN || '',
-//           cinNumber: client.cinNumber || '',
-//           companyAddress: client.companyAddress || '',
-//           website: client.website || '',
-//           corporateFinancialData: {
-//             ...prev.corporateFinancialData,
-//             ...existingData,
-//             drivers: {
-//               ...prev.corporateFinancialData.drivers,
-//               ...(existingData.drivers || {}),
-//               wacc: {
-//                 ...prev.corporateFinancialData.drivers.wacc,
-//                 ...(existingData.drivers?.wacc || {})
-//               },
-//               otherInputs: {
-//                 ...prev.corporateFinancialData.drivers.otherInputs,
-//                 ...(existingData.drivers?.otherInputs || {})
-//               },
-//               salesVolumeGrowth: {
-//                 ...prev.corporateFinancialData.drivers.salesVolumeGrowth,
-//                 ...(existingData.drivers?.salesVolumeGrowth || {})
-//               },
-//               pricingIncreases: {
-//                 ...prev.corporateFinancialData.drivers.pricingIncreases,
-//                 ...(existingData.drivers?.pricingIncreases || {})
-//               },
-//               capex: {
-//                 ...prev.corporateFinancialData.drivers.capex,
-//                 ...(existingData.drivers?.capex || {})
-//               },
-//               inflationRate: {
-//                 ...prev.corporateFinancialData.drivers.inflationRate,
-//                 ...(existingData.drivers?.inflationRate || {})
-//               },
-//               workingCapital: {
-//                 ...prev.corporateFinancialData.drivers.workingCapital,
-//                 ...(existingData.drivers?.workingCapital || {})
-//               }
-//             },
-//             revenue: {
-//               ...prev.corporateFinancialData.revenue,
-//               ...(existingData.revenue || {})
-//             },
-//             costs: {
-//               ...prev.corporateFinancialData.costs,
-//               ...(existingData.costs || {}),
-//               variable: {
-//                 ...prev.corporateFinancialData.costs.variable,
-//                 ...(existingData.costs?.variable || {})
-//               },
-//               fixed: {
-//                 ...prev.corporateFinancialData.costs.fixed,
-//                 ...(existingData.costs?.fixed || {})
-//               }
-//             },
-//             incomeStatement: {
-//               ...prev.corporateFinancialData.incomeStatement,
-//               ...(existingData.incomeStatement || {})
-//             },
-//             workingCapital: {
-//               ...prev.corporateFinancialData.workingCapital,
-//               ...(existingData.workingCapital || {})
-//             }
-//           }
-//         };
-//       });
-//     }
-//     setFetching(false);
-//   }, [client, mode]);
-
-//   const getNum = (value) => {
-//     if (value === undefined || value === null || value === '') return 0;
-//     const num = Number(value);
-//     return isNaN(num) ? 0 : num;
-//   };
-
-//   const handleCompanyChange = (e) => {
-//     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
-//   };
-
-//   const handleCellChange = (section, subSection, row, year, value) => {
-//     setFormData(prev => {
-//       const updated = { ...prev };
-//       const path = updated.corporateFinancialData[section];
-//       if (subSection) {
-//         if (!path[subSection]) path[subSection] = {};
-//         if (!path[subSection][row]) path[subSection][row] = {};
-//         path[subSection][row][year] = value;
-//       } else {
-//         if (!path[row]) path[row] = {};
-//         path[row][year] = value;
-//       }
-//       return updated;
-//     });
-//   };
-
-//   const handleSingleValueChange = (section, subSection, field, value) => {
-//     setFormData(prev => {
-//       const updated = { ...prev };
-//       if (subSection) {
-//         updated.corporateFinancialData[section][subSection][field] = value;
-//       } else {
-//         updated.corporateFinancialData[section][field] = value;
-//       }
-//       return updated;
-//     });
-//   };
-
-//   // ===== CALCULATION HELPERS =====
-
-//   const getRevenue = (year) => {
-//     const days = getNum(formData.corporateFinancialData.revenue.daysInPeriod[year]) || 365;
-//     const perDay = getNum(formData.corporateFinancialData.revenue.salesVolumePerDay[year]);
-//     const price = getNum(formData.corporateFinancialData.revenue.unitPrice[year]);
-//     return (perDay * days * price) / 1000;
-//   };
-
-//   const getCOGS = (year) => {
-//     const varTotal = ['materials', 'packaging', 'transportation'].reduce(
-//       (sum, item) => sum + getNum(formData.corporateFinancialData.costs.variable[item][year]), 0
-//     );
-//     const fixTotal = ['labor', 'utilities', 'insurance'].reduce(
-//       (sum, item) => sum + getNum(formData.corporateFinancialData.costs.fixed[item][year]), 0
-//     );
-//     const days = getNum(formData.corporateFinancialData.revenue.daysInPeriod[year]) || 365;
-//     const perDay = getNum(formData.corporateFinancialData.revenue.salesVolumePerDay[year]);
-//     const units = perDay * days;
-//     return (varTotal * units / 1000) + fixTotal;
-//   };
-
-//   const getSalesVolumeUnits = (year) => {
-//     const days = getNum(formData.corporateFinancialData.revenue.daysInPeriod[year]) || 365;
-//     const perDay = getNum(formData.corporateFinancialData.revenue.salesVolumePerDay[year]);
-//     return perDay * days;
-//   };
-
-//   const getVariableCostPerUnit = (year) => {
-//     return ['materials', 'packaging', 'transportation'].reduce(
-//       (sum, item) => sum + getNum(formData.corporateFinancialData.costs.variable[item][year]), 0
-//     );
-//   };
-
-//   const getFixedCostTotal = (year) => {
-//     return ['labor', 'utilities', 'insurance'].reduce(
-//       (sum, item) => sum + getNum(formData.corporateFinancialData.costs.fixed[item][year]), 0
-//     );
-//   };
-
-//   // ===== RENDER HELPERS =====
-
-//   const renderInput = (section, subSection, row, year, placeholder = '') => (
-//     <td className="px-1 py-1">
-//       <input
-//         type="text"
-//         value={formData.corporateFinancialData[section]?.[subSection]?.[row]?.[year] || ''}
-//         onChange={(e) => handleCellChange(section, subSection, row, year, e.target.value)}
-//         className="w-full px-2 py-1.5 text-[10px] bg-white border border-[#191919]/20 rounded focus:ring-1 focus:ring-[#4D5324] focus:border-transparent text-center font-medium"
-//         placeholder={placeholder}
-//       />
-//     </td>
-//   );
-
-//   const renderSimpleInput = (section, row, year, placeholder = '') => (
-//     <td className="px-1 py-1">
-//       <input
-//         type="text"
-//         value={formData.corporateFinancialData[section]?.[row]?.[year] || ''}
-//         onChange={(e) => handleCellChange(section, null, row, year, e.target.value)}
-//         className="w-full px-2 py-1.5 text-[10px] bg-white border border-[#191919]/20 rounded focus:ring-1 focus:ring-[#4D5324] focus:border-transparent text-center font-medium"
-//         placeholder={placeholder}
-//       />
-//     </td>
-//   );
-
-//   const renderCalculated = (value, isPercent = false) => {
-//     const display = value !== 0 && !isNaN(value)
-//       ? isPercent ? `${Number(value).toFixed(1)}%` : Number(value).toLocaleString(undefined, { maximumFractionDigits: 1 })
-//       : '—';
-//     return (
-//       <td className="px-1 py-1">
-//         <div className="w-full px-2 py-1.5 text-[10px] bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[#191919]/60 font-medium italic cursor-not-allowed">
-//           {display}
-//         </div>
-//       </td>
-//     );
-//   };
-
-//   const AutoLabel = ({ children }) => (
-//     <span className="inline-flex items-center gap-1">
-//       {children}
-//       <span className="px-1 py-0.5 bg-[#4D5324]/10 text-[#4D5324] rounded text-[8px] font-bold">AUTO</span>
-//     </span>
-//   );
-
-//   const validateStep = () => {
-//     if (step === 1) {
-//       if (!formData.companyPAN || !formData.companyPAN.match(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/)) {
-//         toast.error('Please enter a valid Company PAN');
-//         return false;
-//       }
-//       if (!formData.cinNumber || !formData.cinNumber.trim()) {
-//         toast.error('CIN is required');
-//         return false;
-//       }
-//     }
-//     return true;
-//   };
-
-//   const handleNext = () => {
-//     if (!validateStep()) return;
-//     setStep(prev => Math.min(prev + 1, 6));
-//     window.scrollTo({ top: 0, behavior: 'smooth' });
-//   };
-
-//   const handleBack = () => {
-//     setStep(prev => Math.max(prev - 1, 1));
-//     window.scrollTo({ top: 0, behavior: 'smooth' });
-//   };
-
-//   const handleSubmit = async () => {
-//     setLoading(true);
-//     try {
-//       const endpoint = mode === 'edit'
-//         ? `${API_URL}/api/client-auth/corporate-profile`
-//         : `${API_URL}/api/client-auth/corporate-profile/complete`;
-
-//       const response = await fetch(endpoint, {
-//         method: 'PUT',
-//         headers: { 'Content-Type': 'application/json' },
-//         credentials: 'include',
-//         body: JSON.stringify(formData)
-//       });
-
-//       const result = await response.json();
-
-//       if (result.success) {
-//         toast.success(mode === 'edit' ? 'Profile updated!' : 'Profile completed!');
-//         if (result.data) updateClient(result.data);
-//         navigate('/client-dashboard');
-//       } else {
-//         toast.error(result.message || 'Failed to save');
-//       }
-//     } catch (error) {
-//       toast.error('Failed to save');
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   if (fetching) {
-//     return (
-//       <>
-//         <Navbar />
-//         <div className="min-h-screen flex items-center justify-center pt-28 bg-[#F6F6F2]">
-//           <Loader2 className="w-12 h-12 text-[#4D5324] animate-spin" />
-//         </div>
-//         <Footer />
-//       </>
-//     );
-//   }
-
-//   const steps = [
-//     { num: 1, label: 'Company', icon: Building2 },
-//     { num: 2, label: 'Drivers', icon: TrendingUp },
-//     { num: 3, label: 'Revenue', icon: DollarSign },
-//     { num: 4, label: 'Costs', icon: Calculator },
-//     { num: 5, label: 'Income', icon: FileSpreadsheet },
-//     { num: 6, label: 'Working Capital', icon: Wallet }
-//   ];
-
-//   return (
-//     <>
-//       <Navbar />
-//       <div className="min-h-screen bg-[#F6F6F2] pt-28 pb-12">
-//         <div className="container-custom max-w-7xl mx-auto px-4">
-//           {/* Progress */}
-//           <div className="mb-6">
-//             <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-//               {steps.map((s) => {
-//                 const StepIcon = s.icon;
-//                 return (
-//                   <div key={s.num} className="flex items-center gap-2">
-//                     <div className={`flex items-center gap-2 px-3 py-2 rounded-full ${step === s.num ? 'bg-[#4D5324] text-white' : step > s.num ? 'bg-[#4D5324]/10 text-[#4D5324]' : 'bg-white text-[#191919]/40'}`}>
-//                       <StepIcon size={14} />
-//                       <span className="text-xs font-semibold hidden sm:inline">{s.label}</span>
-//                     </div>
-//                     {s.num < 6 && <ChevronRight size={14} className="text-[#191919]/20" />}
-//                   </div>
-//                 );
-//               })}
-//             </div>
-//             <div className="h-1.5 bg-[#191919]/10 rounded-full">
-//               <div className="h-full bg-[#4D5324] rounded-full" style={{ width: `${(step / 6) * 100}%` }} />
-//             </div>
-//           </div>
-
-//           <div className="bg-white rounded-2xl shadow-sm p-4 md:p-6">
-//             {/* STEP 1 */}
-//             {step === 1 && (
-//               <div className="space-y-6 max-w-2xl">
-//                 <h2 className="text-2xl font-serif flex items-center gap-2"><Building2 size={24} className="text-[#4D5324]" />Company Details</h2>
-//                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-//                   <div>
-//                     <label className="block text-sm font-semibold mb-2">Company PAN *</label>
-//                     <input type="text" name="companyPAN" value={formData.companyPAN} onChange={handleCompanyChange} maxLength="10" className="w-full px-4 py-3 bg-[#F6F6F2] border rounded-xl uppercase" placeholder="ABCDE1234F" />
-//                   </div>
-//                   <div>
-//                     <label className="block text-sm font-semibold mb-2">CIN *</label>
-//                     <input type="text" name="cinNumber" value={formData.cinNumber} onChange={handleCompanyChange} className="w-full px-4 py-3 bg-[#F6F6F2] border rounded-xl" placeholder="U12345MH2023PTC123456" />
-//                   </div>
-//                 </div>
-//                 <div>
-//                   <label className="block text-sm font-semibold mb-2">Company Address</label>
-//                   <textarea name="companyAddress" value={formData.companyAddress} onChange={handleCompanyChange} rows="3" className="w-full px-4 py-3 bg-[#F6F6F2] border rounded-xl resize-none" />
-//                 </div>
-//                 <div>
-//                   <label className="block text-sm font-semibold mb-2">Website</label>
-//                   <input type="url" name="website" value={formData.website} onChange={handleCompanyChange} className="w-full px-4 py-3 bg-[#F6F6F2] border rounded-xl" placeholder="https://..." />
-//                 </div>
-//               </div>
-//             )}
-
-//             {/* STEP 2: DRIVERS */}
-//             {step === 2 && (
-//               <div className="space-y-6">
-//                 <h2 className="text-2xl font-serif flex items-center gap-2"><TrendingUp size={24} className="text-[#4D5324]" />Drivers</h2>
-
-//                 <div className="max-w-xs">
-//                   <label className="block text-sm font-semibold mb-2">Driver Switch</label>
-//                   <select value={formData.corporateFinancialData.drivers.driverSwitch} onChange={(e) => handleSingleValueChange('drivers', null, 'driverSwitch', e.target.value)} className="w-full px-4 py-3 bg-white border rounded-xl">
-//                     <option value="1">1 - Best</option>
-//                     <option value="2">2 - Base</option>
-//                     <option value="3">3 - Worst</option>
-//                   </select>
-//                 </div>
-
-//                 {/* Sales Volume Growth */}
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2">Sales Volume Growth</h3>
-//                   <table className="w-full min-w-[700px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Case</th>
-//                         {FORECAST_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       {['best', 'base', 'worst'].map(caseType => (
-//                         <tr key={caseType} className="border-t">
-//                           <td className="px-2 py-2 text-xs font-semibold capitalize">{caseType}</td>
-//                           {FORECAST_YEARS.map(y => renderInput('drivers', 'salesVolumeGrowth', caseType, y))}
-//                         </tr>
-//                       ))}
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 {/* Pricing Increases */}
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2">Pricing Increases</h3>
-//                   <table className="w-full min-w-[700px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Case</th>
-//                         {FORECAST_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       {['best', 'base', 'worst'].map(caseType => (
-//                         <tr key={caseType} className="border-t">
-//                           <td className="px-2 py-2 text-xs font-semibold capitalize">{caseType}</td>
-//                           {FORECAST_YEARS.map(y => renderInput('drivers', 'pricingIncreases', caseType, y))}
-//                         </tr>
-//                       ))}
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 {/* Capex */}
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2">Capital Expenditure (USD thousands)</h3>
-//                   <table className="w-full min-w-[700px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Case</th>
-//                         {FORECAST_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       {['best', 'base', 'worst'].map(caseType => (
-//                         <tr key={caseType} className="border-t">
-//                           <td className="px-2 py-2 text-xs font-semibold capitalize">{caseType}</td>
-//                           {FORECAST_YEARS.map(y => renderInput('drivers', 'capex', caseType, y))}
-//                         </tr>
-//                       ))}
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 {/* Inflation */}
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2">Inflation Rate (%)</h3>
-//                   <table className="w-full min-w-[700px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       <tr className="border-t">
-//                         {ALL_YEARS.map(y => renderSimpleInput('drivers', 'inflationRate', y))}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 {/* Working Capital */}
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2">Working Capital (Days)</h3>
-//                   <table className="w-full min-w-[700px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {FORECAST_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       {['arDays', 'inventoryDays', 'apDays'].map(item => (
-//                         <tr key={item} className="border-t">
-//                           <td className="px-2 py-2 text-xs font-semibold">{item === 'arDays' ? 'AR Days' : item === 'inventoryDays' ? 'Inventory Days' : 'AP Days'}</td>
-//                           {FORECAST_YEARS.map(y => renderInput('drivers', 'workingCapital', item, y))}
-//                         </tr>
-//                       ))}
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 {/* WACC */}
-//                 <div className="border-t pt-4">
-//                   <h3 className="font-bold text-sm mb-2">WACC Components</h3>
-//                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl">
-//                     <div><label className="text-xs font-semibold">Risk Free Rate (%)</label><input type="text" value={formData.corporateFinancialData.drivers.wacc.riskFreeRate} onChange={(e) => handleSingleValueChange('drivers', 'wacc', 'riskFreeRate', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Market Risk Premium (%)</label><input type="text" value={formData.corporateFinancialData.drivers.wacc.marketRiskPremium} onChange={(e) => handleSingleValueChange('drivers', 'wacc', 'marketRiskPremium', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Country Risk Premium (%)</label><input type="text" value={formData.corporateFinancialData.drivers.wacc.countryRiskPremium} onChange={(e) => handleSingleValueChange('drivers', 'wacc', 'countryRiskPremium', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Pre-Tax Cost of Debt (%)</label><input type="text" value={formData.corporateFinancialData.drivers.wacc.preTaxCostOfDebt} onChange={(e) => handleSingleValueChange('drivers', 'wacc', 'preTaxCostOfDebt', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Tax Rate (%)</label><input type="text" value={formData.corporateFinancialData.drivers.wacc.taxRate} onChange={(e) => handleSingleValueChange('drivers', 'wacc', 'taxRate', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Target Debt Ratio (%)</label><input type="text" value={formData.corporateFinancialData.drivers.wacc.targetDebtRatio} onChange={(e) => handleSingleValueChange('drivers', 'wacc', 'targetDebtRatio', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                   </div>
-//                 </div>
-
-//                 {/* Other Inputs */}
-//                 <div className="border-t pt-4">
-//                   <h3 className="font-bold text-sm mb-2">Other Inputs</h3>
-//                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl">
-//                     <div><label className="text-xs font-semibold">Plant Capacity</label><input type="text" value={formData.corporateFinancialData.drivers.otherInputs.plantCapacity} onChange={(e) => handleSingleValueChange('drivers', 'otherInputs', 'plantCapacity', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Interest Expense</label><input type="text" value={formData.corporateFinancialData.drivers.otherInputs.interestExpense} onChange={(e) => handleSingleValueChange('drivers', 'otherInputs', 'interestExpense', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Terminal Growth Rate (%)</label><input type="text" value={formData.corporateFinancialData.drivers.otherInputs.terminalGrowthRate} onChange={(e) => handleSingleValueChange('drivers', 'otherInputs', 'terminalGrowthRate', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Terminal EBITDA Multiple</label><input type="text" value={formData.corporateFinancialData.drivers.otherInputs.terminalEbitdaMultiple} onChange={(e) => handleSingleValueChange('drivers', 'otherInputs', 'terminalEbitdaMultiple', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Shares Outstanding</label><input type="text" value={formData.corporateFinancialData.drivers.otherInputs.sharesOutstanding} onChange={(e) => handleSingleValueChange('drivers', 'otherInputs', 'sharesOutstanding', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                     <div><label className="text-xs font-semibold">Current Stock Price</label><input type="text" value={formData.corporateFinancialData.drivers.otherInputs.currentStockPrice} onChange={(e) => handleSingleValueChange('drivers', 'otherInputs', 'currentStockPrice', e.target.value)} className="w-full px-3 py-2 border rounded text-sm" /></div>
-//                   </div>
-//                 </div>
-//               </div>
-//             )}
-
-//             {/* STEP 3: REVENUE SCHEDULE */}
-//             {step === 3 && (
-//               <div className="space-y-6">
-//                 <h2 className="text-2xl font-serif flex items-center gap-2"><DollarSign size={24} className="text-[#4D5324]" />Revenue Schedule</h2>
-
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">OPERATIONS</h3>
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Days in Period</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('revenue', 'daysInPeriod', y, '365'))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Sales Volume Growth (%)</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('revenue', 'salesVolumeGrowth', y))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Sales Volume (Units/Day)</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('revenue', 'salesVolumePerDay', y))}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Operational Efficiency</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const sales = getNum(formData.corporateFinancialData.revenue.salesVolumePerDay[y]);
-//                           const capacity = getNum(formData.corporateFinancialData.drivers.otherInputs.plantCapacity);
-//                           const eff = capacity > 0 ? (sales / capacity) * 100 : 0;
-//                           return renderCalculated(eff, true);
-//                         })}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">VOLUME</h3>
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Days in Period</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('revenue', 'daysInPeriod', y, '365'))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Sales Volume (Units/Day)</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('revenue', 'salesVolumePerDay', y))}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Sales Volume (Units)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getSalesVolumeUnits(y)))}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">PRICING</h3>
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Pricing Increases (%)</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('revenue', 'pricingIncreases', y))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Unit Price (USD/Unit)</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('revenue', 'unitPrice', y))}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">REVENUE</h3>
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Sales Volume (Units)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getSalesVolumeUnits(y)))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Sales Price (USD/Unit)</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('revenue', 'unitPrice', y))}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Revenue (USD thousands)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getRevenue(y)))}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">CAPACITY CHECK</h3>
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Operational Capacity Exceeded?</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const sales = getNum(formData.corporateFinancialData.revenue.salesVolumePerDay[y]);
-//                           const capacity = getNum(formData.corporateFinancialData.drivers.otherInputs.plantCapacity);
-//                           return renderCalculated(capacity > 0 ? (sales / capacity >= 1 ? 1 : 0) : 0);
-//                         })}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-//               </div>
-//             )}
-
-//             {/* STEP 4: COST SCHEDULE - UPDATED */}
-//             {step === 4 && (
-//               <div className="space-y-6">
-//                 <h2 className="text-2xl font-serif flex items-center gap-2"><Calculator size={24} className="text-[#4D5324]" />Cost Schedule</h2>
-
-//                 {/* VARIABLE COSTS */}
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">VARIABLE COSTS</h3>
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       {['materials', 'packaging', 'transportation'].map(item => (
-//                         <tr key={item} className="border-t">
-//                           <td className="px-2 py-2 text-xs font-semibold capitalize">{item} (USD/Unit)</td>
-//                           {ALL_YEARS.map(y => renderInput('costs', 'variable', item, y))}
-//                         </tr>
-//                       ))}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Subtotal (USD/Unit)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getVariableCostPerUnit(y)))}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Subtotal (Total USD thousands)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const units = getSalesVolumeUnits(y);
-//                           return renderCalculated((getVariableCostPerUnit(y) * units) / 1000);
-//                         })}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 {/* FIXED COSTS - Updated with per-unit and total rows */}
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">FIXED COSTS</h3>
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       {/* Per Unit rows - Auto-calculated */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Labor (USD/Unit)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const laborTotal = getNum(formData.corporateFinancialData.costs.fixed.labor[y]);
-//                           const units = getSalesVolumeUnits(y);
-//                           return renderCalculated(units > 0 ? (laborTotal * 1000) / units : 0);
-//                         })}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Utilities (USD/Unit)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const utilitiesTotal = getNum(formData.corporateFinancialData.costs.fixed.utilities[y]);
-//                           const units = getSalesVolumeUnits(y);
-//                           return renderCalculated(units > 0 ? (utilitiesTotal * 1000) / units : 0);
-//                         })}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Insurance (USD/Unit)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const insuranceTotal = getNum(formData.corporateFinancialData.costs.fixed.insurance[y]);
-//                           const units = getSalesVolumeUnits(y);
-//                           return renderCalculated(units > 0 ? (insuranceTotal * 1000) / units : 0);
-//                         })}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Subtotal (USD/Unit)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const fixTotal = getFixedCostTotal(y);
-//                           const units = getSalesVolumeUnits(y);
-//                           return renderCalculated(units > 0 ? (fixTotal * 1000) / units : 0);
-//                         })}
-//                       </tr>
-
-//                       {/* Total rows - Input fields for fixed costs */}
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Labor (Total USD thousands)</td>
-//                         {ALL_YEARS.map(y => renderInput('costs', 'fixed', 'labor', y))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Utilities (Total USD thousands)</td>
-//                         {ALL_YEARS.map(y => renderInput('costs', 'fixed', 'utilities', y))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Insurance (Total USD thousands)</td>
-//                         {ALL_YEARS.map(y => renderInput('costs', 'fixed', 'insurance', y))}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Subtotal (Total USD thousands)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getFixedCostTotal(y)))}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-
-//                 {/* SUMMARY - Updated with all rows */}
-//                 <div className="overflow-x-auto">
-//                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">SUMMARY</h3>
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       {/* Per Unit rows - Auto-calculated */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Variable Costs (USD/Unit)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getVariableCostPerUnit(y)))}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Fixed Costs (USD/Unit)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const fixTotal = getFixedCostTotal(y);
-//                           const units = getSalesVolumeUnits(y);
-//                           return renderCalculated(units > 0 ? (fixTotal * 1000) / units : 0);
-//                         })}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Total Costs (USD/Unit)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const varTotal = getVariableCostPerUnit(y);
-//                           const fixTotal = getFixedCostTotal(y);
-//                           const units = getSalesVolumeUnits(y);
-//                           const fixPerUnit = units > 0 ? (fixTotal * 1000) / units : 0;
-//                           return renderCalculated(varTotal + fixPerUnit);
-//                         })}
-//                       </tr>
-
-//                       {/* Total rows - Auto-calculated */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Variable Costs (Total USD thousands)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const units = getSalesVolumeUnits(y);
-//                           return renderCalculated((getVariableCostPerUnit(y) * units) / 1000);
-//                         })}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Fixed Costs (Total USD thousands)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getFixedCostTotal(y)))}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Total Costs (Total USD thousands)</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getCOGS(y)))}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-//               </div>
-//             )}
-
-//             {/* STEP 5: INCOME STATEMENT - UPDATED */}
-//             {step === 5 && (
-//               <div className="space-y-6">
-//                 <h2 className="text-2xl font-serif flex items-center gap-2"><FileSpreadsheet size={24} className="text-[#4D5324]" />Income Statement</h2>
-
-//                 <div className="overflow-x-auto">
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       {/* Revenue - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Revenue</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getRevenue(y)))}
-//                       </tr>
-
-//                       {/* COGS - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>COGS</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getCOGS(y)))}
-//                       </tr>
-
-//                       {/* Gross Profit - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Gross Profit</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getRevenue(y) - getCOGS(y)))}
-//                       </tr>
-
-//                       {/* SG&A - Input */}
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">SG&A</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'sgna', y))}
-//                       </tr>
-
-//                       {/* Other - Input */}
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Other</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'other', y))}
-//                       </tr>
-
-//                       {/* EBITDA - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>EBITDA</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const grossProfit = getRevenue(y) - getCOGS(y);
-//                           const sgna = getNum(formData.corporateFinancialData.incomeStatement.sgna[y]);
-//                           const other = getNum(formData.corporateFinancialData.incomeStatement.other[y]);
-//                           return renderCalculated(grossProfit - sgna - other);
-//                         })}
-//                       </tr>
-
-//                       {/* Depreciation - Input */}
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Depreciation</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'depreciation', y))}
-//                       </tr>
-
-//                       {/* EBIT - Auto (NEW) */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>EBIT</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const grossProfit = getRevenue(y) - getCOGS(y);
-//                           const sgna = getNum(formData.corporateFinancialData.incomeStatement.sgna[y]);
-//                           const other = getNum(formData.corporateFinancialData.incomeStatement.other[y]);
-//                           const depreciation = getNum(formData.corporateFinancialData.incomeStatement.depreciation[y]);
-//                           return renderCalculated(grossProfit - sgna - other - depreciation);
-//                         })}
-//                       </tr>
-
-//                       {/* Interest - Input */}
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Interest</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'interest', y))}
-//                       </tr>
-
-//                       {/* EBT - Auto (NEW) */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>EBT</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const grossProfit = getRevenue(y) - getCOGS(y);
-//                           const sgna = getNum(formData.corporateFinancialData.incomeStatement.sgna[y]);
-//                           const other = getNum(formData.corporateFinancialData.incomeStatement.other[y]);
-//                           const depreciation = getNum(formData.corporateFinancialData.incomeStatement.depreciation[y]);
-//                           const interest = getNum(formData.corporateFinancialData.incomeStatement.interest[y]);
-//                           return renderCalculated(grossProfit - sgna - other - depreciation - interest);
-//                         })}
-//                       </tr>
-
-//                       {/* Current Tax - Input */}
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Current Tax</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'currentTax', y))}
-//                       </tr>
-
-//                       {/* Deferred Tax - Input */}
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Deferred Tax</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('incomeStatement', 'deferredTax', y))}
-//                       </tr>
-
-//                       {/* Total Tax - Auto (NEW) */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Total Tax</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const currentTax = getNum(formData.corporateFinancialData.incomeStatement.currentTax[y]);
-//                           const deferredTax = getNum(formData.corporateFinancialData.incomeStatement.deferredTax[y]);
-//                           return renderCalculated(currentTax + deferredTax);
-//                         })}
-//                       </tr>
-
-//                       {/* Net Income - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Net Income</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const grossProfit = getRevenue(y) - getCOGS(y);
-//                           const sgna = getNum(formData.corporateFinancialData.incomeStatement.sgna[y]);
-//                           const other = getNum(formData.corporateFinancialData.incomeStatement.other[y]);
-//                           const depreciation = getNum(formData.corporateFinancialData.incomeStatement.depreciation[y]);
-//                           const interest = getNum(formData.corporateFinancialData.incomeStatement.interest[y]);
-//                           const currentTax = getNum(formData.corporateFinancialData.incomeStatement.currentTax[y]);
-//                           const deferredTax = getNum(formData.corporateFinancialData.incomeStatement.deferredTax[y]);
-//                           const ebt = grossProfit - sgna - other - depreciation - interest;
-//                           return renderCalculated(ebt - currentTax - deferredTax);
-//                         })}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-//               </div>
-//             )}
-
-//             {/* STEP 6: WORKING CAPITAL */}
-//             {step === 6 && (
-//               <div className="space-y-6">
-//                 <h2 className="text-2xl font-serif flex items-center gap-2"><Wallet size={24} className="text-[#4D5324]" />Working Capital Schedule</h2>
-
-//                 <div className="overflow-x-auto">
-//                   <table className="w-full min-w-[900px]">
-//                     <thead>
-//                       <tr className="bg-[#F6F6F2]">
-//                         <th className="px-2 py-2 text-left text-[10px] uppercase">Item</th>
-//                         {ALL_YEARS.map(y => <th key={y} className="px-2 py-2 text-[10px]">{y}</th>)}
-//                       </tr>
-//                     </thead>
-//                     <tbody>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Days in Period</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('workingCapital', 'daysInPeriod', y, '365'))}
-//                       </tr>
-
-//                       {/* Auto-calculated Revenue and COGS from Income Statement */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Revenue</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getRevenue(y)))}
-//                       </tr>
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>COGS</AutoLabel></td>
-//                         {ALL_YEARS.map(y => renderCalculated(getCOGS(y)))}
-//                       </tr>
-
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">AR Days</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('workingCapital', 'arDays', y))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">Inventory Days</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('workingCapital', 'inventoryDays', y))}
-//                       </tr>
-//                       <tr className="border-t">
-//                         <td className="px-2 py-2 text-xs font-semibold">AP Days</td>
-//                         {ALL_YEARS.map(y => renderSimpleInput('workingCapital', 'apDays', y))}
-//                       </tr>
-
-//                       {/* AR Total - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>AR Total</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const arDays = getNum(formData.corporateFinancialData.workingCapital.arDays[y]);
-//                           const days = getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365;
-//                           return renderCalculated((arDays * getRevenue(y)) / days);
-//                         })}
-//                       </tr>
-
-//                       {/* Inventory Total - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Inventory Total</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const inventoryDays = getNum(formData.corporateFinancialData.workingCapital.inventoryDays[y]);
-//                           const days = getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365;
-//                           return renderCalculated((inventoryDays * getCOGS(y)) / days);
-//                         })}
-//                       </tr>
-
-//                       {/* AP Total - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>AP Total</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const apDays = getNum(formData.corporateFinancialData.workingCapital.apDays[y]);
-//                           const days = getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365;
-//                           return renderCalculated((apDays * getCOGS(y)) / days);
-//                         })}
-//                       </tr>
-
-//                       {/* Current Assets - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Current Assets</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const ar = (getNum(formData.corporateFinancialData.workingCapital.arDays[y]) * getRevenue(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                           const inventory = (getNum(formData.corporateFinancialData.workingCapital.inventoryDays[y]) * getCOGS(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                           return renderCalculated(ar + inventory);
-//                         })}
-//                       </tr>
-
-//                       {/* Current Liabilities - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Current Liabilities</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const ap = (getNum(formData.corporateFinancialData.workingCapital.apDays[y]) * getCOGS(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                           return renderCalculated(ap);
-//                         })}
-//                       </tr>
-
-//                       {/* Net Working Capital - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Net Working Capital</AutoLabel></td>
-//                         {ALL_YEARS.map(y => {
-//                           const ar = (getNum(formData.corporateFinancialData.workingCapital.arDays[y]) * getRevenue(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                           const inventory = (getNum(formData.corporateFinancialData.workingCapital.inventoryDays[y]) * getCOGS(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                           const ap = (getNum(formData.corporateFinancialData.workingCapital.apDays[y]) * getCOGS(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                           return renderCalculated(ar + inventory - ap);
-//                         })}
-//                       </tr>
-
-//                       {/* Cash from Working Capital Items - Auto */}
-//                       <tr className="border-t bg-[#F5F5F5]">
-//                         <td className="px-2 py-2 text-xs font-semibold"><AutoLabel>Cash from WC Items</AutoLabel></td>
-//                         {ALL_YEARS.map((y, index) => {
-//                           if (index === 0) return renderCalculated(0);
-//                           const prevYear = ALL_YEARS[index - 1];
-//                           const currentNWC = (() => {
-//                             const ar = (getNum(formData.corporateFinancialData.workingCapital.arDays[y]) * getRevenue(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                             const inventory = (getNum(formData.corporateFinancialData.workingCapital.inventoryDays[y]) * getCOGS(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                             const ap = (getNum(formData.corporateFinancialData.workingCapital.apDays[y]) * getCOGS(y)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[y]) || 365);
-//                             return ar + inventory - ap;
-//                           })();
-//                           const prevNWC = (() => {
-//                             const ar = (getNum(formData.corporateFinancialData.workingCapital.arDays[prevYear]) * getRevenue(prevYear)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[prevYear]) || 365);
-//                             const inventory = (getNum(formData.corporateFinancialData.workingCapital.inventoryDays[prevYear]) * getCOGS(prevYear)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[prevYear]) || 365);
-//                             const ap = (getNum(formData.corporateFinancialData.workingCapital.apDays[prevYear]) * getCOGS(prevYear)) / (getNum(formData.corporateFinancialData.workingCapital.daysInPeriod[prevYear]) || 365);
-//                             return ar + inventory - ap;
-//                           })();
-//                           return renderCalculated(prevNWC - currentNWC);
-//                         })}
-//                       </tr>
-//                     </tbody>
-//                   </table>
-//                 </div>
-//               </div>
-//             )}
-
-//             {/* Navigation */}
-//             <div className="flex justify-between gap-4 pt-6 border-t mt-8">
-//               {step > 1 ? (
-//                 <button type="button" onClick={handleBack} className="px-6 py-3 bg-[#F6F6F2] rounded-xl flex items-center gap-2 font-bold">
-//                   <ArrowLeft size={16} /> Back
-//                 </button>
-//               ) : <div />}
-
-//               {step < 6 ? (
-//                 <button type="button" onClick={handleNext} className="px-6 py-3 bg-[#4D5324] text-white rounded-xl flex items-center gap-2 font-bold">
-//                   Next <ArrowRight size={16} />
-//                 </button>
-//               ) : (
-//                 <button type="button" onClick={handleSubmit} disabled={loading} className="px-6 py-3 bg-[#4D5324] text-white rounded-xl flex items-center gap-2 font-bold disabled:opacity-50">
-//                   {loading ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-//                   {mode === 'edit' ? 'Update Profile' : 'Submit'}
-//                 </button>
-//               )}
-//             </div>
-//           </div>
-//         </div>
-//       </div>
-//       <Footer />
-//     </>
-//   );
-// };
-
-// export default CorporateProfileForm;
-
-
-
-
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -1167,6 +9,9 @@ import {
   Building2, ArrowLeft, ArrowRight, Save, Loader2, ChevronRight,
   TrendingUp, DollarSign, Calculator, Wallet, FileSpreadsheet
 } from 'lucide-react';
+
+
+
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
@@ -1236,7 +81,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     );
   };
 
-  // IMPORTANT:
+
   // Previous year is always taken from the COMPLETE model-year
   // universe, NOT from the currently visible six years.
   const getPreviousYear = (year) => {
@@ -1561,76 +406,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   // CALCULATION HELPERS
   // ============================================================
 
-  const getRevenue = (year) => {
-    const days =
-      getNum(
-        formData.corporateFinancialData.revenue.daysInPeriod[year]
-      ) || 365;
 
-    const perDay = getNum(
-      formData.corporateFinancialData.revenue.salesVolumePerDay[year]
-    );
-
-    const price = getNum(
-      formData.corporateFinancialData.revenue.unitPrice[year]
-    );
-
-    return (perDay * days * price) / 1000;
-  };
-
-  const getCOGS = (year) => {
-    const varTotal = [
-      'materials',
-      'packaging',
-      'transportation'
-    ].reduce(
-      (sum, item) =>
-        sum +
-        getNum(
-          formData.corporateFinancialData.costs.variable[item][year]
-        ),
-      0
-    );
-
-    const fixTotal = [
-      'labor',
-      'utilities',
-      'insurance'
-    ].reduce(
-      (sum, item) =>
-        sum +
-        getNum(
-          formData.corporateFinancialData.costs.fixed[item][year]
-        ),
-      0
-    );
-
-    const days =
-      getNum(
-        formData.corporateFinancialData.revenue.daysInPeriod[year]
-      ) || 365;
-
-    const perDay = getNum(
-      formData.corporateFinancialData.revenue.salesVolumePerDay[year]
-    );
-
-    const units = perDay * days;
-
-    return (varTotal * units) / 1000 + fixTotal;
-  };
-
-  const getSalesVolumeUnits = (year) => {
-    const days =
-      getNum(
-        formData.corporateFinancialData.revenue.daysInPeriod[year]
-      ) || 365;
-
-    const perDay = getNum(
-      formData.corporateFinancialData.revenue.salesVolumePerDay[year]
-    );
-
-    return perDay * days;
-  };
 
   const getVariableCostPerUnit = (year) => {
     return [
@@ -1661,6 +437,477 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       0
     );
   };
+
+
+  // Calculation Helpers 2   this is new code which i written 
+
+  // ============================================================
+  // STEP 3 CALCULATION HELPERS
+  // ============================================================
+
+  const getSelectedCase = () => {
+    const switchValue =
+      formData.corporateFinancialData?.drivers?.driverSwitch;
+
+    if (switchValue === "1") return "best";
+    if (switchValue === "3") return "worst";
+
+    return "base";
+  };
+
+
+  // ============================================================
+  // SALES VOLUME DRIVER
+  // ============================================================
+
+  const getSelectedSalesVolumeGrowth = (year) => {
+    const selectedCase = getSelectedCase();
+
+    return getNum(
+      formData.corporateFinancialData?.drivers
+        ?.salesVolumeGrowth?.[selectedCase]?.[year]
+    );
+  };
+
+
+  // ============================================================
+  // PRICING DRIVER
+  // ============================================================
+
+  const getSelectedPricingIncrease = (year) => {
+    const selectedCase = getSelectedCase();
+
+    return getNum(
+      formData.corporateFinancialData?.drivers
+        ?.pricingIncreases?.[selectedCase]?.[year]
+    );
+  };
+
+
+  // ============================================================
+  // SALES VOLUME GROWTH
+  //
+  // 2021A = blank
+  // 2022A = calculated from actual volumes
+  // 2023A onward = selected Step 2 driver
+  // ============================================================
+
+  const getSalesVolumeGrowth = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return null;
+
+    // 2021A has no previous year
+    if (yearIndex === 0) {
+      return null;
+    }
+
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    // 2022A = actual historical growth
+    if (yearIndex === 1) {
+      const previousVolume =
+        getNum(
+          formData.corporateFinancialData.revenue
+            ?.salesVolumePerDay?.[previousYear]
+        );
+
+      const currentVolume =
+        getNum(
+          formData.corporateFinancialData.revenue
+            ?.salesVolumePerDay?.[year]
+        );
+
+      if (previousVolume === 0) {
+        return null;
+      }
+
+      return (
+        (currentVolume / previousVolume - 1) * 100
+      );
+    }
+
+    // 2023A onward = selected driver
+    return getSelectedSalesVolumeGrowth(year);
+  };
+
+
+  // ============================================================
+  // SALES VOLUME PER DAY
+  //
+  // 2021A = manual
+  // 2022A = manual
+  // 2023A onward = previous year × (1 + growth)
+  // ============================================================
+
+  const getSalesVolumePerDay = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) {
+      return 0;
+    }
+
+    // 2021A and 2022A are historical inputs
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData.revenue
+          ?.salesVolumePerDay?.[year]
+      );
+    }
+
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    const previousVolume =
+      getSalesVolumePerDay(previousYear);
+
+    const growth =
+      getSelectedSalesVolumeGrowth(year);
+
+    return (
+      previousVolume *
+      (1 + growth / 100)
+    );
+  };
+
+
+  // ============================================================
+  // SALES VOLUME IN UNITS
+  //
+  // Sales Volume/Day × Days in Period
+  // ============================================================
+
+  const getSalesVolumeUnits = (year) => {
+    const days =
+      getNum(
+        formData.corporateFinancialData.revenue
+          ?.daysInPeriod?.[year]
+      ) || 365;
+
+    return (
+      getSalesVolumePerDay(year) *
+      days
+    );
+  };
+
+
+  // ============================================================
+  // PRICING INCREASE
+  //
+  // 2021A = blank
+  // 2022A = actual price growth
+  // 2023A = actual price growth
+  // 2024F onward = selected Step 2 driver
+  // ============================================================
+
+  const getPricingIncrease = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) {
+      return null;
+    }
+
+    // 2021A has no previous year
+    if (yearIndex === 0) {
+      return null;
+    }
+
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    // Historical years:
+    // Calculate pricing increase from actual Unit Prices
+    if (yearIndex <= 2) {
+      const previousPrice =
+        getNum(
+          formData.corporateFinancialData.revenue
+            ?.unitPrice?.[previousYear]
+        );
+
+      const currentPrice =
+        getNum(
+          formData.corporateFinancialData.revenue
+            ?.unitPrice?.[year]
+        );
+
+      if (
+        previousPrice === 0 ||
+        currentPrice === 0
+      ) {
+        return null;
+      }
+
+      return (
+        (currentPrice / previousPrice - 1) *
+        100
+      );
+    }
+
+    // Forecast years:
+    // Use selected Best / Base / Worst driver
+    return getSelectedPricingIncrease(year);
+  };
+
+
+  // ============================================================
+  // UNIT PRICE
+  //
+  // 2021A - 2023A = historical inputs
+  // 2024F onward = previous year price × (1 + pricing increase)
+  // ============================================================
+
+  const getUnitPrice = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) {
+      return 0;
+    }
+
+    // Historical Unit Prices
+    // 2021A, 2022A, 2023A
+    if (yearIndex <= 2) {
+      return getNum(
+        formData.corporateFinancialData.revenue
+          ?.unitPrice?.[year]
+      );
+    }
+
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    const previousPrice =
+      getUnitPrice(previousYear);
+
+    const pricingIncrease =
+      getSelectedPricingIncrease(year);
+
+    return (
+      previousPrice *
+      (1 + pricingIncrease / 100)
+    );
+  };
+
+  // Sales Volume × Unit Price
+  // Result shown in USD thousands
+  // ============================================================
+
+  const getRevenue = (year) => {
+    const units =
+      getSalesVolumeUnits(year);
+
+    const price =
+      getUnitPrice(year);
+
+    return (
+      (units * price) / 1000
+    );
+  };
+
+
+  // ============================================================
+  // COGS
+  // ============================================================
+
+  const getCOGS = (year) => {
+    const varTotal = [
+      "materials",
+      "packaging",
+      "transportation"
+    ].reduce(
+      (sum, item) =>
+        sum +
+        getNum(
+          formData.corporateFinancialData.costs
+            ?.variable?.[item]?.[year]
+        ),
+      0
+    );
+
+    const fixTotal = [
+      "labor",
+      "utilities",
+      "insurance"
+    ].reduce(
+      (sum, item) =>
+        sum +
+        getNum(
+          formData.corporateFinancialData.costs
+            ?.fixed?.[item]?.[year]
+        ),
+      0
+    );
+
+    const units =
+      getSalesVolumeUnits(year);
+
+    return (
+      (varTotal * units) / 1000 +
+      fixTotal
+    );
+  };
+
+
+  // ============================================================
+  // GLOBAL REVENUE INPUT
+  // ============================================================
+
+  const handleGlobalRevenueInputChange = (
+    field,
+    value
+  ) => {
+    if (value !== "" && !/^\d*\.?\d*$/.test(value)) {
+      return;
+    }
+
+    if (
+      value !== "" &&
+      (value.match(/\./g) || []).length > 1
+    ) {
+      return;
+    }
+
+    setFormData((prev) => {
+      const updated = {
+        ...prev,
+        corporateFinancialData: {
+          ...prev.corporateFinancialData,
+
+          revenue: {
+            ...prev.corporateFinancialData.revenue
+          },
+
+          drivers: {
+            ...prev.corporateFinancialData.drivers,
+
+            otherInputs: {
+              ...prev.corporateFinancialData.drivers
+                .otherInputs
+            }
+          }
+        }
+      };
+
+      // ========================================================
+      // DAYS IN PERIOD
+      // ========================================================
+
+      if (field === "daysInPeriod") {
+        updated.corporateFinancialData.revenue.daysInPeriod =
+          Object.fromEntries(
+            ALL_MODEL_YEARS.map((year) => [
+              year,
+              value
+            ])
+          );
+
+        updated.corporateFinancialData.workingCapital.daysInPeriod =
+          Object.fromEntries(
+            ALL_MODEL_YEARS.map((year) => [
+              year,
+              value
+            ])
+          );
+      }
+
+      // ========================================================
+      // PLANT CAPACITY
+      // ========================================================
+
+      if (field === "plantCapacity") {
+        updated.corporateFinancialData.revenue.plantCapacity =
+          Object.fromEntries(
+            ALL_MODEL_YEARS.map((year) => [
+              year,
+              value
+            ])
+          );
+
+        updated.corporateFinancialData.drivers.otherInputs.plantCapacity =
+          value;
+      }
+
+      return updated;
+    });
+  };
+
+
+  // ============================================================
+  // REVENUE NUMERIC INPUT
+  // ============================================================
+
+  const renderRevenueNumericInput = (
+    section,
+    field,
+    year,
+    maxValue = null
+  ) => {
+    const currentValue =
+      formData.corporateFinancialData
+        ?.revenue?.[field]?.[year] ?? "";
+
+    const handleNumericChange = (e) => {
+      const value = e.target.value;
+
+      if (value === "") {
+        handleSingleValueChange(
+          "revenue",
+          field,
+          year,
+          ""
+        );
+        return;
+      }
+
+      if (!/^\d*\.?\d*$/.test(value)) {
+        return;
+      }
+
+      if (
+        (value.match(/\./g) || []).length > 1
+      ) {
+        return;
+      }
+
+      if (maxValue !== null) {
+        const numericValue = Number(value);
+
+        if (
+          !Number.isNaN(numericValue) &&
+          numericValue > maxValue
+        ) {
+          return;
+        }
+      }
+
+      handleSingleValueChange(
+        "revenue",
+        field,
+        year,
+        value
+      );
+    };
+
+    return (
+      <td
+        key={`revenue-${field}-${year}`}
+        className="px-2 py-2"
+      >
+        <input
+          type="text"
+          inputMode="decimal"
+          value={currentValue}
+          onChange={handleNumericChange}
+          className="w-full px-2 py-1 border rounded text-sm text-center"
+          placeholder="0"
+        />
+      </td>
+    );
+  };
+
 
   // ============================================================
   // RENDER HELPERS
@@ -1700,20 +947,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   );
 
 
-  // =========================================================
-  // PERCENTAGE INPUT VALIDATION
-  // Allows:
-  // 0
-  // 10
-  // 4.7
-  // 10%
-  // 4.7%
-  // 100%
-  //
-  // Internally stores the value WITHOUT % so calculations
-  // continue to work correctly.
-  // Range: 0% to 100%
-  // =========================================================
 
   const handlePercentageChange = (
     section,
@@ -1873,11 +1106,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     );
   };
 
-
-  // =========================================================
-  // SINGLE PERCENTAGE INPUT
-  // Used for WACC / Other Inputs
-  // =========================================================
 
   const renderSinglePercentageInput = (
     section,
@@ -2066,9 +1294,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     }
   };
 
-  // ============================================================
-  // LOADING
-  // ============================================================
 
   if (fetching) {
     return (
@@ -2139,8 +1364,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       ))}
     </tr>
   );
-
-
 
   return (
     <>
@@ -2627,45 +1850,8 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                 </div>
 
 
-                {/* =========================================================
-        INFLATION RATE
-        0% - 100%
-    ========================================================= */}
+                {/* ====== INFLATION RATE 0% - 100%=============== */}
 
-                {/* <div className="overflow-x-auto">
-
-                  <h3 className="font-bold text-sm mb-2">
-                    Inflation Rate (%)
-                  </h3>
-
-                  <table className="w-full min-w-[950px]">
-
-                    <thead>
-                      {renderYearHeaders("Item")}
-                    </thead>
-
-                    <tbody>
-
-                      <tr className="border-t">
-
-                        <td className="px-2 py-2 text-xs font-semibold">
-                          Inflation Rate
-                        </td>
-
-                        {VISIBLE_YEARS.map((y) =>
-                          renderPercentageInput(
-                            "drivers",
-                            "inflationRate",
-                            null,
-                            y
-                          )
-                        )}
-
-                      </tr>
-
-                    </tbody>
-                  </table>
-                </div> */}
 
                 <div className="overflow-x-auto">
                   <h3 className="font-bold text-sm mb-2">Inflation Rate (%)</h3>
@@ -2744,10 +1930,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                 </div>
 
 
-                {/* =========================================================
-        WORKING CAPITAL
-        NOT PERCENTAGE
-    ========================================================= */}
+                {/* ======== WORKING CAPITAL NOT PERCENTAGE ======= */}
 
                 <div className="overflow-x-auto">
 
@@ -3098,37 +2281,16 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   </div>
                 </div>
 
-
-                {/* =========================================================
-        BOTTOM NAVIGATION
-    ========================================================= */}
-
-                <div className="flex justify-between items-center pt-6 border-t">
-
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="px-6 py-3 border rounded-xl font-semibold hover:bg-gray-50"
-                  >
-                    Back
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setStep(3)}
-                    className="px-6 py-3 bg-[#4D5324] text-white rounded-xl font-semibold hover:opacity-90"
-                  >
-                    Next
-                  </button>
-
-                </div>
-
               </div>
             )}
 
             {/* ====================================================
                 STEP 3: REVENUE SCHEDULE
             ==================================================== */}
+
+            {/* ====================================================
+    STEP 3: REVENUE SCHEDULE
+==================================================== */}
 
             {step === 3 && (
               <div className="space-y-6">
@@ -3141,64 +2303,272 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   Revenue Schedule
                 </h2>
 
-                {/* OPERATIONS */}
+
+                {/* ======================================================
+        GLOBAL REVENUE INPUTS
+    ====================================================== */}
+
+                <div className="border rounded-xl p-4 bg-[#F8F8F4]">
+
+                  <h3 className="font-bold text-sm mb-3 text-[#4D5324]">
+                    Revenue Inputs
+                  </h3>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
+
+                    {/* DAYS IN PERIOD */}
+
+                    <div>
+                      <label className="block text-sm font-semibold mb-1">
+                        Days in Period
+                      </label>
+
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={
+                          formData.corporateFinancialData
+                            .revenue?.daysInPeriod?.[
+                          ALL_MODEL_YEARS[0]
+                          ] ?? ""
+                        }
+                        onChange={(e) =>
+                          handleGlobalRevenueInputChange(
+                            "daysInPeriod",
+                            e.target.value
+                          )
+                        }
+                        className="w-full px-3 py-2 border rounded text-sm"
+                        placeholder="365"
+                      />
+                    </div>
+
+
+                    {/* PLANT CAPACITY */}
+
+                    <div>
+                      <label className="block text-sm font-semibold mb-1">
+                        Plant Capacity (Units/Day)
+                      </label>
+
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={
+                          formData.corporateFinancialData
+                            .drivers?.otherInputs
+                            ?.plantCapacity ?? ""
+                        }
+                        onChange={(e) =>
+                          handleGlobalRevenueInputChange(
+                            "plantCapacity",
+                            e.target.value
+                          )
+                        }
+                        className="w-full px-3 py-2 border rounded text-sm"
+                        placeholder="1600"
+                      />
+                    </div>
+
+                  </div>
+                </div>
+
+
+                {/* ======================================================
+        OPERATIONS
+    ====================================================== */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
                     OPERATIONS
                   </h3>
 
                   <table className="w-full min-w-[900px]">
+
                     <thead>
-                      {renderYearHeaders('Item')}
+                      {renderYearHeaders("Item")}
                     </thead>
 
                     <tbody>
 
+                      {/* DAYS IN PERIOD */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Days in Period
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'revenue',
-                            'daysInPeriod',
-                            y,
-                            '365'
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => (
+                          <td
+                            key={y}
+                            className="px-2 py-2"
+                          >
+                            <input
+                              type="text"
+                              value={
+                                formData.corporateFinancialData
+                                  .revenue?.daysInPeriod?.[y] ?? ""
+                              }
+                              readOnly
+                              className="w-full px-2 py-1.5 border rounded text-sm text-center bg-gray-50"
+                            />
+                          </td>
+                        ))}
+
                       </tr>
 
+
+                      {/* SALES VOLUME GROWTH */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Sales Volume Growth (%)
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'revenue',
-                            'salesVolumeGrowth',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const growth =
+                            getSalesVolumeGrowth(y);
+
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2"
+                            >
+                              <div className="text-center text-sm">
+
+                                {growth === null ||
+                                  growth === undefined
+                                  ? ""
+                                  : `${Number(growth).toFixed(1)}%`}
+
+                              </div>
+                            </td>
+                          );
+                        })}
+
                       </tr>
 
+
+                      {/* SALES VOLUME PER DAY */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Sales Volume (Units/Day)
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'revenue',
-                            'salesVolumePerDay',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // Historical 2021A / 2022A
+                          if (yearIndex <= 1) {
+
+                            return (
+                              <td
+                                key={y}
+                                className="px-2 py-2"
+                              >
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={
+                                    formData.corporateFinancialData
+                                      .revenue
+                                      ?.salesVolumePerDay?.[y] ?? ""
+                                  }
+                                  onChange={(e) => {
+
+                                    const value =
+                                      e.target.value;
+
+                                    if (
+                                      value !== "" &&
+                                      !/^\d*\.?\d*$/.test(value)
+                                    ) {
+                                      return;
+                                    }
+
+                                    handleSingleValueChange(
+                                      "revenue",
+                                      null,
+                                      "salesVolumePerDay",
+                                      {
+                                        ...formData.corporateFinancialData
+                                          .revenue
+                                          .salesVolumePerDay,
+                                        [y]: value
+                                      }
+                                    );
+
+                                  }}
+                                  className="w-full px-2 py-1.5 border rounded text-sm text-center text-[#2563EB]"
+                                  placeholder="0"
+                                />
+                              </td>
+                            );
+                          }
+
+                          // 2023A onward calculated
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2 text-center text-sm"
+                            >
+                              {getSalesVolumePerDay(y) !== 0
+                                ? Number(
+                                  getSalesVolumePerDay(y)
+                                ).toLocaleString(
+                                  undefined,
+                                  {
+                                    maximumFractionDigits: 0
+                                  }
+                                )
+                                : ""}
+                            </td>
+                          );
+                        })}
+
                       </tr>
 
+
+                      {/* PLANT CAPACITY */}
+
+                      <tr className="border-t">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+                          Plant Capacity (Units/Day)
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => (
+                          <td
+                            key={y}
+                            className="px-2 py-2"
+                          >
+                            <input
+                              type="text"
+                              value={
+                                formData.corporateFinancialData
+                                  .revenue?.plantCapacity?.[y] ?? ""
+                              }
+                              readOnly
+                              className="w-full px-2 py-1.5 border rounded text-sm text-center bg-gray-50"
+                            />
+                          </td>
+                        ))}
+
+                      </tr>
+
+
+                      {/* OPERATIONAL EFFICIENCY */}
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
                             Operational Efficiency
@@ -3206,76 +2576,125 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
-                          const sales = getNum(
-                            formData.corporateFinancialData.revenue
-                              .salesVolumePerDay[y]
-                          );
 
-                          const capacity = getNum(
-                            formData.corporateFinancialData.drivers
-                              .otherInputs.plantCapacity
-                          );
+                          const sales =
+                            getSalesVolumePerDay(y);
 
-                          const eff =
+                          const capacity =
+                            getNum(
+                              formData.corporateFinancialData
+                                .drivers?.otherInputs
+                                ?.plantCapacity
+                            );
+
+                          const efficiency =
                             capacity > 0
                               ? (sales / capacity) * 100
                               : 0;
 
                           return renderCalculated(
-                            eff,
+                            efficiency,
                             true
                           );
                         })}
+
                       </tr>
 
                     </tbody>
                   </table>
                 </div>
 
-                {/* VOLUME */}
+
+                {/* ======================================================
+        VOLUME
+    ====================================================== */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
                     VOLUME
                   </h3>
 
                   <table className="w-full min-w-[900px]">
+
                     <thead>
-                      {renderYearHeaders('Item')}
+                      {renderYearHeaders("Item")}
                     </thead>
 
                     <tbody>
 
+                      {/* DAYS */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Days in Period
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'revenue',
-                            'daysInPeriod',
-                            y,
-                            '365'
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => (
+                          <td
+                            key={y}
+                            className="px-2 py-2 text-center text-sm"
+                          >
+                            {formData.corporateFinancialData
+                              .revenue?.daysInPeriod?.[y] ?? ""}
+                          </td>
+                        ))}
+
                       </tr>
 
+
+                      {/* SALES VOLUME PER DAY */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Sales Volume (Units/Day)
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'revenue',
-                            'salesVolumePerDay',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          if (yearIndex <= 1) {
+
+                            return (
+                              <td
+                                key={y}
+                                className="px-2 py-2 text-center text-sm text-[#2563EB]"
+                              >
+                                {formData.corporateFinancialData
+                                  .revenue
+                                  ?.salesVolumePerDay?.[y] ?? ""}
+                              </td>
+                            );
+                          }
+
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2 text-center text-sm"
+                            >
+                              {Number(
+                                getSalesVolumePerDay(y)
+                              ).toLocaleString(
+                                undefined,
+                                {
+                                  maximumFractionDigits: 0
+                                }
+                              )}
+                            </td>
+                          );
+                        })}
+
                       </tr>
 
+
+                      {/* SALES VOLUME */}
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
                             Sales Volume (Units)
@@ -3287,77 +2706,176 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             getSalesVolumeUnits(y)
                           )
                         )}
+
                       </tr>
 
                     </tbody>
                   </table>
                 </div>
 
-                {/* PRICING */}
+
+                {/* ======================================================
+        PRICING
+    ====================================================== */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
                     PRICING
                   </h3>
 
                   <table className="w-full min-w-[900px]">
+
                     <thead>
-                      {renderYearHeaders('Item')}
+                      {renderYearHeaders("Item")}
                     </thead>
 
                     <tbody>
 
+                      {/* PRICING INCREASES */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Pricing Increases (%)
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'revenue',
-                            'pricingIncreases',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const increase =
+                            getPricingIncrease(y);
+
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2 text-center text-sm"
+                            >
+                              {increase === null ||
+                                increase === undefined
+                                ? ""
+                                : `${Number(
+                                  increase
+                                ).toFixed(1)}%`}
+                            </td>
+                          );
+                        })}
+
                       </tr>
 
+
+                      {/* UNIT PRICE */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
-                          Unit Price (USD/Unit)
+                          Unit Price
+                          <span className="block text-[10px] italic font-normal text-gray-500">
+                            (USD/Unit)
+                          </span>
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'revenue',
-                            'unitPrice',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // Historical prices are inputs
+                          if (yearIndex <= 2) {
+
+                            return (
+                              <td
+                                key={y}
+                                className="px-2 py-2"
+                              >
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={
+                                    formData.corporateFinancialData
+                                      .revenue
+                                      ?.unitPrice?.[y] ?? ""
+                                  }
+                                  onChange={(e) => {
+
+                                    const value =
+                                      e.target.value;
+
+                                    if (
+                                      value !== "" &&
+                                      !/^\d*\.?\d*$/.test(value)
+                                    ) {
+                                      return;
+                                    }
+
+                                    handleSingleValueChange(
+                                      "revenue",
+                                      null,
+                                      "unitPrice",
+                                      {
+                                        ...formData
+                                          .corporateFinancialData
+                                          .revenue
+                                          .unitPrice,
+                                        [y]: value
+                                      }
+                                    );
+                                  }}
+                                  className="w-full px-2 py-1.5 border-0 text-sm text-center text-[#2563EB] bg-transparent focus:ring-1 focus:ring-[#4D5324]"
+                                  placeholder="0.00"
+                                />
+                              </td>
+                            );
+                          }
+
+                          // Forecast price is calculated
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2 text-center text-sm"
+                            >
+                              {getUnitPrice(y) !== 0
+                                ? Number(
+                                  getUnitPrice(y)
+                                ).toFixed(2)
+                                : ""}
+                            </td>
+                          );
+                        })}
+
                       </tr>
 
                     </tbody>
                   </table>
                 </div>
 
-                {/* REVENUE */}
+
+                {/* ======================================================
+        REVENUE
+    ====================================================== */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
                     REVENUE
                   </h3>
 
                   <table className="w-full min-w-[900px]">
+
                     <thead>
-                      {renderYearHeaders('Item')}
+                      {renderYearHeaders("Item")}
                     </thead>
 
                     <tbody>
 
-                      <tr className="border-t bg-[#F5F5F5]">
+                      {/* SALES VOLUME */}
+
+                      <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
-                          <AutoLabel>
-                            Sales Volume (Units)
-                          </AutoLabel>
+                          Sales Volume
+                          <span className="block text-[10px] italic font-normal text-gray-500">
+                            (Units)
+                          </span>
                         </td>
 
                         {VISIBLE_YEARS.map((y) =>
@@ -3365,27 +2883,70 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             getSalesVolumeUnits(y)
                           )
                         )}
+
                       </tr>
+
+
+                      {/* SALES PRICE */}
 
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
-                          Sales Price (USD/Unit)
+                          Sales Price
+                          <span className="block text-[10px] italic font-normal text-gray-500">
+                            (USD/Unit)
+                          </span>
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'revenue',
-                            'unitPrice',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // Historical
+                          if (yearIndex <= 2) {
+
+                            return (
+                              <td
+                                key={y}
+                                className="px-2 py-2 text-center text-sm text-[#2563EB]"
+                              >
+                                {getUnitPrice(y) !== 0
+                                  ? Number(
+                                    getUnitPrice(y)
+                                  ).toFixed(2)
+                                  : ""}
+                              </td>
+                            );
+                          }
+
+                          // Forecast
+                          return (
+                            <td
+                              key={y}
+                              className="px-2 py-2 text-center text-sm"
+                            >
+                              {getUnitPrice(y) !== 0
+                                ? Number(
+                                  getUnitPrice(y)
+                                ).toFixed(2)
+                                : ""}
+                            </td>
+                          );
+                        })}
+
                       </tr>
 
-                      <tr className="border-t bg-[#F5F5F5]">
+
+                      {/* REVENUE */}
+
+                      <tr className="border-t-2 border-black">
+
                         <td className="px-2 py-2 text-xs font-semibold">
-                          <AutoLabel>
-                            Revenue (USD thousands)
-                          </AutoLabel>
+                          Revenue
+                          <span className="block text-[10px] italic font-normal text-gray-500">
+                            (USD thousands)
+                          </span>
                         </td>
 
                         {VISIBLE_YEARS.map((y) =>
@@ -3393,27 +2954,34 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             getRevenue(y)
                           )
                         )}
+
                       </tr>
 
                     </tbody>
                   </table>
                 </div>
 
-                {/* CAPACITY CHECK */}
+
+                {/* ======================================================
+        CAPACITY CHECK
+    ====================================================== */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
                     CAPACITY CHECK
                   </h3>
 
                   <table className="w-full min-w-[900px]">
+
                     <thead>
-                      {renderYearHeaders('Item')}
+                      {renderYearHeaders("Item")}
                     </thead>
 
                     <tbody>
 
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
                             Operational Capacity Exceeded?
@@ -3421,15 +2989,16 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
-                          const sales = getNum(
-                            formData.corporateFinancialData.revenue
-                              .salesVolumePerDay[y]
-                          );
 
-                          const capacity = getNum(
-                            formData.corporateFinancialData.drivers
-                              .otherInputs.plantCapacity
-                          );
+                          const sales =
+                            getSalesVolumePerDay(y);
+
+                          const capacity =
+                            getNum(
+                              formData.corporateFinancialData
+                                .drivers?.otherInputs
+                                ?.plantCapacity
+                            );
 
                           return renderCalculated(
                             capacity > 0
@@ -3439,14 +3008,41 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                               : 0
                           );
                         })}
+
                       </tr>
 
                     </tbody>
                   </table>
                 </div>
 
+
+                {/* ======================================================
+        STEP 3 NAVIGATION
+    ====================================================== */}
+
+                <div className="flex justify-between items-center pt-6 border-t">
+
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="px-6 py-3 border rounded-xl font-semibold hover:bg-gray-50"
+                  >
+                    Back
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setStep(4)}
+                    className="px-6 py-3 bg-[#4D5324] text-white rounded-xl font-semibold hover:opacity-90"
+                  >
+                    Next
+                  </button>
+
+                </div>
+
               </div>
             )}
+
 
             {/* ====================================================
                 STEP 4: COST SCHEDULE
