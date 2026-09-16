@@ -402,44 +402,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     });
   };
 
-  // ============================================================
-  // CALCULATION HELPERS
-  // ============================================================
 
-
-
-  const getVariableCostPerUnit = (year) => {
-    return [
-      'materials',
-      'packaging',
-      'transportation'
-    ].reduce(
-      (sum, item) =>
-        sum +
-        getNum(
-          formData.corporateFinancialData.costs.variable[item][year]
-        ),
-      0
-    );
-  };
-
-  const getFixedCostTotal = (year) => {
-    return [
-      'labor',
-      'utilities',
-      'insurance'
-    ].reduce(
-      (sum, item) =>
-        sum +
-        getNum(
-          formData.corporateFinancialData.costs.fixed[item][year]
-        ),
-      0
-    );
-  };
-
-
-  // Calculation Helpers 2   this is new code which i written 
 
   // ============================================================
   // STEP 3 CALCULATION HELPERS
@@ -602,9 +565,16 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   // 2024F onward = selected Step 2 driver
   // ============================================================
 
+  // ============================================================
+  // PRICING INCREASE
+  //
+  // 2021A = blank
+  // 2022A = calculated from actual 2021A and 2022A prices
+  // 2023A onward = selected Step 2 pricing driver
+  // ============================================================
+
   const getPricingIncrease = (year) => {
-    const yearIndex =
-      ALL_MODEL_YEARS.indexOf(year);
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
 
     if (yearIndex === -1) {
       return null;
@@ -615,12 +585,10 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       return null;
     }
 
-    const previousYear =
-      ALL_MODEL_YEARS[yearIndex - 1];
+    const previousYear = ALL_MODEL_YEARS[yearIndex - 1];
 
-    // Historical years:
-    // Calculate pricing increase from actual Unit Prices
-    if (yearIndex <= 2) {
+    // 2022A = actual historical pricing growth
+    if (yearIndex === 1) {
       const previousPrice =
         getNum(
           formData.corporateFinancialData.revenue
@@ -641,41 +609,33 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       }
 
       return (
-        (currentPrice / previousPrice - 1) *
-        100
+        (currentPrice / previousPrice - 1) * 100
       );
     }
 
-    // Forecast years:
-    // Use selected Best / Base / Worst driver
+    // 2023A onward = selected Step 2 pricing driver
     return getSelectedPricingIncrease(year);
   };
 
 
-  // ============================================================
-  // UNIT PRICE
-  //
-  // 2021A - 2023A = historical inputs
-  // 2024F onward = previous year price × (1 + pricing increase)
-  // ============================================================
+
 
   const getUnitPrice = (year) => {
-    const yearIndex =
-      ALL_MODEL_YEARS.indexOf(year);
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
 
     if (yearIndex === -1) {
       return 0;
     }
 
-    // Historical Unit Prices
-    // 2021A, 2022A, 2023A
-    if (yearIndex <= 2) {
+    // ONLY 2021A and 2022A are user inputs
+    if (yearIndex <= 1) {
       return getNum(
         formData.corporateFinancialData.revenue
           ?.unitPrice?.[year]
       );
     }
 
+    // 2023A onward is automatically calculated
     const previousYear =
       ALL_MODEL_YEARS[yearIndex - 1];
 
@@ -690,7 +650,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       (1 + pricingIncrease / 100)
     );
   };
-
   // Sales Volume × Unit Price
   // Result shown in USD thousands
   // ============================================================
@@ -1364,6 +1323,294 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       ))}
     </tr>
   );
+
+
+
+
+
+  // ===============================
+  // STEP 4 - COST SCHEDULE HELPERS
+  // ===============================
+
+  // Sales Volume comes directly from Step 3
+  const getCostScheduleSalesVolume = (year) => {
+    return getSalesVolumeUnits(year);
+  };
+
+  // Inflation logic:
+  // 2021A & 2022A = user input
+  // 2023A onward = Step 2 selected Inflation Rate
+  const getCostScheduleInflation = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2021A and 2022A are user inputs
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData?.costs
+          ?.inflation?.[year]
+      );
+    }
+
+    // 2023A onward comes from Step 2 Drivers
+    return getNum(
+      formData.corporateFinancialData?.drivers
+        ?.inflationRate?.[year]
+    );
+  };
+
+  const renderCostInflationInput = (year) => {
+    const currentValue =
+      formData.corporateFinancialData?.costs?.inflation?.[year] ?? "";
+
+    const handleInflationChange = (e) => {
+      const value = e.target.value;
+
+      // Allow blank
+      if (value === "") {
+        handleCellChange(
+          "costs",
+          null,
+          "inflation",
+          year,
+          ""
+        );
+        return;
+      }
+
+      // Only numbers and decimal
+      if (!/^\d*\.?\d*$/.test(value)) return;
+
+      // Only one decimal point
+      if ((value.match(/\./g) || []).length > 1) return;
+
+      // Maximum 100%
+      const numericValue = Number(value);
+
+      if (
+        !Number.isNaN(numericValue) &&
+        numericValue > 100
+      ) {
+        return;
+      }
+
+      handleCellChange(
+        "costs",
+        null,
+        "inflation",
+        year,
+        value
+      );
+    };
+
+    return (
+      <td
+        key={`cost-inflation-${year}`}
+        className="px-2 py-2"
+      >
+        <input
+          type="text"
+          inputMode="decimal"
+          value={currentValue}
+          onChange={handleInflationChange}
+          className="w-full px-2 py-1 border rounded text-sm text-center"
+          placeholder="0"
+        />
+      </td>
+    );
+  };
+
+
+  // ==========================================
+  // VARIABLE COSTS - STEP 4
+  // ==========================================
+
+  // Get inflation used by Cost Schedule
+  const getCostInflation = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2021A and 2022A = user input
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData?.costs
+          ?.inflation?.[year]
+      );
+    }
+
+    // 2023A onward = Step 2 Drivers
+    return getNum(
+      formData.corporateFinancialData?.drivers
+        ?.inflationRate?.[year]
+    );
+  };
+
+
+  // Get individual variable cost per unit
+  const getVariableCostPerUnitByItem = (item, year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // ------------------------------------------
+    // 2021A & 2022A = USER INPUT
+    // ------------------------------------------
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData?.costs
+          ?.variable?.[item]?.[year]
+      );
+    }
+
+    // ------------------------------------------
+    // 2023A onward = AUTO CALCULATED
+    // Previous year value × (1 + inflation)
+    // ------------------------------------------
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    const previousValue =
+      getVariableCostPerUnitByItem(
+        item,
+        previousYear
+      );
+
+    const inflation =
+      getCostInflation(year);
+
+    return previousValue * (1 + inflation / 100);
+  };
+
+
+  // Total variable cost per unit
+  const getVariableCostPerUnit = (year) => {
+    const materials =
+      getVariableCostPerUnitByItem(
+        'materials',
+        year
+      );
+
+    const packaging =
+      getVariableCostPerUnitByItem(
+        'packaging',
+        year
+      );
+
+    const transportation =
+      getVariableCostPerUnitByItem(
+        'transportation',
+        year
+      );
+
+    return (
+      materials +
+      packaging +
+      transportation
+    );
+  };
+
+
+  // Total variable cost for each item
+  const getVariableCostTotal = (item, year) => {
+    const costPerUnit =
+      getVariableCostPerUnitByItem(
+        item,
+        year
+      );
+
+    const salesVolume =
+      getSalesVolumeUnits(year);
+
+    return (
+      costPerUnit * salesVolume
+    ) / 1000;
+  };
+
+
+  // Total variable costs
+  const getVariableCostTotalAll = (year) => {
+    return (
+      getVariableCostTotal('materials', year) +
+      getVariableCostTotal('packaging', year) +
+      getVariableCostTotal('transportation', year)
+    );
+  };
+
+  // ==========================================
+  // FIXED COSTS - STEP 4
+  // ==========================================
+
+  // Get individual fixed cost total
+  // 2021A & 2022A = user input
+  // 2023A onward = previous year × (1 + inflation)
+  const getFixedCostByItem = (item, year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2021A and 2022A = USER INPUT
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData?.costs
+          ?.fixed?.[item]?.[year]
+      );
+    }
+
+    // 2023A onward = AUTO CALCULATION
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    const previousValue =
+      getFixedCostByItem(item, previousYear);
+
+    const inflation =
+      getCostInflation(year);
+
+    return previousValue * (1 + inflation / 100);
+  };
+
+
+  // Total fixed costs for a year
+  const getFixedCostTotal = (year) => {
+    const labor =
+      getFixedCostByItem('labor', year);
+
+    const utilities =
+      getFixedCostByItem('utilities', year);
+
+    const insurance =
+      getFixedCostByItem('insurance', year);
+
+    return labor + utilities + insurance;
+  };
+
+
+  // Fixed cost per unit
+  // Lower table value × 1000 / Sales Volume
+  const getFixedCostPerUnit = (item, year) => {
+    const fixedCost =
+      getFixedCostByItem(item, year);
+
+    const salesVolume =
+      getSalesVolumeUnits(year);
+
+    return salesVolume > 0
+      ? (fixedCost * 1000) / salesVolume
+      : 0;
+  };
+
+
+  // Total fixed cost per unit
+  const getFixedCostTotalPerUnit = (year) => {
+    return (
+      getFixedCostPerUnit('labor', year) +
+      getFixedCostPerUnit('utilities', year) +
+      getFixedCostPerUnit('insurance', year)
+    );
+  };
+
 
   return (
     <>
@@ -2765,6 +3012,8 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                       {/* UNIT PRICE */}
 
+                      {/* UNIT PRICE */}
+
                       <tr className="border-t">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -2779,8 +3028,11 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           const yearIndex =
                             ALL_MODEL_YEARS.indexOf(y);
 
-                          // Historical prices are inputs
-                          if (yearIndex <= 2) {
+                          // ========================================================
+                          // 2021A and 2022A = USER INPUT
+                          // ========================================================
+
+                          if (yearIndex <= 1) {
 
                             return (
                               <td
@@ -2800,8 +3052,25 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                                     const value =
                                       e.target.value;
 
+                                    // Allow empty while editing
+                                    if (value === "") {
+                                      handleSingleValueChange(
+                                        "revenue",
+                                        null,
+                                        "unitPrice",
+                                        {
+                                          ...formData
+                                            .corporateFinancialData
+                                            .revenue
+                                            .unitPrice,
+                                          [y]: ""
+                                        }
+                                      );
+                                      return;
+                                    }
+
+                                    // Numbers + one decimal only
                                     if (
-                                      value !== "" &&
                                       !/^\d*\.?\d*$/.test(value)
                                     ) {
                                       return;
@@ -2827,17 +3096,23 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             );
                           }
 
-                          // Forecast price is calculated
+                          // ========================================================
+                          // 2023A ONWARD = AUTO CALCULATED
+                          // ========================================================
+
+                          const calculatedPrice =
+                            getUnitPrice(y);
+
                           return (
                             <td
                               key={y}
-                              className="px-2 py-2 text-center text-sm"
+                              className="px-2 py-2"
                             >
-                              {getUnitPrice(y) !== 0
-                                ? Number(
-                                  getUnitPrice(y)
-                                ).toFixed(2)
-                                : ""}
+                              <div className="w-full px-2 py-1.5 text-sm text-center bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-[#191919]/70 font-medium">
+                                {calculatedPrice !== 0
+                                  ? Number(calculatedPrice).toFixed(2)
+                                  : ""}
+                              </div>
                             </td>
                           );
                         })}
@@ -2980,35 +3255,33 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                     <tbody>
 
-                      <tr className="border-t bg-[#F5F5F5]">
-
-                        <td className="px-2 py-2 text-xs font-semibold">
-                          <AutoLabel>
-                            Operational Capacity Exceeded?
-                          </AutoLabel>
+                      <tr>
+                        <td className="px-3 py-2 font-semibold">
+                          Operational Capacity Exceeded? (Y/N)
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+                          const salesVolume = getSalesVolumePerDay(y);
 
-                          const sales =
-                            getSalesVolumePerDay(y);
+                          const capacity = getNum(
+                            formData.corporateFinancialData
+                              .drivers?.otherInputs?.plantCapacity
+                          );
 
-                          const capacity =
-                            getNum(
-                              formData.corporateFinancialData
-                                .drivers?.otherInputs
-                                ?.plantCapacity
-                            );
+                          const operationalEfficiency =
+                            capacity > 0 ? salesVolume / capacity : 0;
 
-                          return renderCalculated(
-                            capacity > 0
-                              ? sales / capacity >= 1
-                                ? 1
-                                : 0
-                              : 0
+                          const exceeded = operationalEfficiency >= 1;
+
+                          return (
+                            <td
+                              key={`capacity-check-${y}`}
+                              className="px-2 py-2 text-center font-semibold"
+                            >
+                              {exceeded ? "YES" : "NO"}
+                            </td>
                           );
                         })}
-
                       </tr>
 
                     </tbody>
@@ -3016,29 +3289,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                 </div>
 
 
-                {/* ======================================================
-        STEP 3 NAVIGATION
-    ====================================================== */}
 
-                <div className="flex justify-between items-center pt-6 border-t">
-
-                  <button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="px-6 py-3 border rounded-xl font-semibold hover:bg-gray-50"
-                  >
-                    Back
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setStep(4)}
-                    className="px-6 py-3 bg-[#4D5324] text-white rounded-xl font-semibold hover:opacity-90"
-                  >
-                    Next
-                  </button>
-
-                </div>
 
               </div>
             )}
@@ -3059,49 +3310,209 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   Cost Schedule
                 </h2>
 
-                {/* VARIABLE COSTS */}
+
+                {/* COST SCHEDULE DRIVERS */}
 
                 <div className="overflow-x-auto">
-                  <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
-                    VARIABLE COSTS
-                  </h3>
 
                   <table className="w-full min-w-[900px]">
+
                     <thead>
                       {renderYearHeaders('Item')}
                     </thead>
 
                     <tbody>
 
-                      {[
-                        'materials',
-                        'packaging',
-                        'transportation'
-                      ].map((item) => (
-                        <tr
-                          key={item}
-                          className="border-t"
-                        >
-                          <td className="px-2 py-2 text-xs font-semibold capitalize">
-                            {item} (USD/Unit)
-                          </td>
-
-                          {VISIBLE_YEARS.map((y) =>
-                            renderInput(
-                              'costs',
-                              'variable',
-                              item,
-                              y
-                            )
-                          )}
-                        </tr>
-                      ))}
+                      {/* SALES VOLUME */}
 
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+                          <AutoLabel>
+                            Sales Volume (Units)
+                          </AutoLabel>
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getCostScheduleSalesVolume(y)
+                          )
+                        )}
+
+                      </tr>
+
+
+                      {/* INFLATION */}
+
+                      <tr className="border-t">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+                          Inflation (%)
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          if (yearIndex <= 1) {
+                            return renderPercentageInput(
+                              'costs',
+                              null,
+                              'inflation',
+                              y
+                            );
+                          }
+
+                          return renderCalculated(
+                            getCostScheduleInflation(y)
+                          );
+                        })}
+
+                      </tr>
+
+                    </tbody>
+
+                  </table>
+
+                </div>
+
+
+                {/* VARIABLE COSTS */}
+
+                {/* VARIABLE COSTS */}
+
+                <div className="overflow-x-auto">
+
+                  <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
+                    VARIABLE COSTS
+                  </h3>
+
+                  {/* VARIABLE COST PER UNIT */}
+
+                  <table className="w-full min-w-[900px]">
+
+                    <thead>
+                      {renderYearHeaders('Item')}
+                    </thead>
+
+                    <tbody>
+
+                      {/* MATERIALS */}
+
+                      <tr className="border-t">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+                          Materials (USD/Unit)
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // 2021A and 2022A = USER INPUT
+                          if (yearIndex <= 1) {
+                            return renderInput(
+                              'costs',
+                              'variable',
+                              'materials',
+                              y
+                            );
+                          }
+
+                          // 2023A onward = AUTO
+                          return renderCalculated(
+                            getVariableCostPerUnitByItem(
+                              'materials',
+                              y
+                            )
+                          );
+                        })}
+
+                      </tr>
+
+
+                      {/* PACKAGING */}
+
+                      <tr className="border-t">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+                          Packaging (USD/Unit)
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // 2021A and 2022A = USER INPUT
+                          if (yearIndex <= 1) {
+                            return renderInput(
+                              'costs',
+                              'variable',
+                              'packaging',
+                              y
+                            );
+                          }
+
+                          // 2023A onward = AUTO
+                          return renderCalculated(
+                            getVariableCostPerUnitByItem(
+                              'packaging',
+                              y
+                            )
+                          );
+                        })}
+
+                      </tr>
+
+
+                      {/* TRANSPORTATION */}
+
+                      <tr className="border-t">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+                          Transportation (USD/Unit)
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // 2021A and 2022A = USER INPUT
+                          if (yearIndex <= 1) {
+                            return renderInput(
+                              'costs',
+                              'variable',
+                              'transportation',
+                              y
+                            );
+                          }
+
+                          // 2023A onward = AUTO
+                          return renderCalculated(
+                            getVariableCostPerUnitByItem(
+                              'transportation',
+                              y
+                            )
+                          );
+                        })}
+
+                      </tr>
+
+
+                      {/* SUBTOTAL USD / UNIT */}
+
+                      <tr className="border-t bg-[#F5F5F5]">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Subtotal (USD/Unit)
                           </AutoLabel>
+
                         </td>
 
                         {VISIBLE_YEARS.map((y) =>
@@ -3109,196 +3520,368 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             getVariableCostPerUnit(y)
                           )
                         )}
-                      </tr>
 
-                      <tr className="border-t bg-[#F5F5F5]">
-                        <td className="px-2 py-2 text-xs font-semibold">
-                          <AutoLabel>
-                            Subtotal (Total USD thousands)
-                          </AutoLabel>
-                        </td>
-
-                        {VISIBLE_YEARS.map((y) => {
-                          const units =
-                            getSalesVolumeUnits(y);
-
-                          return renderCalculated(
-                            (getVariableCostPerUnit(y) *
-                              units) /
-                            1000
-                          );
-                        })}
                       </tr>
 
                     </tbody>
+
                   </table>
-                </div>
 
-                {/* FIXED COSTS */}
 
-                <div className="overflow-x-auto">
-                  <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
-                    FIXED COSTS
-                  </h3>
+                  {/* VARIABLE COST TOTALS */}
 
-                  <table className="w-full min-w-[900px]">
+                  <table className="w-full min-w-[900px] mt-4">
+
                     <thead>
                       {renderYearHeaders('Item')}
                     </thead>
 
                     <tbody>
 
+                      {/* MATERIALS TOTAL */}
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
+                          <AutoLabel>
+                            Materials (Total USD thousands)
+                          </AutoLabel>
+
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getVariableCostTotal(
+                              'materials',
+                              y
+                            )
+                          )
+                        )}
+
+                      </tr>
+
+
+                      {/* PACKAGING TOTAL */}
+
+                      <tr className="border-t bg-[#F5F5F5]">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+
+                          <AutoLabel>
+                            Packaging (Total USD thousands)
+                          </AutoLabel>
+
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getVariableCostTotal(
+                              'packaging',
+                              y
+                            )
+                          )
+                        )}
+
+                      </tr>
+
+
+                      {/* TRANSPORTATION TOTAL */}
+
+                      <tr className="border-t bg-[#F5F5F5]">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+
+                          <AutoLabel>
+                            Transportation (Total USD thousands)
+                          </AutoLabel>
+
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getVariableCostTotal(
+                              'transportation',
+                              y
+                            )
+                          )
+                        )}
+
+                      </tr>
+
+
+                      {/* SUBTOTAL TOTAL */}
+
+                      <tr className="border-t bg-[#F5F5F5]">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+
+                          <AutoLabel>
+                            Subtotal (Total USD thousands)
+                          </AutoLabel>
+
+                        </td>
+
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getVariableCostTotalAll(y)
+                          )
+                        )}
+
+                      </tr>
+
+                    </tbody>
+
+                  </table>
+
+                </div>
+
+
+                {/* FIXED COSTS */}
+
+                {/* FIXED COSTS */}
+
+                <div className="overflow-x-auto">
+
+                  <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
+                    FIXED COSTS
+                  </h3>
+
+                  <table className="w-full min-w-[900px]">
+
+                    <thead>
+                      {renderYearHeaders('Item')}
+                    </thead>
+
+                    <tbody>
+
+                      {/* ================================= */}
+                      {/* LABOR - USD / UNIT */}
+                      {/* ================================= */}
+
+                      <tr className="border-t bg-[#F5F5F5]">
+
+                        <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Labor (USD/Unit)
                           </AutoLabel>
+
                         </td>
 
-                        {VISIBLE_YEARS.map((y) => {
-                          const laborTotal =
-                            getNum(
-                              formData.corporateFinancialData
-                                .costs.fixed.labor[y]
-                            );
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getFixedCostPerUnit(
+                              'labor',
+                              y
+                            )
+                          )
+                        )}
 
-                          const units =
-                            getSalesVolumeUnits(y);
-
-                          return renderCalculated(
-                            units > 0
-                              ? (laborTotal * 1000) /
-                              units
-                              : 0
-                          );
-                        })}
                       </tr>
 
+
+                      {/* ================================= */}
+                      {/* UTILITIES - USD / UNIT */}
+                      {/* ================================= */}
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Utilities (USD/Unit)
                           </AutoLabel>
+
                         </td>
 
-                        {VISIBLE_YEARS.map((y) => {
-                          const utilitiesTotal =
-                            getNum(
-                              formData.corporateFinancialData
-                                .costs.fixed.utilities[y]
-                            );
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getFixedCostPerUnit(
+                              'utilities',
+                              y
+                            )
+                          )
+                        )}
 
-                          const units =
-                            getSalesVolumeUnits(y);
-
-                          return renderCalculated(
-                            units > 0
-                              ? (utilitiesTotal * 1000) /
-                              units
-                              : 0
-                          );
-                        })}
                       </tr>
 
+
+                      {/* ================================= */}
+                      {/* INSURANCE - USD / UNIT */}
+                      {/* ================================= */}
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Insurance (USD/Unit)
                           </AutoLabel>
+
                         </td>
 
-                        {VISIBLE_YEARS.map((y) => {
-                          const insuranceTotal =
-                            getNum(
-                              formData.corporateFinancialData
-                                .costs.fixed.insurance[y]
-                            );
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getFixedCostPerUnit(
+                              'insurance',
+                              y
+                            )
+                          )
+                        )}
 
-                          const units =
-                            getSalesVolumeUnits(y);
-
-                          return renderCalculated(
-                            units > 0
-                              ? (insuranceTotal * 1000) /
-                              units
-                              : 0
-                          );
-                        })}
                       </tr>
 
+
+                      {/* ================================= */}
+                      {/* SUBTOTAL - USD / UNIT */}
+                      {/* ================================= */}
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Subtotal (USD/Unit)
                           </AutoLabel>
+
                         </td>
 
-                        {VISIBLE_YEARS.map((y) => {
-                          const fixTotal =
-                            getFixedCostTotal(y);
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getFixedCostTotalPerUnit(y)
+                          )
+                        )}
 
-                          const units =
-                            getSalesVolumeUnits(y);
-
-                          return renderCalculated(
-                            units > 0
-                              ? (fixTotal * 1000) /
-                              units
-                              : 0
-                          );
-                        })}
                       </tr>
 
+
+                      {/* ================================= */}
+                      {/* LABOR - TOTAL USD THOUSANDS */}
+                      {/* ================================= */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Labor (Total USD thousands)
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderInput(
-                            'costs',
-                            'fixed',
-                            'labor',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // 2021A & 2022A = USER INPUT
+                          if (yearIndex <= 1) {
+                            return renderInput(
+                              'costs',
+                              'fixed',
+                              'labor',
+                              y
+                            );
+                          }
+
+                          // 2023A onward = AUTO
+                          return renderCalculated(
+                            getFixedCostByItem(
+                              'labor',
+                              y
+                            )
+                          );
+
+                        })}
+
                       </tr>
 
+
+                      {/* ================================= */}
+                      {/* UTILITIES - TOTAL USD THOUSANDS */}
+                      {/* ================================= */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Utilities (Total USD thousands)
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderInput(
-                            'costs',
-                            'fixed',
-                            'utilities',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // 2021A & 2022A = USER INPUT
+                          if (yearIndex <= 1) {
+                            return renderInput(
+                              'costs',
+                              'fixed',
+                              'utilities',
+                              y
+                            );
+                          }
+
+                          // 2023A onward = AUTO
+                          return renderCalculated(
+                            getFixedCostByItem(
+                              'utilities',
+                              y
+                            )
+                          );
+
+                        })}
+
                       </tr>
 
+
+                      {/* ================================= */}
+                      {/* INSURANCE - TOTAL USD THOUSANDS */}
+                      {/* ================================= */}
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Insurance (Total USD thousands)
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderInput(
-                            'costs',
-                            'fixed',
-                            'insurance',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          // 2021A & 2022A = USER INPUT
+                          if (yearIndex <= 1) {
+                            return renderInput(
+                              'costs',
+                              'fixed',
+                              'insurance',
+                              y
+                            );
+                          }
+
+                          // 2023A onward = AUTO
+                          return renderCalculated(
+                            getFixedCostByItem(
+                              'insurance',
+                              y
+                            )
+                          );
+
+                        })}
+
                       </tr>
 
+
+                      {/* ================================= */}
+                      {/* SUBTOTAL - TOTAL USD THOUSANDS */}
+                      {/* ================================= */}
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Subtotal (Total USD thousands)
                           </AutoLabel>
+
                         </td>
 
                         {VISIBLE_YEARS.map((y) =>
@@ -3306,20 +3889,26 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             getFixedCostTotal(y)
                           )
                         )}
+
                       </tr>
 
                     </tbody>
+
                   </table>
+
                 </div>
+
 
                 {/* SUMMARY */}
 
                 <div className="overflow-x-auto">
+
                   <h3 className="font-bold text-sm mb-2 text-[#4D5324]">
                     SUMMARY
                   </h3>
 
                   <table className="w-full min-w-[900px]">
+
                     <thead>
                       {renderYearHeaders('Item')}
                     </thead>
@@ -3327,10 +3916,13 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                     <tbody>
 
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Variable Costs (USD/Unit)
                           </AutoLabel>
+
                         </td>
 
                         {VISIBLE_YEARS.map((y) =>
@@ -3338,16 +3930,22 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             getVariableCostPerUnit(y)
                           )
                         )}
+
                       </tr>
 
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Fixed Costs (USD/Unit)
                           </AutoLabel>
+
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const fixTotal =
                             getFixedCostTotal(y);
 
@@ -3356,21 +3954,27 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                           return renderCalculated(
                             units > 0
-                              ? (fixTotal * 1000) /
-                              units
+                              ? (fixTotal * 1000) / units
                               : 0
                           );
+
                         })}
+
                       </tr>
 
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Total Costs (USD/Unit)
                           </AutoLabel>
+
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const varTotal =
                             getVariableCostPerUnit(y);
 
@@ -3382,40 +3986,53 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                           const fixPerUnit =
                             units > 0
-                              ? (fixTotal * 1000) /
-                              units
+                              ? (fixTotal * 1000) / units
                               : 0;
 
                           return renderCalculated(
                             varTotal + fixPerUnit
                           );
+
                         })}
+
                       </tr>
 
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Variable Costs (Total USD thousands)
                           </AutoLabel>
+
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const units =
                             getSalesVolumeUnits(y);
 
                           return renderCalculated(
-                            (getVariableCostPerUnit(y) *
-                              units) /
-                            1000
+                            (
+                              getVariableCostPerUnit(y) *
+                              units
+                            ) / 1000
                           );
+
                         })}
+
                       </tr>
 
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Fixed Costs (Total USD thousands)
                           </AutoLabel>
+
                         </td>
 
                         {VISIBLE_YEARS.map((y) =>
@@ -3423,24 +4040,43 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             getFixedCostTotal(y)
                           )
                         )}
+
                       </tr>
 
+
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
+
                           <AutoLabel>
                             Total Costs (Total USD thousands)
                           </AutoLabel>
+
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderCalculated(
-                            getCOGS(y)
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const variableCosts =
+                            (
+                              getVariableCostPerUnit(y) *
+                              getSalesVolumeUnits(y)
+                            ) / 1000;
+
+                          const fixedCosts =
+                            getFixedCostTotal(y);
+
+                          return renderCalculated(
+                            variableCosts + fixedCosts
+                          );
+
+                        })}
+
                       </tr>
 
                     </tbody>
+
                   </table>
+
                 </div>
 
               </div>
