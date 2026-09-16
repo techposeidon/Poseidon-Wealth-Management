@@ -671,42 +671,16 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   // COGS
   // ============================================================
 
+
+
   const getCOGS = (year) => {
-    const varTotal = [
-      "materials",
-      "packaging",
-      "transportation"
-    ].reduce(
-      (sum, item) =>
-        sum +
-        getNum(
-          formData.corporateFinancialData.costs
-            ?.variable?.[item]?.[year]
-        ),
-      0
-    );
+    const variableCosts =
+      getVariableCostTotalAll(year);
 
-    const fixTotal = [
-      "labor",
-      "utilities",
-      "insurance"
-    ].reduce(
-      (sum, item) =>
-        sum +
-        getNum(
-          formData.corporateFinancialData.costs
-            ?.fixed?.[item]?.[year]
-        ),
-      0
-    );
+    const fixedCosts =
+      getFixedCostTotal(year);
 
-    const units =
-      getSalesVolumeUnits(year);
-
-    return (
-      (varTotal * units) / 1000 +
-      fixTotal
-    );
+    return variableCosts + fixedCosts;
   };
 
 
@@ -1610,6 +1584,121 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       getFixedCostPerUnit('insurance', year)
     );
   };
+
+
+  // step 5 helpers fucntions /
+
+  const getSGNA = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2021A and 2022A = user input
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData
+          ?.incomeStatement
+          ?.sgna?.[year]
+      );
+    }
+
+    // 2023F onward = previous year × (1 + inflation)
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    const previousSGNA =
+      getSGNA(previousYear);
+
+    const inflation =
+      getNum(
+        formData.corporateFinancialData
+          ?.drivers
+          ?.inflationRate?.[year]
+      );
+
+    return previousSGNA * (1 + inflation / 100);
+  };
+
+
+  const getOther = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2021A and 2022A = user input
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData
+          ?.incomeStatement
+          ?.other?.[year]
+      );
+    }
+
+    // 2023F onward = previous year × (1 + inflation)
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    const previousOther =
+      getOther(previousYear);
+
+    const inflation =
+      getNum(
+        formData.corporateFinancialData
+          ?.drivers
+          ?.inflationRate?.[year]
+      );
+
+    return previousOther * (1 + inflation / 100);
+  };
+
+
+  const getInterest = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2021A and 2022A = user input
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData
+          ?.incomeStatement
+          ?.interest?.[year]
+      );
+    }
+
+    // 2023F onward = Step 2 Interest Expense
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.otherInputs
+        ?.interestExpense
+    );
+  };
+
+  const getDepreciation = (year) => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.incomeStatement
+        ?.depreciation?.[year]
+    );
+  };
+
+  const getCurrentTax = (year) => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.incomeStatement
+        ?.currentTax?.[year]
+    );
+  };
+
+  const getDeferredTax = (year) => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.incomeStatement
+        ?.deferredTax?.[year]
+    );
+  };
+
 
 
   return (
@@ -4054,22 +4143,11 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                         </td>
 
-                        {VISIBLE_YEARS.map((y) => {
-
-                          const variableCosts =
-                            (
-                              getVariableCostPerUnit(y) *
-                              getSalesVolumeUnits(y)
-                            ) / 1000;
-
-                          const fixedCosts =
-                            getFixedCostTotal(y);
-
-                          return renderCalculated(
-                            variableCosts + fixedCosts
-                          );
-
-                        })}
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getCOGS(y)
+                          )
+                        )}
 
                       </tr>
 
@@ -4123,6 +4201,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         )}
                       </tr>
 
+
                       {/* COGS */}
 
                       <tr className="border-t bg-[#F5F5F5]">
@@ -4138,6 +4217,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           )
                         )}
                       </tr>
+
 
                       {/* Gross Profit */}
 
@@ -4156,6 +4236,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         )}
                       </tr>
 
+
                       {/* SG&A */}
 
                       <tr className="border-t">
@@ -4163,14 +4244,24 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           SG&A
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'incomeStatement',
-                            'sgna',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          return yearIndex <= 1
+                            ? renderSimpleInput(
+                              'incomeStatement',
+                              'sgna',
+                              y
+                            )
+                            : renderCalculated(
+                              getSGNA(y)
+                            );
+
+                        })}
                       </tr>
+
 
                       {/* Other */}
 
@@ -4179,18 +4270,29 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           Other
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'incomeStatement',
-                            'other',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          return yearIndex <= 1
+                            ? renderSimpleInput(
+                              'incomeStatement',
+                              'other',
+                              y
+                            )
+                            : renderCalculated(
+                              getOther(y)
+                            );
+
+                        })}
                       </tr>
+
 
                       {/* EBITDA */}
 
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
                             EBITDA
@@ -4198,49 +4300,60 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const grossProfit =
                             getRevenue(y) -
                             getCOGS(y);
 
                           const sgna =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.sgna[y]
-                            );
+                            getSGNA(y);
 
                           const other =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.other[y]
-                            );
+                            getOther(y);
 
                           return renderCalculated(
                             grossProfit -
                             sgna -
                             other
                           );
+
                         })}
+
                       </tr>
+
 
                       {/* Depreciation */}
 
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Depreciation
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'incomeStatement',
-                            'depreciation',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          return yearIndex <= 1
+                            ? renderSimpleInput(
+                              'incomeStatement',
+                              'depreciation',
+                              y
+                            )
+                            : renderCalculated(
+                              getDepreciation(y)
+                            );
+
+                        })}
+
                       </tr>
+
 
                       {/* EBIT */}
 
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
                             EBIT
@@ -4248,57 +4361,60 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
-                          const grossProfit =
+
+                          const ebitda =
                             getRevenue(y) -
-                            getCOGS(y);
-
-                          const sgna =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.sgna[y]
-                            );
-
-                          const other =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.other[y]
-                            );
+                            getCOGS(y) -
+                            getSGNA(y) -
+                            getOther(y);
 
                           const depreciation =
                             getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement
-                                .depreciation[y]
+                              getDepreciation(y)
                             );
 
                           return renderCalculated(
-                            grossProfit -
-                            sgna -
-                            other -
+                            ebitda -
                             depreciation
                           );
+
                         })}
+
                       </tr>
+
 
                       {/* Interest */}
 
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Interest
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'incomeStatement',
-                            'interest',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          return yearIndex <= 1
+                            ? renderSimpleInput(
+                              'incomeStatement',
+                              'interest',
+                              y
+                            )
+                            : renderCalculated(
+                              getInterest(y)
+                            );
+
+                        })}
+
                       </tr>
+
 
                       {/* EBT */}
 
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
                             EBT
@@ -4306,80 +4422,95 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
-                          const grossProfit =
+
+                          const ebitda =
                             getRevenue(y) -
-                            getCOGS(y);
-
-                          const sgna =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.sgna[y]
-                            );
-
-                          const other =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.other[y]
-                            );
+                            getCOGS(y) -
+                            getSGNA(y) -
+                            getOther(y);
 
                           const depreciation =
                             getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement
-                                .depreciation[y]
+                              getDepreciation(y)
                             );
+
+                          const ebit =
+                            ebitda -
+                            depreciation;
 
                           const interest =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.interest[y]
-                            );
+                            getInterest(y);
 
                           return renderCalculated(
-                            grossProfit -
-                            sgna -
-                            other -
-                            depreciation -
+                            ebit -
                             interest
                           );
+
                         })}
+
                       </tr>
+
 
                       {/* Current Tax */}
 
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Current Tax
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'incomeStatement',
-                            'currentTax',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          return yearIndex <= 1
+                            ? renderSimpleInput(
+                              'incomeStatement',
+                              'currentTax',
+                              y
+                            )
+                            : renderCalculated(
+                              getCurrentTax(y)
+                            );
+
+                        })}
+
                       </tr>
+
 
                       {/* Deferred Tax */}
 
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Deferred Tax
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'incomeStatement',
-                            'deferredTax',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          return yearIndex <= 1
+                            ? renderSimpleInput(
+                              'incomeStatement',
+                              'deferredTax',
+                              y
+                            )
+                            : renderCalculated(
+                              getDeferredTax(y)
+                            );
+
+                        })}
+
                       </tr>
+
 
                       {/* Total Tax */}
 
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
                             Total Tax
@@ -4387,30 +4518,31 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const currentTax =
                             getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement
-                                .currentTax[y]
+                              getCurrentTax(y)
                             );
 
                           const deferredTax =
                             getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement
-                                .deferredTax[y]
+                              getDeferredTax(y)
                             );
 
                           return renderCalculated(
                             currentTax +
                             deferredTax
                           );
+
                         })}
+
                       </tr>
+
 
                       {/* Net Income */}
 
                       <tr className="border-t bg-[#F5F5F5]">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
                             Net Income
@@ -4418,65 +4550,51 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
-                          const grossProfit =
+
+                          const ebitda =
                             getRevenue(y) -
-                            getCOGS(y);
-
-                          const sgna =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.sgna[y]
-                            );
-
-                          const other =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.other[y]
-                            );
+                            getCOGS(y) -
+                            getSGNA(y) -
+                            getOther(y);
 
                           const depreciation =
                             getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement
-                                .depreciation[y]
+                              getDepreciation(y)
                             );
 
+                          const ebit =
+                            ebitda -
+                            depreciation;
+
                           const interest =
-                            getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement.interest[y]
-                            );
+                            getInterest(y);
+
+                          const ebt =
+                            ebit -
+                            interest;
 
                           const currentTax =
                             getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement
-                                .currentTax[y]
+                              getCurrentTax(y)
                             );
 
                           const deferredTax =
                             getNum(
-                              formData.corporateFinancialData
-                                .incomeStatement
-                                .deferredTax[y]
+                              getDeferredTax(y)
                             );
-
-                          const ebt =
-                            grossProfit -
-                            sgna -
-                            other -
-                            depreciation -
-                            interest;
 
                           return renderCalculated(
                             ebt -
                             currentTax -
                             deferredTax
                           );
+
                         })}
+
                       </tr>
 
                     </tbody>
+
                   </table>
 
                 </div>
@@ -4508,7 +4626,9 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                     <tbody>
 
-                      {/* Days */}
+                      {/* =========================================================
+              DAYS IN PERIOD
+          ========================================================= */}
 
                       <tr className="border-t">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4525,7 +4645,10 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         )}
                       </tr>
 
-                      {/* Revenue */}
+
+                      {/* =========================================================
+              REVENUE
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4541,7 +4664,10 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         )}
                       </tr>
 
-                      {/* COGS */}
+
+                      {/* =========================================================
+              COGS
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4557,55 +4683,108 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         )}
                       </tr>
 
-                      {/* AR Days */}
+
+                      {/* =========================================================
+              AR DAYS
+              
+              Comes directly from:
+              Step 2 → Drivers → Working Capital → AR Days
+              
+              No manual input here.
+          ========================================================= */}
 
                       <tr className="border-t">
                         <td className="px-2 py-2 text-xs font-semibold">
                           AR Days
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'workingCapital',
-                            'arDays',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const arDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.arDays?.[y]
+                            );
+
+                          return renderCalculated(arDays);
+                        })}
                       </tr>
 
-                      {/* Inventory Days */}
+
+                      {/* =========================================================
+              INVENTORY DAYS
+              
+              Comes directly from:
+              Step 2 → Drivers → Working Capital → Inventory Days
+              
+              No manual input here.
+          ========================================================= */}
 
                       <tr className="border-t">
                         <td className="px-2 py-2 text-xs font-semibold">
                           Inventory Days
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'workingCapital',
-                            'inventoryDays',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const inventoryDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.inventoryDays?.[y]
+                            );
+
+                          return renderCalculated(
+                            inventoryDays
+                          );
+                        })}
                       </tr>
 
-                      {/* AP Days */}
+
+                      {/* =========================================================
+              AP DAYS
+              
+              Comes directly from:
+              Step 2 → Drivers → Working Capital → AP Days
+              
+              No manual input here.
+          ========================================================= */}
 
                       <tr className="border-t">
                         <td className="px-2 py-2 text-xs font-semibold">
                           AP Days
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderSimpleInput(
-                            'workingCapital',
-                            'apDays',
-                            y
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const apDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.apDays?.[y]
+                            );
+
+                          return renderCalculated(
+                            apDays
+                          );
+                        })}
                       </tr>
 
-                      {/* AR Total */}
+
+                      {/* =========================================================
+              AR TOTAL
+
+              Excel formula:
+
+              (AR Days / Days in Period) * Revenue
+
+              Example:
+              =(I138/I$132)*I133
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4615,28 +4794,42 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const arDays =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital.arDays[y]
+                                ?.drivers
+                                ?.workingCapital
+                                ?.arDays?.[y]
                             );
 
                           const days =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .daysInPeriod[y]
+                                ?.workingCapital
+                                ?.daysInPeriod?.[y]
                             ) || 365;
 
+                          const revenue =
+                            getRevenue(y);
+
+                          const arTotal =
+                            (arDays / days) * revenue;
+
                           return renderCalculated(
-                            (arDays *
-                              getRevenue(y)) /
-                            days
+                            arTotal
                           );
                         })}
                       </tr>
 
-                      {/* Inventory Total */}
+
+                      {/* =========================================================
+              INVENTORY TOTAL
+
+              Formula:
+
+              (Inventory Days / Days in Period) * COGS
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4646,29 +4839,42 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const inventoryDays =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .inventoryDays[y]
+                                ?.drivers
+                                ?.workingCapital
+                                ?.inventoryDays?.[y]
                             );
 
                           const days =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .daysInPeriod[y]
+                                ?.workingCapital
+                                ?.daysInPeriod?.[y]
                             ) || 365;
 
+                          const cogs =
+                            getCOGS(y);
+
+                          const inventoryTotal =
+                            (inventoryDays / days) * cogs;
+
                           return renderCalculated(
-                            (inventoryDays *
-                              getCOGS(y)) /
-                            days
+                            inventoryTotal
                           );
                         })}
                       </tr>
 
-                      {/* AP Total */}
+
+                      {/* =========================================================
+              AP TOTAL
+
+              Formula:
+
+              (AP Days / Days in Period) * COGS
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4678,28 +4884,41 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const apDays =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital.apDays[y]
+                                ?.drivers
+                                ?.workingCapital
+                                ?.apDays?.[y]
                             );
 
                           const days =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .daysInPeriod[y]
+                                ?.workingCapital
+                                ?.daysInPeriod?.[y]
                             ) || 365;
 
+                          const cogs =
+                            getCOGS(y);
+
+                          const apTotal =
+                            (apDays / days) * cogs;
+
                           return renderCalculated(
-                            (apDays *
-                              getCOGS(y)) /
-                            days
+                            apTotal
                           );
                         })}
                       </tr>
 
-                      {/* Current Assets */}
+
+                      {/* =========================================================
+              CURRENT ASSETS
+
+              Current Assets =
+              AR Total + Inventory Total
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4709,37 +4928,54 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
+                          const arDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.arDays?.[y]
+                            );
+
+                          const inventoryDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.inventoryDays?.[y]
+                            );
+
                           const days =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .daysInPeriod[y]
+                                ?.workingCapital
+                                ?.daysInPeriod?.[y]
                             ) || 365;
 
-                          const ar =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital.arDays[y]
-                            ) *
-                              getRevenue(y)) /
-                            days;
+                          const arTotal =
+                            (arDays / days) *
+                            getRevenue(y);
 
-                          const inventory =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital
-                                .inventoryDays[y]
-                            ) *
-                              getCOGS(y)) /
-                            days;
+                          const inventoryTotal =
+                            (inventoryDays / days) *
+                            getCOGS(y);
+
+                          const currentAssets =
+                            arTotal + inventoryTotal;
 
                           return renderCalculated(
-                            ar + inventory
+                            currentAssets
                           );
                         })}
                       </tr>
 
-                      {/* Current Liabilities */}
+
+                      {/* =========================================================
+              CURRENT LIABILITIES
+
+              Current Liabilities =
+              AP Total
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4749,28 +4985,41 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
+                          const apDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.apDays?.[y]
+                            );
+
                           const days =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .daysInPeriod[y]
+                                ?.workingCapital
+                                ?.daysInPeriod?.[y]
                             ) || 365;
 
-                          const ap =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital.apDays[y]
-                            ) *
-                              getCOGS(y)) /
-                            days;
+                          const apTotal =
+                            (apDays / days) *
+                            getCOGS(y);
 
                           return renderCalculated(
-                            ap
+                            apTotal
                           );
                         })}
                       </tr>
 
-                      {/* Net Working Capital */}
+
+                      {/* =========================================================
+              NET WORKING CAPITAL
+
+              NWC =
+              Current Assets - Current Liabilities
+
+              = AR Total + Inventory Total - AP Total
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4780,60 +5029,80 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
+                          const arDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.arDays?.[y]
+                            );
+
+                          const inventoryDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.inventoryDays?.[y]
+                            );
+
+                          const apDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.apDays?.[y]
+                            );
+
                           const days =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .daysInPeriod[y]
+                                ?.workingCapital
+                                ?.daysInPeriod?.[y]
                             ) || 365;
 
-                          const ar =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital.arDays[y]
-                            ) *
-                              getRevenue(y)) /
-                            days;
+                          const arTotal =
+                            (arDays / days) *
+                            getRevenue(y);
 
-                          const inventory =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital
-                                .inventoryDays[y]
-                            ) *
-                              getCOGS(y)) /
-                            days;
+                          const inventoryTotal =
+                            (inventoryDays / days) *
+                            getCOGS(y);
 
-                          const ap =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital.apDays[y]
-                            ) *
-                              getCOGS(y)) /
-                            days;
+                          const apTotal =
+                            (apDays / days) *
+                            getCOGS(y);
+
+                          const netWorkingCapital =
+                            arTotal +
+                            inventoryTotal -
+                            apTotal;
 
                           return renderCalculated(
-                            ar + inventory - ap
+                            netWorkingCapital
                           );
                         })}
                       </tr>
 
-                      {/* =================================================
-                          CASH FROM WC ITEMS
 
-                          IMPORTANT:
-                          Previous year comes from ALL_MODEL_YEARS,
-                          not VISIBLE_YEARS.
+                      {/* =========================================================
+              CASH FROM WC ITEMS
 
-                          Example:
-                          Visible = 2022A-2027F
+              Formula:
 
-                          For 2022A:
-                          previous = 2021A
+              Previous Year NWC - Current Year NWC
 
-                          Even though 2021A is hidden, it is still
-                          used for the calculation.
-                      ================================================= */}
+              Example:
+
+              2021A NWC = 100
+              2022A NWC = 120
+
+              Cash from WC Items for 2022A:
+              100 - 120 = -20
+
+              Previous year comes from ALL_MODEL_YEARS,
+              NOT VISIBLE_YEARS.
+          ========================================================= */}
 
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4852,91 +5121,124 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             return renderCalculated(0);
                           }
 
+
+                          /* -----------------------------
+                             CURRENT YEAR NWC
+                          ----------------------------- */
+
                           const currentDays =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .daysInPeriod[y]
+                                ?.workingCapital
+                                ?.daysInPeriod?.[y]
                             ) || 365;
 
-                          const currentAR =
-                            (getNum(
+                          const currentARDays =
+                            getNum(
                               formData.corporateFinancialData
-                                .workingCapital.arDays[y]
-                            ) *
-                              getRevenue(y)) /
-                            currentDays;
+                                ?.drivers
+                                ?.workingCapital
+                                ?.arDays?.[y]
+                            );
+
+                          const currentInventoryDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.inventoryDays?.[y]
+                            );
+
+                          const currentAPDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.apDays?.[y]
+                            );
+
+
+                          const currentAR =
+                            (currentARDays / currentDays) *
+                            getRevenue(y);
 
                           const currentInventory =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital
-                                .inventoryDays[y]
-                            ) *
-                              getCOGS(y)) /
-                            currentDays;
+                            (currentInventoryDays / currentDays) *
+                            getCOGS(y);
 
                           const currentAP =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital.apDays[y]
-                            ) *
-                              getCOGS(y)) /
-                            currentDays;
+                            (currentAPDays / currentDays) *
+                            getCOGS(y);
 
                           const currentNWC =
                             currentAR +
                             currentInventory -
                             currentAP;
 
+
+                          /* -----------------------------
+                             PREVIOUS YEAR NWC
+                          ----------------------------- */
+
                           const previousDays =
                             getNum(
                               formData.corporateFinancialData
-                                .workingCapital
-                                .daysInPeriod[
-                              prevYear
-                              ]
+                                ?.workingCapital
+                                ?.daysInPeriod?.[prevYear]
                             ) || 365;
 
-                          const previousAR =
-                            (getNum(
+                          const previousARDays =
+                            getNum(
                               formData.corporateFinancialData
-                                .workingCapital.arDays[
-                              prevYear
-                              ]
-                            ) *
-                              getRevenue(prevYear)) /
-                            previousDays;
+                                ?.drivers
+                                ?.workingCapital
+                                ?.arDays?.[prevYear]
+                            );
+
+                          const previousInventoryDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.inventoryDays?.[prevYear]
+                            );
+
+                          const previousAPDays =
+                            getNum(
+                              formData.corporateFinancialData
+                                ?.drivers
+                                ?.workingCapital
+                                ?.apDays?.[prevYear]
+                            );
+
+
+                          const previousAR =
+                            (previousARDays / previousDays) *
+                            getRevenue(prevYear);
 
                           const previousInventory =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital
-                                .inventoryDays[
-                              prevYear
-                              ]
-                            ) *
-                              getCOGS(prevYear)) /
-                            previousDays;
+                            (previousInventoryDays / previousDays) *
+                            getCOGS(prevYear);
 
                           const previousAP =
-                            (getNum(
-                              formData.corporateFinancialData
-                                .workingCapital.apDays[
-                              prevYear
-                              ]
-                            ) *
-                              getCOGS(prevYear)) /
-                            previousDays;
+                            (previousAPDays / previousDays) *
+                            getCOGS(prevYear);
 
                           const previousNWC =
                             previousAR +
                             previousInventory -
                             previousAP;
 
+
+                          /* -----------------------------
+                             CASH FROM WC ITEMS
+            
+                             Previous NWC - Current NWC
+                          ----------------------------- */
+
                           return renderCalculated(
-                            previousNWC -
-                            currentNWC
+                            currentNWC - previousNWC
+
                           );
                         })}
                       </tr>
