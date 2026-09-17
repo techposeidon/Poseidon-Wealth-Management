@@ -21,21 +21,12 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 const currentYear = new Date().getFullYear();
 
-const FIRST_YEAR = 2021;
-const HISTORICAL_END_YEAR = 2023;
+const FIRST_YEAR = 2023;
 const WINDOW_SIZE = 6;
 
-const yearLabel = (year) =>
-  `${year}${year <= HISTORICAL_END_YEAR ? 'A' : 'F'}`;
-
 const ALL_MODEL_YEARS = Array.from(
-  {
-    length: Math.max(
-      currentYear - FIRST_YEAR + 1,
-      WINDOW_SIZE
-    )
-  },
-  (_, index) => yearLabel(FIRST_YEAR + index)
+  { length: WINDOW_SIZE },
+  (_, index) => String(FIRST_YEAR + index)
 );
 
 const CorporateProfileForm = ({ mode = 'complete' }) => {
@@ -888,95 +879,49 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     year,
     value
   ) => {
-    // Remove % if user types it
-    let cleanedValue = value.replace(/%/g, "");
-
-    // Allow empty input while editing
-    if (cleanedValue === "") {
-      if (subsection === null) {
-        handleSingleValueChange(
-          section,
-          null,
-          key,
-          ""
-        );
-      } else {
-        handleSingleValueChange(
-          section,
-          subsection,
-          key,
-          ""
-        );
-      }
+    // Only numbers and decimal point allowed
+    if (!/^\d*\.?\d*$/.test(value)) {
       return;
     }
 
-    // Only numbers and ONE decimal point
-    if (!/^\d*\.?\d*$/.test(cleanedValue)) {
+    // Only one decimal point allowed
+    if ((value.match(/\./g) || []).length > 1) {
       return;
     }
 
-    // Prevent values greater than 100
-    const numericValue = Number(cleanedValue);
+    // // Maximum 100 for percentage fields
+    // if (value !== "" && Number(value) > 100) {
+    //   return;
+    // }
 
-    if (!Number.isNaN(numericValue) && numericValue > 100) {
-      return;
-    }
+    setFormData((prev) => {
+      const updated = structuredClone(prev);
 
-    if (year !== undefined) {
-      setFormData((prev) => {
-        const updated = structuredClone(prev);
+      if (year !== undefined) {
 
         if (
-          section === "drivers" &&
-          subsection === "salesVolumeGrowth"
+          subsection === "salesVolumeGrowth" ||
+          subsection === "pricingIncreases" ||
+          subsection === "capex"
         ) {
-          if (!updated.corporateFinancialData.drivers.salesVolumeGrowth[key]) {
-            updated.corporateFinancialData.drivers.salesVolumeGrowth[key] = {};
+          if (!updated.corporateFinancialData.drivers[subsection][key]) {
+            updated.corporateFinancialData.drivers[subsection][key] = {};
           }
 
-          updated.corporateFinancialData.drivers.salesVolumeGrowth[key][year] =
-            cleanedValue;
+          updated.corporateFinancialData.drivers[subsection][key][year] =
+            value;
         }
 
-        else if (
-          section === "drivers" &&
-          subsection === "pricingIncreases"
-        ) {
-          if (!updated.corporateFinancialData.drivers.pricingIncreases[key]) {
-            updated.corporateFinancialData.drivers.pricingIncreases[key] = {};
-          }
-
-          updated.corporateFinancialData.drivers.pricingIncreases[key][year] =
-            cleanedValue;
-        }
-
-        else if (
-          section === "drivers" &&
-          subsection === "inflationRate"
-        ) {
-          if (!updated.corporateFinancialData.drivers.inflationRate) {
-            updated.corporateFinancialData.drivers.inflationRate = {};
-          }
-
+        else if (subsection === "inflationRate") {
           updated.corporateFinancialData.drivers.inflationRate[year] =
-            cleanedValue;
+            value;
         }
 
-        return updated;
-      });
+      }
 
-      return;
-    }
-
-    handleSingleValueChange(
-      section,
-      subsection,
-      key,
-      cleanedValue
-    );
+      return updated;
+    });
   };
-
 
   // =========================================================
   // PERCENTAGE TABLE INPUT
@@ -1422,7 +1367,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       }
 
 
-      // 2021A and 2022A are manual inputs
       const historicalYears = ALL_MODEL_YEARS.slice(0, 2);
 
       for (const year of historicalYears) {
@@ -3103,10 +3047,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                 STEP 3: REVENUE SCHEDULE
             ==================================================== */}
 
-            {/* ====================================================
-    STEP 3: REVENUE SCHEDULE
-==================================================== */}
-
             {step === 3 && (
               <div className="space-y-6">
 
@@ -3174,12 +3114,12 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             .drivers?.otherInputs
                             ?.plantCapacity ?? ""
                         }
-                        onChange={(e) =>
-                          handleGlobalRevenueInputChange(
-                            "plantCapacity",
-                            e.target.value
-                          )
-                        }
+                        // onChange={(e) =>
+                        //   handleGlobalRevenueInputChange(
+                        //     "plantCapacity",
+                        //     e.target.value
+                        //   )
+                        // }
                         className="w-full px-3 py-2 border rounded text-sm"
                         placeholder="1600"
                       />
@@ -3367,9 +3307,15 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           >
                             <input
                               type="text"
+                              // value={
+                              //   formData.corporateFinancialData
+                              //     .revenue?.plantCapacity?.[y] ?? ""
+                              // }
+
                               value={
                                 formData.corporateFinancialData
-                                  .revenue?.plantCapacity?.[y] ?? ""
+                                  .drivers?.otherInputs
+                                  ?.plantCapacity ?? ""
                               }
                               readOnly
                               className="w-full px-2 py-1.5 border rounded text-sm text-center bg-gray-50"
