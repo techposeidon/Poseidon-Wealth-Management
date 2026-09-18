@@ -131,12 +131,59 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
           countryRiskPremium: '',
           preTaxCostOfDebt: '',
           taxRate: '',
-          targetDebtRatio: ''
+          targetDebtRatio: '',
+
+          // Capital Structure
+          totalDebt: '',
+          marketCapitalization: ''
         },
 
+        waccPeers: [
+          {
+            name: '',
+            region: '',
+            debt: '',
+            equity: '',
+            taxRate: '',
+            leveredBeta: ''
+          },
+          {
+            name: '',
+            region: '',
+            debt: '',
+            equity: '',
+            taxRate: '',
+            leveredBeta: ''
+          },
+          {
+            name: '',
+            region: '',
+            debt: '',
+            equity: '',
+            taxRate: '',
+            leveredBeta: ''
+          },
+          {
+            name: '',
+            region: '',
+            debt: '',
+            equity: '',
+            taxRate: '',
+            leveredBeta: ''
+          },
+          {
+            name: '',
+            region: '',
+            debt: '',
+            equity: '',
+            taxRate: '',
+            leveredBeta: ''
+          }
+        ],
+
         otherInputs: {
-          plantCapacity: '1600',
-          interestExpense: '2520',
+          plantCapacity: '',
+          interestExpense: '',
           terminalGrowthRate: '',
           terminalEbitdaMultiple: '',
           sharesOutstanding: '',
@@ -293,6 +340,321 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   // ============================================================
   // GENERAL HELPERS
   // ============================================================
+
+
+
+
+  // HELPERS FOR THE WACC 
+
+  // =========================================================
+  // WACC CALCULATIONS
+  // =========================================================
+
+  const getWaccPeers = () =>
+    formData.corporateFinancialData?.drivers?.waccPeers || [];
+
+
+  // Average Unlevered Beta from WACC Peer Comparison
+  const getAverageUnleveredBeta = () => {
+
+    const values = getWaccPeers()
+      .map((peer) => {
+
+        const debt = Number(peer.debt);
+        const equity = Number(peer.equity);
+        const taxRate = Number(peer.taxRate);
+        const leveredBeta = Number(peer.leveredBeta);
+
+        if (
+          !Number.isFinite(debt) ||
+          !Number.isFinite(equity) ||
+          !Number.isFinite(taxRate) ||
+          !Number.isFinite(leveredBeta) ||
+          equity === 0
+        ) {
+          return null;
+        }
+
+        const debtEquity = debt / equity;
+
+        // Unlevered Beta
+        return (
+          leveredBeta /
+          (
+            1 +
+            (1 - taxRate / 100) * debtEquity
+          )
+        );
+
+      })
+      .filter((value) => value !== null);
+
+    if (!values.length) return 0;
+
+    return (
+      values.reduce((sum, value) => sum + value, 0) /
+      values.length
+    );
+  };
+
+
+  // Current Debt / Equity
+  const getCurrentDebtEquity = () => {
+
+    const debt =
+      Number(
+        formData.corporateFinancialData?.drivers?.wacc?.totalDebt
+      ) || 0;
+
+    const equity =
+      Number(
+        formData.corporateFinancialData?.drivers?.wacc
+          ?.marketCapitalization
+      ) || 0;
+
+    if (equity === 0) return 0;
+
+    return debt / equity;
+  };
+
+
+  // Levered Beta 4
+  const getLeveredBeta4 = () => {
+
+    const averageUnleveredBeta =
+      getAverageUnleveredBeta();
+
+    const taxRate =
+      Number(
+        formData.corporateFinancialData?.drivers?.wacc?.taxRate
+      ) || 0;
+
+    const debtEquity =
+      getCurrentDebtEquity();
+
+    return (
+      averageUnleveredBeta *
+      (
+        1 +
+        (1 - taxRate / 100) *
+        debtEquity
+      )
+    );
+  };
+
+
+  // Equity Risk Premium
+  const getEquityRiskPremium = () => {
+
+    const marketRiskPremium =
+      Number(
+        formData.corporateFinancialData?.drivers?.wacc
+          ?.marketRiskPremium
+      ) || 0;
+
+    const leveredBeta =
+      getLeveredBeta4();
+
+    return (
+      marketRiskPremium *
+      leveredBeta
+    );
+  };
+
+
+  // Cost of Equity
+  const getCostOfEquity = () => {
+
+    const riskFreeRate =
+      Number(
+        formData.corporateFinancialData?.drivers?.wacc
+          ?.riskFreeRate
+      ) || 0;
+
+    const equityRiskPremium =
+      getEquityRiskPremium();
+
+    const countryRiskPremium =
+      Number(
+        formData.corporateFinancialData?.drivers?.wacc
+          ?.countryRiskPremium
+      ) || 0;
+
+    return (
+      riskFreeRate +
+      equityRiskPremium +
+      countryRiskPremium
+    );
+  };
+
+
+  // Total Capitalization
+  const getTotalCapitalization = () => {
+    const debt = getNum(
+      formData.corporateFinancialData?.drivers?.wacc?.totalDebt
+    );
+
+    const equity = getNum(
+      formData.corporateFinancialData?.drivers?.wacc?.marketCapitalization
+    );
+
+    if (debt === 0 && equity === 0) {
+      return 0;
+    }
+
+    return debt + equity;
+  };
+
+
+  // Current Debt Weight
+  const getCurrentDebtWeight = () => {
+    const debt = getNum(
+      formData.corporateFinancialData?.drivers?.wacc?.totalDebt
+    );
+
+    const totalCapital = getTotalCapitalization();
+
+    if (totalCapital === 0) {
+      return 0;
+    }
+
+    return (debt / totalCapital) * 100;
+  };
+
+  // Current Equity Weight
+  const getCurrentEquityWeight = () => {
+    const equity = getNum(
+      formData.corporateFinancialData?.drivers?.wacc?.marketCapitalization
+    );
+
+    const totalCapital = getTotalCapitalization();
+
+    if (totalCapital === 0) {
+      return 0;
+    }
+
+    return (equity / totalCapital) * 100;
+  };
+
+
+  // Target Debt Weight
+  const getTargetDebtWeight = () => {
+    const value =
+      formData.corporateFinancialData?.drivers?.wacc?.targetDebtRatio;
+
+    if (value === "" || value === undefined || value === null) {
+      return 0;
+    }
+
+    return Number(value) || 0;
+  };
+
+
+  // Target Equity Weight
+  const getTargetEquityWeight = () => {
+    const targetDebt = getTargetDebtWeight();
+
+    if (targetDebt === 0) {
+      return 0;
+    }
+
+    return 100 - targetDebt;
+  };
+
+
+  // Current Debt / Equity
+  const getCurrentDebtEquityPercent = () => {
+    const debt = getNum(
+      formData.corporateFinancialData?.drivers?.wacc?.totalDebt
+    );
+
+    const equity = getNum(
+      formData.corporateFinancialData?.drivers?.wacc?.marketCapitalization
+    );
+
+    if (equity === 0) {
+      return 0;
+    }
+
+    return (debt / equity) * 100;
+  };
+
+
+  // Target Debt / Equity
+  const getTargetDebtEquity = () => {
+    const targetDebt = getTargetDebtWeight();
+
+    const targetEquity = getTargetEquityWeight();
+
+    if (targetEquity === 0) {
+      return 0;
+    }
+
+    return (targetDebt / targetEquity) * 100;
+  };
+
+
+  // After-Tax Cost of Debt
+  const getAfterTaxCostOfDebt = () => {
+
+    const preTaxCostOfDebt =
+      Number(
+        formData.corporateFinancialData?.drivers?.wacc
+          ?.preTaxCostOfDebt
+      ) || 0;
+
+    const taxRate =
+      Number(
+        formData.corporateFinancialData?.drivers?.wacc
+          ?.taxRate
+      ) || 0;
+
+    return (
+      preTaxCostOfDebt *
+      (1 - taxRate / 100)
+    );
+  };
+
+
+  // WACC
+  const getWACC = () => {
+
+    const targetDebtWeight =
+      getTargetDebtWeight() / 100;
+
+    const targetEquityWeight =
+      getTargetEquityWeight() / 100;
+
+    const afterTaxCostOfDebt =
+      getAfterTaxCostOfDebt();
+
+    const costOfEquity =
+      getCostOfEquity();
+
+    return (
+      targetDebtWeight * afterTaxCostOfDebt +
+      targetEquityWeight * costOfEquity
+    );
+  };
+
+
+  // Numeric-only handler
+  const handleWaccNumericChange = (
+    field,
+    value
+  ) => {
+
+    if (!/^\d*\.?\d*$/.test(value)) {
+      return;
+    }
+
+    handleSingleValueChange(
+      "drivers",
+      "wacc",
+      field,
+      value
+    );
+  };
 
   const getNum = (value) => {
     if (
@@ -889,22 +1251,30 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       return;
     }
 
-    // // Maximum 100 for percentage fields
-    // if (value !== "" && Number(value) > 100) {
-    //   return;
-    // }
-
     setFormData((prev) => {
       const updated = structuredClone(prev);
 
       if (year !== undefined) {
 
+        // Step 4 - Costs Inflation
         if (
+          section === "costs" &&
+          subsection === null &&
+          key === "inflation"
+        ) {
+          updated.corporateFinancialData.costs.inflation[year] =
+            value;
+        }
+
+        // Step 2 - Sales Volume Growth / Pricing / Capex
+        else if (
           subsection === "salesVolumeGrowth" ||
           subsection === "pricingIncreases" ||
           subsection === "capex"
         ) {
-          if (!updated.corporateFinancialData.drivers[subsection][key]) {
+          if (
+            !updated.corporateFinancialData.drivers[subsection][key]
+          ) {
             updated.corporateFinancialData.drivers[subsection][key] = {};
           }
 
@@ -912,11 +1282,11 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
             value;
         }
 
+        // Step 2 - Drivers Inflation Rate
         else if (subsection === "inflationRate") {
           updated.corporateFinancialData.drivers.inflationRate[year] =
             value;
         }
-
       }
 
       return updated;
@@ -935,28 +1305,32 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   ) => {
     let value = "";
 
-    if (
-      subsection === "salesVolumeGrowth"
-    ) {
+    if (subsection === "salesVolumeGrowth") {
       value =
         formData.corporateFinancialData.drivers
           .salesVolumeGrowth?.[key]?.[year] ?? "";
     }
 
-    else if (
-      subsection === "pricingIncreases"
-    ) {
+    else if (subsection === "pricingIncreases") {
       value =
         formData.corporateFinancialData.drivers
           .pricingIncreases?.[key]?.[year] ?? "";
     }
 
-    else if (
-      subsection === "inflationRate"
-    ) {
+    else if (subsection === "inflationRate") {
       value =
         formData.corporateFinancialData.drivers
           .inflationRate?.[year] ?? "";
+    }
+
+    else if (
+      section === "costs" &&
+      subsection === null &&
+      key === "inflation"
+    ) {
+      value =
+        formData.corporateFinancialData.costs
+          ?.inflation?.[year] ?? "";
     }
 
     return (
@@ -988,28 +1362,39 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   const renderSinglePercentageInput = (
     section,
     subsection,
-    key
+    field
   ) => {
     const value =
-      formData.corporateFinancialData[section]?.[subsection]?.[key] ?? "";
+      formData.corporateFinancialData?.[section]?.[subsection]?.[field] ?? "";
 
     return (
-      <input
-        type="text"
-        inputMode="decimal"
-        value={value}
-        placeholder="0%"
-        onChange={(e) =>
-          handlePercentageChange(
-            section,
-            subsection,
-            key,
-            undefined,
-            e.target.value
-          )
-        }
-        className="w-full px-3 py-2 border rounded text-sm"
-      />
+      <div className="relative">
+        <input
+          type="text"
+          inputMode="decimal"
+          value={value}
+          onChange={(e) => {
+            const newValue = e.target.value;
+
+            if (!/^\d*\.?\d*$/.test(newValue)) {
+              return;
+            }
+
+            handleSingleValueChange(
+              section,
+              subsection,
+              field,
+              newValue
+            );
+          }}
+          className="w-full px-3 py-2 pr-7 border rounded text-sm text-center"
+          placeholder="Enter value"
+        />
+
+        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">
+          %
+        </span>
+      </div>
     );
   };
 
@@ -1091,7 +1476,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
           /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
         )
       ) {
-        toast.error('Please enter a valid Company PAN');
+        toast.error("Please enter a valid Company PAN");
         return false;
       }
 
@@ -1099,7 +1484,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         !formData.cinNumber ||
         !formData.cinNumber.trim()
       ) {
-        toast.error('CIN is required');
+        toast.error("CIN is required");
         return false;
       }
 
@@ -1107,7 +1492,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         !formData.companyAddress ||
         !formData.companyAddress.trim()
       ) {
-        toast.error('Company Address is required');
+        toast.error("Company Address is required");
         return false;
       }
     }
@@ -1121,8 +1506,14 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       const drivers =
         formData.corporateFinancialData?.drivers;
 
-      const wacc = drivers?.wacc;
-      const otherInputs = drivers?.otherInputs;
+      const wacc =
+        drivers?.wacc;
+
+      const otherInputs =
+        drivers?.otherInputs;
+
+      const waccPeers =
+        drivers?.waccPeers || [];
 
 
       // ----------------------------------------------------------
@@ -1133,16 +1524,15 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         drivers?.driverSwitch === undefined ||
         drivers?.driverSwitch === null
       ) {
-        toast.error('Please select a Driver Case');
+        toast.error("Please select a Driver Case");
         return false;
       }
 
 
       // ----------------------------------------------------------
       // SALES VOLUME GROWTH
-      // Validate ALL 3 cases for all visible years
       // ----------------------------------------------------------
-      const cases = ['best', 'base', 'worst'];
+      const cases = ["best", "base", "worst"];
 
       for (const caseType of cases) {
 
@@ -1167,7 +1557,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
       // ----------------------------------------------------------
       // PRICING INCREASES
-      // Validate ALL 3 cases
       // ----------------------------------------------------------
       for (const caseType of cases) {
 
@@ -1192,7 +1581,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
       // ----------------------------------------------------------
       // CAPEX
-      // Validate ALL 3 cases
       // ----------------------------------------------------------
       for (const caseType of cases) {
 
@@ -1256,7 +1644,9 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
           arDays === undefined ||
           arDays === null
         ) {
-          toast.error(`AR Days is required for ${year}`);
+          toast.error(
+            `AR Days is required for ${year}`
+          );
           return false;
         }
 
@@ -1278,61 +1668,170 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
           apDays === undefined ||
           apDays === null
         ) {
-          toast.error(`AP Days is required for ${year}`);
+          toast.error(
+            `AP Days is required for ${year}`
+          );
           return false;
         }
       }
 
 
-      // ----------------------------------------------------------
-      // WACC
-      // ----------------------------------------------------------
+      // ==========================================================
+      // WACC INPUTS
+      // ==========================================================
+
       const waccFields = [
-        ['riskFreeRate', 'Risk Free Rate'],
-        ['marketRiskPremium', 'Market Risk Premium'],
-        ['countryRiskPremium', 'Country Risk Premium'],
-        ['preTaxCostOfDebt', 'Pre-Tax Cost of Debt'],
-        ['taxRate', 'Tax Rate'],
-        ['targetDebtRatio', 'Target Debt Ratio']
+        ["riskFreeRate", "Risk Free Rate"],
+        ["marketRiskPremium", "Market Risk Premium"],
+        ["countryRiskPremium", "Country Risk Premium"],
+        ["preTaxCostOfDebt", "Pre-Tax Cost of Debt"],
+        ["taxRate", "Tax Rate"],
+        ["targetDebtRatio", "Target Debt Ratio"],
+        ["totalDebt", "Total Debt"],
+        ["marketCapitalization", "Market Capitalization"]
       ];
+
 
       for (const [field, label] of waccFields) {
 
-        const value = wacc?.[field];
+        const value =
+          wacc?.[field];
 
         if (
           value === "" ||
           value === undefined ||
           value === null
         ) {
-          toast.error(`${label} is required`);
+          toast.error(
+            `${label} is required`
+          );
           return false;
         }
       }
 
 
-      // ----------------------------------------------------------
+      // ==========================================================
+      // WACC PEER VALIDATION
+      // ==========================================================
+
+      for (let i = 0; i < waccPeers.length; i++) {
+
+        const peer = waccPeers[i];
+
+
+        // NAME
+        if (!peer.name?.trim()) {
+
+          toast.error(
+            `WACC Peer ${i + 1}: Name is required`
+          );
+
+          return false;
+        }
+
+
+        // REGION
+        if (!peer.region?.trim()) {
+
+          toast.error(
+            `WACC Peer ${i + 1}: Region is required`
+          );
+
+          return false;
+        }
+
+
+        // DEBT
+        if (
+          peer.debt === "" ||
+          peer.debt === undefined ||
+          peer.debt === null
+        ) {
+
+          toast.error(
+            `WACC Peer ${i + 1}: Debt is required`
+          );
+
+          return false;
+        }
+
+
+        // EQUITY
+        if (
+          peer.equity === "" ||
+          peer.equity === undefined ||
+          peer.equity === null
+        ) {
+
+          toast.error(
+            `WACC Peer ${i + 1}: Equity is required`
+          );
+
+          return false;
+        }
+
+
+        // AVERAGE TAX RATE
+        if (
+          peer.taxRate === "" ||
+          peer.taxRate === undefined ||
+          peer.taxRate === null
+        ) {
+
+          toast.error(
+            `WACC Peer ${i + 1}: Average Tax Rate is required`
+          );
+
+          return false;
+        }
+
+
+        // LEVERED BETA
+        if (
+          peer.leveredBeta === "" ||
+          peer.leveredBeta === undefined ||
+          peer.leveredBeta === null
+        ) {
+
+          toast.error(
+            `WACC Peer ${i + 1}: Levered Beta is required`
+          );
+
+          return false;
+        }
+      }
+
+
+      // ==========================================================
       // OTHER INPUTS
-      // ----------------------------------------------------------
+      // ==========================================================
+
       const otherFields = [
-        ['plantCapacity', 'Plant Capacity'],
-        ['interestExpense', 'Interest Expense'],
-        ['terminalGrowthRate', 'Terminal Growth Rate'],
-        ['terminalEbitdaMultiple', 'Terminal EBITDA Multiple'],
-        ['sharesOutstanding', 'Shares Outstanding'],
-        ['currentStockPrice', 'Current Stock Price']
+        ["plantCapacity", "Plant Capacity"],
+        ["interestExpense", "Interest Expense"],
+        ["terminalGrowthRate", "Terminal Growth Rate"],
+        ["terminalEbitdaMultiple", "Terminal EBITDA Multiple"],
+        ["sharesOutstanding", "Shares Outstanding"],
+        ["currentStockPrice", "Current Stock Price"],
+        ["netDebt", "Net Debt"]
       ];
+
 
       for (const [field, label] of otherFields) {
 
-        const value = otherInputs?.[field];
+        const value =
+          otherInputs?.[field];
 
         if (
           value === "" ||
           value === undefined ||
           value === null
         ) {
-          toast.error(`${label} is required`);
+
+          toast.error(
+            `${label} is required`
+          );
+
           return false;
         }
       }
@@ -1367,7 +1866,9 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       }
 
 
-      const historicalYears = ALL_MODEL_YEARS.slice(0, 2);
+      const historicalYears =
+        ALL_MODEL_YEARS.slice(0, 2);
+
 
       for (const year of historicalYears) {
 
@@ -1415,11 +1916,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         ALL_MODEL_YEARS.slice(0, 2);
 
 
-      // ----------------------------------------------------------
       // COST INFLATION
-      // 2021A and 2022A are manual
-      // 2023A onward comes from Drivers automatically
-      // ----------------------------------------------------------
       for (const year of historicalYears) {
 
         const value =
@@ -1438,15 +1935,13 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       }
 
 
-      // ----------------------------------------------------------
       // VARIABLE COSTS
-      // 2021A and 2022A are manual
-      // ----------------------------------------------------------
       const variableItems = [
-        ['materials', 'Materials'],
-        ['packaging', 'Packaging'],
-        ['transportation', 'Transportation']
+        ["materials", "Materials"],
+        ["packaging", "Packaging"],
+        ["transportation", "Transportation"]
       ];
+
 
       for (const year of historicalYears) {
 
@@ -1469,15 +1964,13 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       }
 
 
-      // ----------------------------------------------------------
       // FIXED COSTS
-      // 2021A and 2022A are manual
-      // ----------------------------------------------------------
       const fixedItems = [
-        ['labor', 'Labor'],
-        ['utilities', 'Utilities'],
-        ['insurance', 'Insurance']
+        ["labor", "Labor"],
+        ["utilities", "Utilities"],
+        ["insurance", "Insurance"]
       ];
+
 
       for (const year of historicalYears) {
 
@@ -1514,12 +2007,12 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
 
       const fields = [
-        ['sgna', 'SG&A'],
-        ['other', 'Other'],
-        ['depreciation', 'Depreciation'],
-        ['interest', 'Interest'],
-        ['currentTax', 'Current Tax'],
-        ['deferredTax', 'Deferred Tax']
+        ["sgna", "SG&A"],
+        ["other", "Other"],
+        ["depreciation", "Depreciation"],
+        ["interest", "Interest"],
+        ["currentTax", "Current Tax"],
+        ["deferredTax", "Deferred Tax"]
       ];
 
 
@@ -1581,6 +2074,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
     return true;
   };
+
 
   const handleNext = () => {
     if (!validateStep()) return;
@@ -1734,15 +2228,13 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     return getSalesVolumeUnits(year);
   };
 
-  // Inflation logic:
-  // 2021A & 2022A = user input
-  // 2023A onward = Step 2 selected Inflation Rate
+
   const getCostScheduleInflation = (year) => {
     const yearIndex = ALL_MODEL_YEARS.indexOf(year);
 
     if (yearIndex === -1) return 0;
 
-    // 2021A and 2022A are user inputs
+
     if (yearIndex <= 1) {
       return getNum(
         formData.corporateFinancialData?.costs
@@ -1750,7 +2242,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       );
     }
 
-    // 2023A onward comes from Step 2 Drivers
     return getNum(
       formData.corporateFinancialData?.drivers
         ?.inflationRate?.[year]
@@ -2313,10 +2804,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     ========================================================= */}
 
                 <h2 className="text-2xl font-serif flex items-center gap-2">
-                  <TrendingUp
-                    size={24}
-                    className="text-[#4D5324]"
-                  />
+                  <TrendingUp size={24} className="text-[#4D5324]" />
                   Drivers
                 </h2>
 
@@ -2344,17 +2832,9 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                     }
                     className="w-full px-4 py-3 bg-white border rounded-xl"
                   >
-                    <option value="1">
-                      1 - Best
-                    </option>
-
-                    <option value="2">
-                      2 - Base
-                    </option>
-
-                    <option value="3">
-                      3 - Worst
-                    </option>
+                    <option value="1">1 - Best</option>
+                    <option value="2">2 - Base</option>
+                    <option value="3">3 - Worst</option>
                   </select>
                 </div>
 
@@ -2376,8 +2856,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                     </thead>
 
                     <tbody>
-
-                      {/* SELECTED VALUE */}
 
                       <tr className="border-t bg-[#F8F8F4]">
 
@@ -2411,34 +2889,31 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       </tr>
 
 
-                      {/* BEST / BASE / WORST */}
+                      {["best", "base", "worst"].map((caseType) => (
 
-                      {["best", "base", "worst"].map(
-                        (caseType) => (
-                          <tr
-                            key={caseType}
-                            className="border-t"
-                          >
+                        <tr key={caseType} className="border-t">
 
-                            <td className="px-2 py-2 text-xs font-semibold capitalize">
-                              {caseType} Case
-                            </td>
+                          <td className="px-2 py-2 text-xs font-semibold capitalize">
+                            {caseType} Case
+                          </td>
 
-                            {VISIBLE_YEARS.map((y) =>
-                              renderPercentageInput(
-                                "drivers",
-                                "salesVolumeGrowth",
-                                caseType,
-                                y
-                              )
-                            )}
+                          {VISIBLE_YEARS.map((y) =>
+                            renderPercentageInput(
+                              "drivers",
+                              "salesVolumeGrowth",
+                              caseType,
+                              y
+                            )
+                          )}
 
-                          </tr>
-                        )
-                      )}
+                        </tr>
+
+                      ))}
 
                     </tbody>
+
                   </table>
+
                 </div>
 
 
@@ -2459,8 +2934,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                     </thead>
 
                     <tbody>
-
-                      {/* SELECTED VALUE */}
 
                       <tr className="border-t bg-[#F8F8F4]">
 
@@ -2494,40 +2967,36 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       </tr>
 
 
-                      {/* BEST / BASE / WORST */}
+                      {["best", "base", "worst"].map((caseType) => (
 
-                      {["best", "base", "worst"].map(
-                        (caseType) => (
-                          <tr
-                            key={caseType}
-                            className="border-t"
-                          >
+                        <tr key={caseType} className="border-t">
 
-                            <td className="px-2 py-2 text-xs font-semibold capitalize">
-                              {caseType} Case
-                            </td>
+                          <td className="px-2 py-2 text-xs font-semibold capitalize">
+                            {caseType} Case
+                          </td>
 
-                            {VISIBLE_YEARS.map((y) =>
-                              renderPercentageInput(
-                                "drivers",
-                                "pricingIncreases",
-                                caseType,
-                                y
-                              )
-                            )}
+                          {VISIBLE_YEARS.map((y) =>
+                            renderPercentageInput(
+                              "drivers",
+                              "pricingIncreases",
+                              caseType,
+                              y
+                            )
+                          )}
 
-                          </tr>
-                        )
-                      )}
+                        </tr>
+
+                      ))}
 
                     </tbody>
+
                   </table>
+
                 </div>
 
 
                 {/* =========================================================
         CAPITAL EXPENDITURE
-        NOT PERCENTAGE
     ========================================================= */}
 
                 <div className="overflow-x-auto">
@@ -2543,8 +3012,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                     </thead>
 
                     <tbody>
-
-                      {/* SELECTED VALUE */}
 
                       <tr className="border-t bg-[#F8F8F4]">
 
@@ -2578,67 +3045,77 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       </tr>
 
 
-                      {/* BEST / BASE / WORST */}
+                      {["best", "base", "worst"].map((caseType) => (
 
-                      {["best", "base", "worst"].map(
-                        (caseType) => (
-                          <tr
-                            key={caseType}
-                            className="border-t"
-                          >
+                        <tr key={caseType} className="border-t">
 
-                            <td className="px-2 py-2 text-xs font-semibold capitalize">
-                              {caseType} Case
-                            </td>
+                          <td className="px-2 py-2 text-xs font-semibold capitalize">
+                            {caseType} Case
+                          </td>
 
-                            {VISIBLE_YEARS.map((y) =>
-                              renderInput(
-                                "drivers",
-                                "capex",
-                                caseType,
-                                y
-                              )
-                            )}
+                          {VISIBLE_YEARS.map((y) =>
+                            renderInput(
+                              "drivers",
+                              "capex",
+                              caseType,
+                              y
+                            )
+                          )}
 
-                          </tr>
-                        )
-                      )}
+                        </tr>
+
+                      ))}
 
                     </tbody>
+
                   </table>
+
                 </div>
 
 
-                {/* ====== INFLATION RATE 0% - 100%=============== */}
-
+                {/* =========================================================
+        INFLATION RATE
+    ========================================================= */}
 
                 <div className="overflow-x-auto">
-                  <h3 className="font-bold text-sm mb-2">Inflation Rate (%)</h3>
+
+                  <h3 className="font-bold text-sm mb-2">
+                    Inflation Rate (%)
+                  </h3>
 
                   <table className="w-full min-w-[950px]">
-                    <thead>{renderYearHeaders("Item")}</thead>
+
+                    <thead>
+                      {renderYearHeaders("Item")}
+                    </thead>
 
                     <tbody>
+
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Inflation Rate
                         </td>
 
                         {VISIBLE_YEARS.map((y) => {
+
                           const inflationValue =
-                            formData.corporateFinancialData?.drivers?.inflationRate?.[y] ?? "";
+                            formData.corporateFinancialData?.drivers
+                              ?.inflationRate?.[y] ?? "";
 
                           return (
                             <td key={y} className="px-2 py-2">
+
                               <div className="relative">
+
                                 <input
                                   type="text"
                                   inputMode="decimal"
                                   value={inflationValue}
                                   onChange={(e) => {
+
                                     let value = e.target.value;
 
-                                    // Allow the input to become completely empty
                                     if (value === "") {
                                       handleSingleValueChange(
                                         "drivers",
@@ -2649,22 +3126,12 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                                       return;
                                     }
 
-                                    // Remove % if user types it
                                     value = value.replace(/%/g, "");
 
-                                    // Allow only numbers and one decimal point
                                     if (!/^\d*\.?\d*$/.test(value)) {
                                       return;
                                     }
 
-                                    // Allow only 0 to 100
-                                    const numericValue = Number(value);
-
-                                    if (numericValue > 100) {
-                                      return;
-                                    }
-
-                                    // Save the value
                                     handleSingleValueChange(
                                       "drivers",
                                       "inflationRate",
@@ -2679,17 +3146,26 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                                 <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm pointer-events-none">
                                   %
                                 </span>
+
                               </div>
+
                             </td>
                           );
+
                         })}
+
                       </tr>
+
                     </tbody>
+
                   </table>
+
                 </div>
 
 
-                {/* ======== WORKING CAPITAL NOT PERCENTAGE ======= */}
+                {/* =========================================================
+        WORKING CAPITAL
+    ========================================================= */}
 
                 <div className="overflow-x-auto">
 
@@ -2711,10 +3187,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         "apDays",
                       ].map((item) => (
 
-                        <tr
-                          key={item}
-                          className="border-t"
-                        >
+                        <tr key={item} className="border-t">
 
                           <td className="px-2 py-2 text-xs font-semibold">
 
@@ -2740,126 +3213,1418 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       ))}
 
                     </tbody>
+
                   </table>
+
                 </div>
 
 
                 {/* =========================================================
-        WACC COMPONENTS
-        PERCENTAGE FIELDS = 0% TO 100%
+        WACC ANALYSIS
     ========================================================= */}
 
                 <div className="border-t pt-4">
 
-                  <h3 className="font-bold text-sm mb-2">
-                    WACC Components
+                  <h3 className="font-bold text-sm mb-4">
+                    WACC Analysis
                   </h3>
 
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl">
+
+                  {/* =========================================================
+          WACC PEER COMPARISON
+      ========================================================= */}
+
+                  <div className="overflow-x-auto mb-6">
+
+                    <h4 className="font-bold text-sm mb-2">
+                      WACC Peer Comparison
+                    </h4>
+
+                    <table className="w-full min-w-[1200px] border-collapse">
+
+                      <thead>
+
+                        <tr className="border-b border-[#4D5324]">
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Name
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Region
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-center">
+                            Debt
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-center">
+                            Equity
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-center">
+                            Average Tax Rate
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-center">
+                            Debt / Equity
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-center">
+                            Debt / Capital
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-center">
+                            Levered Beta
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-center">
+                            Unlevered Beta
+                          </th>
+
+                        </tr>
+
+                      </thead>
 
 
-                    {/* Risk Free Rate */}
+                      <tbody>
+
+                        {formData.corporateFinancialData?.drivers?.waccPeers?.map(
+                          (peer, index) => {
+
+                            const debt = Number(peer.debt) || 0;
+                            const equity = Number(peer.equity) || 0;
+                            const taxRate = Number(peer.taxRate) || 0;
+                            const leveredBeta = Number(peer.leveredBeta) || 0;
+
+                            const debtEquity =
+                              equity !== 0
+                                ? (debt / equity) * 100
+                                : 0;
+
+                            const debtCapital =
+                              debt + equity !== 0
+                                ? (debt / (debt + equity)) * 100
+                                : 0;
+
+                            const unleveredBeta =
+                              equity !== 0
+                                ? leveredBeta /
+                                (
+                                  1 +
+                                  (1 - taxRate / 100) *
+                                  (debt / equity)
+                                )
+                                : 0;
+
+                            const updatePeer = (field, value) => {
+
+                              setFormData((prev) => {
+
+                                const updated = structuredClone(prev);
+
+                                updated
+                                  .corporateFinancialData
+                                  .drivers
+                                  .waccPeers[index][field] = value;
+
+                                return updated;
+
+                              });
+
+                            };
+
+                            return (
+
+                              <tr
+                                key={index}
+                                className="border-t"
+                              >
+
+                                <td className="px-2 py-2">
+
+                                  <input
+                                    type="text"
+                                    value={peer.name}
+                                    onChange={(e) =>
+                                      updatePeer(
+                                        "name",
+                                        e.target.value
+                                      )
+                                    }
+                                    className="w-full min-w-[150px] px-2 py-1.5 border rounded text-sm"
+                                    placeholder="Company name"
+                                  />
+
+                                </td>
+
+
+                                <td className="px-2 py-2">
+
+                                  <input
+                                    type="text"
+                                    value={peer.region}
+                                    onChange={(e) =>
+                                      updatePeer(
+                                        "region",
+                                        e.target.value
+                                      )
+                                    }
+                                    className="w-full min-w-[120px] px-2 py-1.5 border rounded text-sm"
+                                    placeholder="Region"
+                                  />
+
+                                </td>
+
+
+                                <td className="px-2 py-2">
+
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={peer.debt}
+                                    onChange={(e) => {
+
+                                      const value = e.target.value;
+
+                                      if (!/^\d*\.?\d*$/.test(value)) {
+                                        return;
+                                      }
+
+                                      updatePeer("debt", value);
+
+                                    }}
+                                    className="w-full min-w-[110px] px-2 py-1.5 border rounded text-sm text-center"
+                                    placeholder="0"
+                                  />
+
+                                </td>
+
+
+                                <td className="px-2 py-2">
+
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={peer.equity}
+                                    onChange={(e) => {
+
+                                      const value = e.target.value;
+
+                                      if (!/^\d*\.?\d*$/.test(value)) {
+                                        return;
+                                      }
+
+                                      updatePeer("equity", value);
+
+                                    }}
+                                    className="w-full min-w-[110px] px-2 py-1.5 border rounded text-sm text-center"
+                                    placeholder="0"
+                                  />
+
+                                </td>
+
+
+                                <td className="px-2 py-2">
+
+                                  <div className="relative">
+
+                                    <input
+                                      type="text"
+                                      inputMode="decimal"
+                                      value={peer.taxRate}
+                                      onChange={(e) => {
+
+                                        const value = e.target.value;
+
+                                        if (!/^\d*\.?\d*$/.test(value)) {
+                                          return;
+                                        }
+
+                                        updatePeer(
+                                          "taxRate",
+                                          value
+                                        );
+
+                                      }}
+                                      className="w-full min-w-[110px] px-2 py-1.5 pr-7 border rounded text-sm text-center"
+                                      placeholder="0"
+                                    />
+
+                                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 text-xs">
+                                      %
+                                    </span>
+
+                                  </div>
+
+                                </td>
+
+
+                                {/* CALCULATED */}
+
+                                <td className="px-2 py-2">
+
+                                  <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                    {equity !== 0
+                                      ? `${debtEquity.toFixed(2)}%`
+                                      : "—"}
+
+                                  </div>
+
+                                </td>
+
+
+                                {/* CALCULATED */}
+
+                                <td className="px-2 py-2">
+
+                                  <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                    {debt + equity !== 0
+                                      ? `${debtCapital.toFixed(2)}%`
+                                      : "—"}
+
+                                  </div>
+
+                                </td>
+
+
+                                {/* USER INPUT */}
+
+                                <td className="px-2 py-2">
+
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={peer.leveredBeta}
+                                    onChange={(e) => {
+
+                                      const value = e.target.value;
+
+                                      if (!/^\d*\.?\d*$/.test(value)) {
+                                        return;
+                                      }
+
+                                      updatePeer(
+                                        "leveredBeta",
+                                        value
+                                      );
+
+                                    }}
+                                    className="w-full min-w-[110px] px-2 py-1.5 border rounded text-sm text-center"
+                                    placeholder="0"
+                                  />
+
+                                </td>
+
+
+                                {/* CALCULATED */}
+
+                                <td className="px-2 py-2">
+
+                                  <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                    {peer.leveredBeta !== "" &&
+                                      peer.debt !== "" &&
+                                      peer.equity !== "" &&
+                                      peer.taxRate !== ""
+                                      ? unleveredBeta.toFixed(2)
+                                      : "—"}
+
+                                  </div>
+
+                                </td>
+
+                              </tr>
+
+                            );
+
+                          }
+                        )}
+
+
+                        {/* AVERAGE */}
+
+                        <tr className="border-t-2 border-[#4D5324]">
+
+                          <td colSpan={4} />
+
+                          <td className="px-2 py-2 text-sm font-bold">
+                            Average
+                          </td>
+
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    return equity !== 0
+                                      ? (debt / equity) * 100
+                                      : null;
+
+                                  })
+                                  .filter((v) => v !== null);
+
+                              return values.length
+                                ? `${(
+                                  values.reduce(
+                                    (a, b) => a + b,
+                                    0
+                                  ) / values.length
+                                ).toFixed(2)}%`
+                                : "—";
+
+                            })()}
+                          </td>
+
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    return debt + equity !== 0
+                                      ? (
+                                        debt /
+                                        (debt + equity)
+                                      ) * 100
+                                      : null;
+
+                                  })
+                                  .filter((v) => v !== null);
+
+                              return values.length
+                                ? `${(
+                                  values.reduce(
+                                    (a, b) => a + b,
+                                    0
+                                  ) / values.length
+                                ).toFixed(2)}%`
+                                : "—";
+
+                            })()}
+                          </td>
+
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .map((p) =>
+                                    Number(p.leveredBeta)
+                                  )
+                                  .filter(
+                                    (v) => Number.isFinite(v)
+                                  );
+
+                              return values.length
+                                ? (
+                                  values.reduce(
+                                    (a, b) => a + b,
+                                    0
+                                  ) / values.length
+                                ).toFixed(2)
+                                : "—";
+
+                            })()}
+                          </td>
+
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {getAverageUnleveredBeta() !== 0
+                              ? getAverageUnleveredBeta().toFixed(2)
+                              : "—"}
+
+                          </td>
+
+                        </tr>
+
+
+                        {/* MEDIAN */}
+
+                        <tr>
+
+                          <td colSpan={4} />
+
+                          <td className="px-2 py-2 text-sm font-bold">
+                            Median
+                          </td>
+
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    return equity !== 0
+                                      ? (debt / equity) * 100
+                                      : null;
+
+                                  })
+                                  .filter((v) => v !== null)
+                                  .sort((a, b) => a - b);
+
+                              if (!values.length) return "—";
+
+                              const mid =
+                                Math.floor(values.length / 2);
+
+                              return values.length % 2
+                                ? `${values[mid].toFixed(2)}%`
+                                : `${(
+                                  (
+                                    values[mid - 1] +
+                                    values[mid]
+                                  ) / 2
+                                ).toFixed(2)}%`;
+
+                            })()}
+
+                          </td>
+
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    return debt + equity !== 0
+                                      ? (
+                                        debt /
+                                        (debt + equity)
+                                      ) * 100
+                                      : null;
+
+                                  })
+                                  .filter((v) => v !== null)
+                                  .sort((a, b) => a - b);
+
+                              if (!values.length) return "—";
+
+                              const mid =
+                                Math.floor(values.length / 2);
+
+                              return values.length % 2
+                                ? `${values[mid].toFixed(2)}%`
+                                : `${(
+                                  (
+                                    values[mid - 1] +
+                                    values[mid]
+                                  ) / 2
+                                ).toFixed(2)}%`;
+
+                            })()}
+
+                          </td>
+
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .map((p) =>
+                                    Number(p.leveredBeta)
+                                  )
+                                  .filter(
+                                    (v) => Number.isFinite(v)
+                                  )
+                                  .sort((a, b) => a - b);
+
+                              if (!values.length) return "—";
+
+                              const mid =
+                                Math.floor(values.length / 2);
+
+                              return values.length % 2
+                                ? values[mid].toFixed(2)
+                                : (
+                                  (
+                                    values[mid - 1] +
+                                    values[mid]
+                                  ) / 2
+                                ).toFixed(2);
+
+                            })()}
+
+                          </td>
+
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    const taxRate =
+                                      Number(p.taxRate) || 0;
+
+                                    const leveredBeta =
+                                      Number(p.leveredBeta) || 0;
+
+                                    if (
+                                      equity === 0 ||
+                                      p.leveredBeta === "" ||
+                                      p.taxRate === ""
+                                    ) {
+                                      return null;
+                                    }
+
+                                    return (
+                                      leveredBeta /
+                                      (
+                                        1 +
+                                        (1 - taxRate / 100) *
+                                        (debt / equity)
+                                      )
+                                    );
+
+                                  })
+                                  .filter((v) => v !== null)
+                                  .sort((a, b) => a - b);
+
+                              if (!values.length) return "—";
+
+                              const mid =
+                                Math.floor(values.length / 2);
+
+                              return values.length % 2
+                                ? values[mid].toFixed(2)
+                                : (
+                                  (
+                                    values[mid - 1] +
+                                    values[mid]
+                                  ) / 2
+                                ).toFixed(2);
+
+                            })()}
+
+                          </td>
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* =========================================================
+          RISK PREMIUM + COST OF EQUITY
+      ========================================================= */}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+
+                    {/* =======================================================
+            RISK PREMIUM FOR EQUITY
+        ======================================================= */}
 
                     <div>
 
-                      <label className="text-xs font-semibold">
-                        Risk Free Rate (%)
-                      </label>
+                      <h4 className="font-bold text-sm mb-2">
+                        Risk Premium for Equity
+                      </h4>
 
-                      {renderSinglePercentageInput(
-                        "drivers",
-                        "wacc",
-                        "riskFreeRate"
-                      )}
+                      <div className="border rounded-lg p-3">
+
+                        <div className="space-y-3">
+
+
+                          {/* USER INPUT */}
+
+                          <div className="grid grid-cols-2 gap-4 items-center">
+
+                            <label className="text-xs font-semibold">
+                              Market Risk Premium
+                            </label>
+
+                            {renderSinglePercentageInput(
+                              "drivers",
+                              "wacc",
+                              "marketRiskPremium"
+                            )}
+
+                          </div>
+
+
+                          {/* CALCULATED */}
+
+                          <div className="grid grid-cols-2 gap-4 items-center">
+
+                            <label className="text-xs font-semibold">
+                              Average Unlevered Beta
+                            </label>
+
+                            <div className="px-3 py-2 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                              {getAverageUnleveredBeta() !== 0
+                                ? getAverageUnleveredBeta().toFixed(2)
+                                : "—"}
+
+                            </div>
+
+                          </div>
+
+
+                          {/* CALCULATED */}
+
+                          <div className="grid grid-cols-2 gap-4 items-center">
+
+                            <label className="text-xs font-semibold">
+                              Levered Beta 4
+                            </label>
+
+                            <div className="px-3 py-2 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                              {getLeveredBeta4() !== 0
+                                ? getLeveredBeta4().toFixed(2)
+                                : "—"}
+
+                            </div>
+
+                          </div>
+
+
+                          {/* CALCULATED */}
+
+                          <div className="grid grid-cols-2 gap-4 items-center">
+
+                            <label className="text-xs font-semibold">
+                              Equity Risk Premium
+                            </label>
+
+                            <div className="px-3 py-2 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                              {getEquityRiskPremium() !== 0
+                                ? `${getEquityRiskPremium().toFixed(1)}%`
+                                : "—"}
+
+                            </div>
+
+                          </div>
+
+                        </div>
+
+                      </div>
 
                     </div>
 
 
-                    {/* Market Risk Premium */}
+                    {/* =======================================================
+            COST OF EQUITY
+        ======================================================= */}
 
                     <div>
 
-                      <label className="text-xs font-semibold">
-                        Market Risk Premium (%)
-                      </label>
+                      <h4 className="font-bold text-sm mb-2">
+                        Cost of Equity
+                      </h4>
 
-                      {renderSinglePercentageInput(
-                        "drivers",
-                        "wacc",
-                        "marketRiskPremium"
-                      )}
+                      <div className="border rounded-lg p-3">
 
-                    </div>
+                        <div className="space-y-3">
 
 
-                    {/* Country Risk Premium */}
+                          {/* USER INPUT */}
 
-                    <div>
+                          <div className="grid grid-cols-2 gap-4 items-center">
 
-                      <label className="text-xs font-semibold">
-                        Country Risk Premium (%)
-                      </label>
+                            <label className="text-xs font-semibold">
+                              Risk Free Rate
+                            </label>
 
-                      {renderSinglePercentageInput(
-                        "drivers",
-                        "wacc",
-                        "countryRiskPremium"
-                      )}
+                            {renderSinglePercentageInput(
+                              "drivers",
+                              "wacc",
+                              "riskFreeRate"
+                            )}
 
-                    </div>
-
-
-                    {/* Pre-Tax Cost of Debt */}
-
-                    <div>
-
-                      <label className="text-xs font-semibold">
-                        Pre-Tax Cost of Debt (%)
-                      </label>
-
-                      {renderSinglePercentageInput(
-                        "drivers",
-                        "wacc",
-                        "preTaxCostOfDebt"
-                      )}
-
-                    </div>
+                          </div>
 
 
-                    {/* Tax Rate */}
+                          {/* CALCULATED */}
 
-                    <div>
+                          <div className="grid grid-cols-2 gap-4 items-center">
 
-                      <label className="text-xs font-semibold">
-                        Tax Rate (%)
-                      </label>
+                            <label className="text-xs font-semibold">
+                              Equity Risk Premium
+                            </label>
 
-                      {renderSinglePercentageInput(
-                        "drivers",
-                        "wacc",
-                        "taxRate"
-                      )}
+                            <div className="px-3 py-2 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
 
-                    </div>
+                              {getEquityRiskPremium() !== 0
+                                ? `${getEquityRiskPremium().toFixed(1)}%`
+                                : "—"}
+
+                            </div>
+
+                          </div>
 
 
-                    {/* Target Debt Ratio */}
+                          {/* USER INPUT */}
 
-                    <div>
+                          <div className="grid grid-cols-2 gap-4 items-center">
 
-                      <label className="text-xs font-semibold">
-                        Target Debt Ratio (%)
-                      </label>
+                            <label className="text-xs font-semibold">
+                              Country Risk Premium
+                            </label>
 
-                      {renderSinglePercentageInput(
-                        "drivers",
-                        "wacc",
-                        "targetDebtRatio"
-                      )}
+                            {renderSinglePercentageInput(
+                              "drivers",
+                              "wacc",
+                              "countryRiskPremium"
+                            )}
+
+                          </div>
+
+
+                          {/* CALCULATED */}
+
+                          <div className="grid grid-cols-2 gap-4 items-center">
+
+                            <label className="text-xs font-semibold">
+                              Cost of Equity
+                            </label>
+
+                            <div className="px-3 py-2 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                              {getCostOfEquity() !== 0
+                                ? `${getCostOfEquity().toFixed(1)}%`
+                                : "—"}
+
+                            </div>
+
+                          </div>
+
+                        </div>
+
+                      </div>
 
                     </div>
 
                   </div>
+
+
+                  {/* =========================================================
+          CAPITAL STRUCTURE + COST OF DEBT
+      ========================================================= */}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+
+                    {/* =======================================================
+            CAPITAL STRUCTURE
+        ======================================================= */}
+
+                    {/* =======================================================
+        CAPITAL STRUCTURE
+    ======================================================= */}
+
+                    <div>
+
+                      <h4 className="font-bold text-sm mb-2">
+                        Capital Structure
+                      </h4>
+
+                      <div className="border rounded-lg p-3">
+
+                        <table className="w-full">
+
+                          <thead>
+                            <tr className="border-b border-[#4D5324]">
+
+                              <th className="text-left text-xs px-2 py-2">
+                              </th>
+
+                              <th className="text-center text-xs px-2 py-2">
+                              </th>
+
+                              <th className="text-center text-xs px-2 py-2">
+                                Current
+                              </th>
+
+                              <th className="text-center text-xs px-2 py-2">
+                                Target
+                              </th>
+
+                            </tr>
+                          </thead>
+
+
+                          <tbody>
+
+                            {/* =================================================
+            TOTAL DEBT
+        ================================================= */}
+
+                            <tr className="border-t">
+
+                              <td className="px-2 py-2 text-xs font-semibold">
+                                Total Debt
+                              </td>
+
+                              {/* USER INPUT */}
+                              <td className="px-2 py-2">
+
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={
+                                    formData.corporateFinancialData
+                                      ?.drivers?.wacc?.totalDebt ?? ""
+                                  }
+                                  onChange={(e) => {
+
+                                    const value = e.target.value;
+
+                                    if (!/^\d*\.?\d*$/.test(value)) {
+                                      return;
+                                    }
+
+                                    handleWaccNumericChange(
+                                      "totalDebt",
+                                      value
+                                    );
+
+                                  }}
+                                  className="w-full px-2 py-1.5 border rounded text-sm text-center"
+                                  placeholder="Enter value"
+                                />
+
+                              </td>
+
+
+                              {/* CURRENT DEBT / CAPITAL */}
+
+                              <td className="px-2 py-2">
+
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                  {getTotalCapitalization() > 0
+                                    ? `${getCurrentDebtWeight().toFixed(1)}%`
+                                    : "—"}
+
+                                </div>
+
+                              </td>
+
+
+                              {/* TARGET DEBT RATIO - USER INPUT */}
+
+                              <td className="px-2 py-2">
+
+                                {renderSinglePercentageInput(
+                                  "drivers",
+                                  "wacc",
+                                  "targetDebtRatio"
+                                )}
+
+                              </td>
+
+                            </tr>
+
+
+                            {/* =================================================
+            MARKET CAPITALIZATION
+        ================================================= */}
+
+                            <tr className="border-t">
+
+                              <td className="px-2 py-2 text-xs font-semibold">
+                                Market Capitalization
+                              </td>
+
+
+                              {/* USER INPUT */}
+
+                              <td className="px-2 py-2">
+
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={
+                                    formData.corporateFinancialData
+                                      ?.drivers?.wacc?.marketCapitalization ?? ""
+                                  }
+                                  onChange={(e) => {
+
+                                    const value = e.target.value;
+
+                                    if (!/^\d*\.?\d*$/.test(value)) {
+                                      return;
+                                    }
+
+                                    handleWaccNumericChange(
+                                      "marketCapitalization",
+                                      value
+                                    );
+
+                                  }}
+                                  className="w-full px-2 py-1.5 border rounded text-sm text-center"
+                                  placeholder="Enter value"
+                                />
+
+                              </td>
+
+
+                              {/* CURRENT EQUITY / CAPITAL */}
+
+                              <td className="px-2 py-2">
+
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                  {getTotalCapitalization() > 0
+                                    ? `${getCurrentEquityWeight().toFixed(1)}%`
+                                    : "—"}
+
+                                </div>
+
+                              </td>
+
+
+                              {/* TARGET EQUITY RATIO */}
+
+                              <td className="px-2 py-2">
+
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                  {formData.corporateFinancialData
+                                    ?.drivers?.wacc?.targetDebtRatio !== "" &&
+                                    formData.corporateFinancialData
+                                      ?.drivers?.wacc?.targetDebtRatio !== undefined
+                                    ? `${(
+                                      100 -
+                                      getNum(
+                                        formData.corporateFinancialData
+                                          ?.drivers?.wacc?.targetDebtRatio
+                                      )
+                                    ).toFixed(1)}%`
+                                    : "—"}
+
+                                </div>
+
+                              </td>
+
+                            </tr>
+
+
+                            {/* =================================================
+            TOTAL CAPITALIZATION
+        ================================================= */}
+
+                            <tr className="border-t">
+
+                              <td className="px-2 py-2 text-xs font-semibold">
+                                Total Capitalization
+                              </td>
+
+                              <td className="px-2 py-2">
+
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                  {getTotalCapitalization() > 0
+                                    ? getTotalCapitalization().toLocaleString()
+                                    : "—"}
+
+                                </div>
+
+                              </td>
+
+
+                              {/* CURRENT */}
+
+                              <td className="px-2 py-2">
+
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                  {getTotalCapitalization() > 0
+                                    ? "100.0%"
+                                    : "—"}
+
+                                </div>
+
+                              </td>
+
+
+                              {/* TARGET */}
+
+                              <td className="px-2 py-2">
+
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                  {formData.corporateFinancialData
+                                    ?.drivers?.wacc?.targetDebtRatio !== "" &&
+                                    formData.corporateFinancialData
+                                      ?.drivers?.wacc?.targetDebtRatio !== undefined
+                                    ? "100.0%"
+                                    : "—"}
+
+                                </div>
+
+                              </td>
+
+                            </tr>
+
+
+                            {/* =================================================
+            DEBT / EQUITY
+        ================================================= */}
+
+                            <tr className="border-t">
+
+                              <td className="px-2 py-3 text-xs font-semibold italic">
+                                Debt / Equity
+                              </td>
+
+                              <td></td>
+
+
+                              {/* CURRENT */}
+
+                              <td className="px-2 py-3">
+
+                                <div className="px-2 py-1.5 text-sm text-center font-medium italic">
+
+                                  {getTotalCapitalization() > 0
+                                    ? `${getCurrentDebtEquityPercent().toFixed(1)}%`
+                                    : "—"}
+
+                                </div>
+
+                              </td>
+
+
+                              {/* TARGET */}
+
+                              <td className="px-2 py-3">
+
+                                <div className="px-2 py-1.5 text-sm text-center font-medium italic">
+
+                                  {formData.corporateFinancialData
+                                    ?.drivers?.wacc?.targetDebtRatio !== "" &&
+                                    formData.corporateFinancialData
+                                      ?.drivers?.wacc?.targetDebtRatio !== undefined
+                                    ? `${getTargetDebtEquity().toFixed(1)}%`
+                                    : "—"}
+
+                                </div>
+
+                              </td>
+
+                            </tr>
+
+                          </tbody>
+
+                        </table>
+
+                      </div>
+
+                    </div>
+
+                    {/* =======================================================
+            COST OF DEBT
+        ======================================================= */}
+
+                    <div>
+
+                      <h4 className="font-bold text-sm mb-2">
+                        Cost of Debt
+                      </h4>
+
+                      <div className="border rounded-lg p-3">
+
+                        <div className="space-y-3">
+
+
+                          {/* USER INPUT */}
+
+                          <div className="grid grid-cols-2 gap-4 items-center">
+
+                            <label className="text-xs font-semibold">
+                              Pre-Tax Cost of Debt
+                            </label>
+
+                            {renderSinglePercentageInput(
+                              "drivers",
+                              "wacc",
+                              "preTaxCostOfDebt"
+                            )}
+
+                          </div>
+
+
+                          {/* USER INPUT */}
+
+                          <div className="grid grid-cols-2 gap-4 items-center">
+
+                            <label className="text-xs font-semibold">
+                              Tax Rate
+                            </label>
+
+                            {renderSinglePercentageInput(
+                              "drivers",
+                              "wacc",
+                              "taxRate"
+                            )}
+
+                          </div>
+
+
+                          {/* CALCULATED */}
+
+                          <div className="grid grid-cols-2 gap-4 items-center">
+
+                            <label className="text-xs font-semibold">
+                              After-Tax Cost of Debt
+                            </label>
+
+                            <div className="px-3 py-2 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                              {getAfterTaxCostOfDebt() !== 0
+                                ? `${getAfterTaxCostOfDebt().toFixed(1)}%`
+                                : "—"}
+
+                            </div>
+
+                          </div>
+
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* =========================================================
+          DEBT / EQUITY
+      ========================================================= */}
+
+                  <div className="mb-6">
+
+                    <h4 className="font-bold text-sm mb-2">
+                      Debt / Equity
+                    </h4>
+
+                    <div className="grid grid-cols-2 gap-4 max-w-md">
+
+
+                      <div>
+
+                        <label className="block text-xs font-semibold mb-1">
+                          Current
+                        </label>
+
+                        <div className="px-3 py-2 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                          {getCurrentDebtEquityPercent() !== 0
+                            ? `${getCurrentDebtEquityPercent().toFixed(1)}%`
+                            : "—"}
+
+                        </div>
+
+                      </div>
+
+
+                      <div>
+
+                        <label className="block text-xs font-semibold mb-1">
+                          Target
+                        </label>
+
+                        <div className="px-3 py-2 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                          {getTargetDebtEquity() !== 0
+                            ? `${getTargetDebtEquity().toFixed(1)}%`
+                            : "—"}
+
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* =========================================================
+          WEIGHTED AVERAGE COST OF CAPITAL
+      ========================================================= */}
+
+                  <div>
+
+                    <h4 className="font-bold text-sm mb-2">
+                      Weighted Average Cost of Capital
+                    </h4>
+
+                    <div className="max-w-xl">
+
+                      <table className="w-full">
+
+                        <thead>
+
+                          <tr className="border-b">
+
+                            <th className="text-left px-2 py-2 text-xs font-semibold">
+                            </th>
+
+                            <th className="text-center px-2 py-2 text-xs font-semibold">
+                              Weight
+                            </th>
+
+                            <th className="text-center px-2 py-2 text-xs font-semibold">
+                              Cost
+                            </th>
+
+                          </tr>
+
+                        </thead>
+
+                        <tbody>
+
+
+                          {/* DEBT CAPITAL */}
+
+                          <tr className="border-t">
+
+                            <td className="px-2 py-2 text-xs font-semibold">
+                              Debt Capital
+                            </td>
+
+                            <td className="px-2 py-2">
+
+                              <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                {getTargetDebtWeight() !== 0
+                                  ? `${getTargetDebtWeight().toFixed(1)}%`
+                                  : "—"}
+
+                              </div>
+
+                            </td>
+
+                            <td className="px-2 py-2">
+
+                              <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                {getAfterTaxCostOfDebt() !== 0
+                                  ? `${getAfterTaxCostOfDebt().toFixed(1)}%`
+                                  : "—"}
+
+                              </div>
+
+                            </td>
+
+                          </tr>
+
+
+                          {/* EQUITY CAPITAL */}
+
+                          <tr className="border-t">
+
+                            <td className="px-2 py-2 text-xs font-semibold">
+                              Equity Capital
+                            </td>
+
+                            <td className="px-2 py-2">
+
+                              <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                {getTargetEquityWeight().toFixed(1)}%
+
+                              </div>
+
+                            </td>
+
+                            <td className="px-2 py-2">
+
+                              <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-sm text-center font-medium italic">
+
+                                {getCostOfEquity() !== 0
+                                  ? `${getCostOfEquity().toFixed(1)}%`
+                                  : "—"}
+
+                              </div>
+
+                            </td>
+
+                          </tr>
+
+
+                          {/* WACC */}
+
+                          <tr className="border-t-2 border-[#4D5324]">
+
+                            <td className="px-2 py-3 text-sm font-bold">
+                              Weighted Average Cost of Capital
+                            </td>
+
+                            <td></td>
+
+                            <td className="px-2 py-3">
+
+                              <div className="px-2 py-1.5 bg-[#F5F5F5] border-b-2 border-[#4D5324] text-sm text-center font-bold">
+
+                                {getWACC() !== 0
+                                  ? `${getWACC().toFixed(1)}%`
+                                  : "—"}
+
+                              </div>
+
+                            </td>
+
+                          </tr>
+
+                        </tbody>
+
+                      </table>
+
+                    </div>
+
+                  </div>
+
                 </div>
 
 
@@ -2876,7 +4641,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-4 max-w-2xl">
 
 
-                    {/* Plant Capacity */}
+                    {/* PLANT CAPACITY */}
 
                     <div>
 
@@ -2891,21 +4656,30 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           formData.corporateFinancialData
                             .drivers.otherInputs.plantCapacity
                         }
-                        onChange={(e) =>
+                        onChange={(e) => {
+
+                          const value = e.target.value;
+
+                          if (!/^\d*\.?\d*$/.test(value)) {
+                            return;
+                          }
+
                           handleSingleValueChange(
                             "drivers",
                             "otherInputs",
                             "plantCapacity",
-                            e.target.value
-                          )
-                        }
+                            value
+                          );
+
+                        }}
                         className="w-full px-3 py-2 border rounded text-sm"
+                        placeholder="0"
                       />
 
                     </div>
 
 
-                    {/* Interest Expense */}
+                    {/* INTEREST EXPENSE */}
 
                     <div>
 
@@ -2920,21 +4694,30 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           formData.corporateFinancialData
                             .drivers.otherInputs.interestExpense
                         }
-                        onChange={(e) =>
+                        onChange={(e) => {
+
+                          const value = e.target.value;
+
+                          if (!/^\d*\.?\d*$/.test(value)) {
+                            return;
+                          }
+
                           handleSingleValueChange(
                             "drivers",
                             "otherInputs",
                             "interestExpense",
-                            e.target.value
-                          )
-                        }
+                            value
+                          );
+
+                        }}
                         className="w-full px-3 py-2 border rounded text-sm"
+                        placeholder="0"
                       />
 
                     </div>
 
 
-                    {/* Terminal Growth Rate */}
+                    {/* TERMINAL GROWTH RATE */}
 
                     <div>
 
@@ -2951,7 +4734,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                     </div>
 
 
-                    {/* Terminal EBITDA Multiple */}
+                    {/* TERMINAL EBITDA MULTIPLE */}
 
                     <div>
 
@@ -2966,21 +4749,66 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           formData.corporateFinancialData
                             .drivers.otherInputs.terminalEbitdaMultiple
                         }
-                        onChange={(e) =>
+                        onChange={(e) => {
+
+                          const value = e.target.value;
+
+                          if (!/^\d*\.?\d*$/.test(value)) {
+                            return;
+                          }
+
                           handleSingleValueChange(
                             "drivers",
                             "otherInputs",
                             "terminalEbitdaMultiple",
-                            e.target.value
-                          )
-                        }
+                            value
+                          );
+
+                        }}
                         className="w-full px-3 py-2 border rounded text-sm"
+                        placeholder="0"
                       />
 
                     </div>
 
 
-                    {/* Shares Outstanding */}
+                    <div>
+
+                      <label className="text-xs font-semibold">
+                        Net Debt
+                      </label>
+
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={
+                          formData.corporateFinancialData
+                            .drivers.otherInputs.netDebt
+                        }
+                        onChange={(e) => {
+
+                          const value = e.target.value;
+
+                          if (!/^\d*\.?\d*$/.test(value)) {
+                            return;
+                          }
+
+                          handleSingleValueChange(
+                            "drivers",
+                            "otherInputs",
+                            "netDebt",
+                            value
+                          );
+
+                        }}
+                        className="w-full px-3 py-2 border rounded text-sm"
+                        placeholder="0"
+                      />
+
+                    </div>
+
+
+                    {/* SHARES OUTSTANDING */}
 
                     <div>
 
@@ -2995,21 +4823,30 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           formData.corporateFinancialData
                             .drivers.otherInputs.sharesOutstanding
                         }
-                        onChange={(e) =>
+                        onChange={(e) => {
+
+                          const value = e.target.value;
+
+                          if (!/^\d*\.?\d*$/.test(value)) {
+                            return;
+                          }
+
                           handleSingleValueChange(
                             "drivers",
                             "otherInputs",
                             "sharesOutstanding",
-                            e.target.value
-                          )
-                        }
+                            value
+                          );
+
+                        }}
                         className="w-full px-3 py-2 border rounded text-sm"
+                        placeholder="0"
                       />
 
                     </div>
 
 
-                    {/* Current Stock Price */}
+                    {/* CURRENT STOCK PRICE */}
 
                     <div>
 
@@ -3024,24 +4861,35 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           formData.corporateFinancialData
                             .drivers.otherInputs.currentStockPrice
                         }
-                        onChange={(e) =>
+                        onChange={(e) => {
+
+                          const value = e.target.value;
+
+                          if (!/^\d*\.?\d*$/.test(value)) {
+                            return;
+                          }
+
                           handleSingleValueChange(
                             "drivers",
                             "otherInputs",
                             "currentStockPrice",
-                            e.target.value
-                          )
-                        }
+                            value
+                          );
+
+                        }}
                         className="w-full px-3 py-2 border rounded text-sm"
+                        placeholder="0"
                       />
 
                     </div>
 
                   </div>
+
                 </div>
 
               </div>
             )}
+
 
             {/* ====================================================
                 STEP 3: REVENUE SCHEDULE
@@ -3317,8 +5165,9 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                                   .drivers?.otherInputs
                                   ?.plantCapacity ?? ""
                               }
+
                               readOnly
-                              className="w-full px-2 py-1.5 border rounded text-sm text-center bg-gray-50"
+                              className="w-full px-2 py-1.5 border rounded text-sm text-center bg-gray-50 cursor-not-allowed"
                             />
                           </td>
                         ))}
@@ -3890,9 +5739,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   </table>
 
                 </div>
-
-
-                {/* VARIABLE COSTS */}
 
                 {/* VARIABLE COSTS */}
 
@@ -4600,52 +6446,136 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   Income Statement
                 </h2>
 
+                {/* Interest Expense + Tax Rate */}
+                <div className="flex justify-end gap-3">
+
+                  {/* Interest Expense */}
+                  <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[180px]">
+                    <label className="block text-xs font-semibold mb-1">
+                      Interest Expense
+                    </label>
+
+                    <div className="px-2 py-1.5 bg-white border rounded text-sm text-center">
+                      {formData.corporateFinancialData?.drivers?.otherInputs
+                        ?.interestExpense !== undefined &&
+                        formData.corporateFinancialData?.drivers?.otherInputs
+                          ?.interestExpense !== ""
+                        ? formData.corporateFinancialData.drivers.otherInputs
+                          .interestExpense
+                        : "—"}
+                    </div>
+                  </div>
+
+                  {/* Tax Rate */}
+                  <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[180px]">
+                    <label className="block text-xs font-semibold mb-1">
+                      Tax Rate (%)
+                    </label>
+
+                    <div className="px-2 py-1.5 bg-white border rounded text-sm text-center">
+                      {formData.corporateFinancialData?.drivers?.wacc
+                        ?.taxRate !== undefined &&
+                        formData.corporateFinancialData?.drivers?.wacc
+                          ?.taxRate !== ""
+                        ? `${formData.corporateFinancialData.drivers.wacc.taxRate}%`
+                        : "—"}
+                    </div>
+                  </div>
+
+                </div>
+
                 <div className="overflow-x-auto">
 
                   <table className="w-full min-w-[900px]">
 
+                    {/* KEEP EXISTING YEAR HEADER */}
                     <thead>
                       {renderYearHeaders('Item')}
+
+                      {/* Inflation */}
+                      <tr className="border-t bg-[#F5F5F5]">
+
+                        <th className="px-2 py-2 text-xs font-semibold text-left">
+                          Inflation (%)
+                        </th>
+
+                        {VISIBLE_YEARS.map((y) => (
+                          <td
+                            key={`income-inflation-${y}`}
+                            className="px-2 py-2"
+                          >
+                            <div className="w-full px-2 py-1.5 text-[10px] bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[#191919]/60 font-medium italic cursor-not-allowed">
+                              {formData.corporateFinancialData?.drivers
+                                ?.inflationRate?.[y] !== undefined &&
+                                formData.corporateFinancialData?.drivers
+                                  ?.inflationRate?.[y] !== ""
+                                ? `${formData.corporateFinancialData.drivers.inflationRate[y]}%`
+                                : "—"}
+                            </div>
+                          </td>
+                        ))}
+
+                      </tr>
                     </thead>
 
                     <tbody>
 
+                      {/* ================================================== */}
+                      {/* GROUP 1 */}
                       {/* Revenue */}
+                      {/* COGS */}
+                      {/* Gross Profit */}
+                      {/* ================================================== */}
 
-                      <tr className="border-t bg-[#F5F5F5]">
+                      {/* Revenue */}
+                      <tr className="border-t">
                         <td className="px-2 py-2 text-xs font-semibold">
-                          <AutoLabel>
-                            Revenue
-                          </AutoLabel>
+                          Revenue
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderCalculated(
-                            getRevenue(y)
-                          )
-                        )}
-                      </tr>
+                        {VISIBLE_YEARS.map((y) => {
 
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          return yearIndex <= 1
+                            ? renderSimpleInput(
+                              'revenue',
+                              'salesVolumePerDay',
+                              y
+                            )
+                            : renderCalculated(
+                              getRevenue(y)
+                            );
+
+                        })}
+                      </tr>
 
                       {/* COGS */}
-
-                      <tr className="border-t bg-[#F5F5F5]">
+                      <tr className="border-t">
                         <td className="px-2 py-2 text-xs font-semibold">
-                          <AutoLabel>
-                            COGS
-                          </AutoLabel>
+                          COGS
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderCalculated(
-                            getCOGS(y)
-                          )
-                        )}
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          return yearIndex <= 1
+                            ? renderSimpleInput(
+                              'costs',
+                              'cogs',
+                              y
+                            )
+                            : renderCalculated(
+                              getCOGS(y)
+                            );
+
+                        })}
                       </tr>
 
-
                       {/* Gross Profit */}
-
                       <tr className="border-t bg-[#F5F5F5]">
                         <td className="px-2 py-2 text-xs font-semibold">
                           <AutoLabel>
@@ -4653,18 +6583,46 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           </AutoLabel>
                         </td>
 
-                        {VISIBLE_YEARS.map((y) =>
-                          renderCalculated(
+                        {VISIBLE_YEARS.map((y) => {
+
+                          const yearIndex =
+                            ALL_MODEL_YEARS.indexOf(y);
+
+                          /*
+                           * First two years:
+                           * Gross Profit = Revenue - COGS
+                           *
+                           * It is still calculated because
+                           * user only enters Revenue and COGS.
+                           */
+                          return renderCalculated(
                             getRevenue(y) -
                             getCOGS(y)
-                          )
-                        )}
+                          );
+
+                        })}
                       </tr>
 
 
-                      {/* SG&A */}
+                      {/* GAP */}
+                      <tr>
+                        <td
+                          colSpan={VISIBLE_YEARS.length + 1}
+                          className="h-4"
+                        ></td>
+                      </tr>
 
+
+                      {/* ================================================== */}
+                      {/* GROUP 2 */}
+                      {/* SG&A */}
+                      {/* Other */}
+                      {/* EBITDA */}
+                      {/* ================================================== */}
+
+                      {/* SG&A */}
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           SG&A
                         </td>
@@ -4685,12 +6643,12 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             );
 
                         })}
+
                       </tr>
 
-
                       {/* Other */}
-
                       <tr className="border-t">
+
                         <td className="px-2 py-2 text-xs font-semibold">
                           Other
                         </td>
@@ -4711,11 +6669,10 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                             );
 
                         })}
+
                       </tr>
 
-
                       {/* EBITDA */}
-
                       <tr className="border-t bg-[#F5F5F5]">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4747,8 +6704,22 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       </tr>
 
 
-                      {/* Depreciation */}
+                      {/* GAP */}
+                      <tr>
+                        <td
+                          colSpan={VISIBLE_YEARS.length + 1}
+                          className="h-4"
+                        ></td>
+                      </tr>
 
+
+                      {/* ================================================== */}
+                      {/* GROUP 3 */}
+                      {/* Depreciation */}
+                      {/* EBIT */}
+                      {/* ================================================== */}
+
+                      {/* Depreciation */}
                       <tr className="border-t">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4774,9 +6745,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                       </tr>
 
-
                       {/* EBIT */}
-
                       <tr className="border-t bg-[#F5F5F5]">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4808,8 +6777,22 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       </tr>
 
 
-                      {/* Interest */}
+                      {/* GAP */}
+                      <tr>
+                        <td
+                          colSpan={VISIBLE_YEARS.length + 1}
+                          className="h-4"
+                        ></td>
+                      </tr>
 
+
+                      {/* ================================================== */}
+                      {/* GROUP 4 */}
+                      {/* Interest */}
+                      {/* EBT */}
+                      {/* ================================================== */}
+
+                      {/* Interest */}
                       <tr className="border-t">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4835,9 +6818,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                       </tr>
 
-
                       {/* EBT */}
-
                       <tr className="border-t bg-[#F5F5F5]">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4876,8 +6857,23 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       </tr>
 
 
-                      {/* Current Tax */}
+                      {/* GAP */}
+                      <tr>
+                        <td
+                          colSpan={VISIBLE_YEARS.length + 1}
+                          className="h-4"
+                        ></td>
+                      </tr>
 
+
+                      {/* ================================================== */}
+                      {/* GROUP 5 */}
+                      {/* Current Tax */}
+                      {/* Deferred Tax */}
+                      {/* Total Tax */}
+                      {/* ================================================== */}
+
+                      {/* Current Tax */}
                       <tr className="border-t">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4903,9 +6899,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                       </tr>
 
-
                       {/* Deferred Tax */}
-
                       <tr className="border-t">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4931,9 +6925,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                       </tr>
 
-
                       {/* Total Tax */}
-
                       <tr className="border-t bg-[#F5F5F5]">
 
                         <td className="px-2 py-2 text-xs font-semibold">
@@ -4964,7 +6956,19 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       </tr>
 
 
+                      {/* GAP */}
+                      <tr>
+                        <td
+                          colSpan={VISIBLE_YEARS.length + 1}
+                          className="h-4"
+                        ></td>
+                      </tr>
+
+
+                      {/* ================================================== */}
+                      {/* GROUP 6 */}
                       {/* Net Income */}
+                      {/* ================================================== */}
 
                       <tr className="border-t bg-[#F5F5F5]">
 
@@ -5023,9 +7027,9 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   </table>
 
                 </div>
+
               </div>
             )}
-
             {/* ====================================================
                 STEP 6: WORKING CAPITAL
             ==================================================== */}
