@@ -232,7 +232,30 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         arDays: {},
         inventoryDays: {},
         apDays: {}
-      }
+      },
+
+      depreciationSchedule: {
+        capex: {},
+
+        existingAsset: {
+          usefulLife: '',
+          ppeEndOf2022: ''
+        },
+
+        newAsset: {
+          usefulLife: '',
+          firstYearAccountingDepreciation: ''
+        },
+
+        // ADD THESE
+        taxDepreciation: {
+          firstYearTaxDepreciation: '',
+          blendedTaxDepreciationRate: '',
+          taxBasisForPPE: '',
+
+        },
+        taxLosses: ''
+      },
     }
   });
 
@@ -1232,6 +1255,45 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     </td>
   );
 
+
+  const renderDepreciationSingleInput = (
+    subsection,
+    field,
+    placeholder = "0"
+  ) => {
+    const value =
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+      ?.[subsection]
+      ?.[field] ?? "";
+
+    return (
+      <input
+        type="text"
+        inputMode="decimal"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => {
+          const newValue = e.target.value;
+
+          if (!/^\d*\.?\d*$/.test(newValue)) {
+            return;
+          }
+
+          setFormData((prev) => {
+            const updated = structuredClone(prev);
+
+            updated.corporateFinancialData
+              .depreciationSchedule[subsection][field] =
+              newValue;
+
+            return updated;
+          });
+        }}
+        className="w-full px-2 py-1.5 border rounded text-sm text-center"
+      />
+    );
+  };
 
 
   const handlePercentageChange = (
@@ -2589,13 +2651,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     );
   };
 
-  const getDepreciation = (year) => {
-    return getNum(
-      formData.corporateFinancialData
-        ?.incomeStatement
-        ?.depreciation?.[year]
-    );
-  };
+
 
   const getCurrentTax = (year) => {
     return getNum(
@@ -2613,7 +2669,1203 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     );
   };
 
+  // ============================================================
+  // DEPRECIATION SCHEDULE
+  // ============================================================
 
+  const getSelectedCapex = (year) => {
+    const selectedCase = getSelectedCase();
+
+    return getNum(
+      formData.corporateFinancialData?.drivers
+        ?.capex?.[selectedCase]?.[year]
+    );
+  };
+
+
+  const getDepreciationScheduleCapex = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2023 and 2024
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData
+          ?.depreciationSchedule
+          ?.capex?.[year]
+      );
+    }
+
+    // 2025 onwards
+    return getSelectedCapex(year);
+  };
+
+  // ============================================================
+  // TOTAL DEPRECIATION
+  // ============================================================
+
+  const getDepreciationScheduleTotal = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    const existingDepreciation =
+      getExistingAssetDepreciation(year);
+
+    let newAssetDepreciation = 0;
+
+    // New asset cohorts start from 2025
+    for (let i = 2; i < ALL_MODEL_YEARS.length; i++) {
+      const cohortYear =
+        ALL_MODEL_YEARS[i];
+
+      if (
+        ALL_MODEL_YEARS.indexOf(cohortYear) <=
+        yearIndex
+      ) {
+        newAssetDepreciation +=
+          getNewAssetDepreciation(
+            cohortYear,
+            year
+          );
+      }
+    }
+
+    return (
+      existingDepreciation +
+      newAssetDepreciation
+    );
+  };
+
+
+
+  // ============================================================
+  // DEPRECIATION SCHEDULE CALCULATIONS
+  // ============================================================
+
+  // Existing Asset - Percent of Full Year
+  const getExistingAssetPercent = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    const usefulLife = getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.existingAsset
+        ?.usefulLife
+    );
+
+    if (usefulLife <= 0) return 0;
+
+    // First year starts at 100%
+    let percentage = 0;
+
+    for (let i = 0; i <= yearIndex; i++) {
+      percentage = Math.min(
+        Math.max(usefulLife - i, 0),
+        1
+      );
+    }
+
+    return percentage;
+  };
+
+
+  // Existing Asset Depreciation
+  const getExistingAssetDepreciation = (year) => {
+    const ppe = getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.existingAsset
+        ?.ppeEndOf2022
+    );
+
+    const usefulLife = getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.existingAsset
+        ?.usefulLife
+    );
+
+    if (ppe <= 0 || usefulLife <= 0) return 0;
+
+    const perYear = ppe / usefulLife;
+
+    return (
+      perYear *
+      getExistingAssetPercent(year)
+    );
+  };
+
+
+  // New Asset - Percent of Full Year
+  const getNewAssetPercent = (cohortYear, year) => {
+    const cohortIndex =
+      ALL_MODEL_YEARS.indexOf(cohortYear);
+
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (
+      cohortIndex === -1 ||
+      yearIndex === -1 ||
+      yearIndex < cohortIndex
+    ) {
+      return 0;
+    }
+
+    const usefulLife = getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.newAsset
+        ?.usefulLife
+    );
+
+    const firstYearPercentage =
+      getNum(
+        formData.corporateFinancialData
+          ?.depreciationSchedule
+          ?.newAsset
+          ?.firstYearAccountingDepreciation
+      ) / 100;
+
+    if (usefulLife <= 0) return 0;
+
+    // First year of the asset
+    if (yearIndex === cohortIndex) {
+      return Math.min(
+        firstYearPercentage,
+        1
+      );
+    }
+
+    // Following years
+    const yearsAfterPurchase =
+      yearIndex - cohortIndex;
+
+    const depreciationUsedBefore =
+      firstYearPercentage +
+      Math.max(yearsAfterPurchase - 1, 0);
+
+    return Math.min(
+      Math.max(
+        usefulLife - depreciationUsedBefore,
+        0
+      ),
+      1
+    );
+  };
+
+
+  // New Asset Depreciation for one cohort
+  const getNewAssetDepreciation = (
+    cohortYear,
+    year
+  ) => {
+    const capex =
+      getDepreciationScheduleCapex(
+        cohortYear
+      );
+
+    const usefulLife = getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.newAsset
+        ?.usefulLife
+    );
+
+    if (capex <= 0 || usefulLife <= 0) {
+      return 0;
+    }
+
+    const perYear =
+      capex / usefulLife;
+
+    const percentage =
+      getNewAssetPercent(
+        cohortYear,
+        year
+      );
+
+    return perYear * percentage;
+  };
+
+
+  // Total New Asset Depreciation
+  const getTotalNewAssetDepreciation = (year) => {
+    return VISIBLE_YEARS
+      .slice(2)
+      .reduce((total, cohortYear) => {
+        return (
+          total +
+          getNewAssetDepreciation(
+            cohortYear,
+            year
+          )
+        );
+      }, 0);
+  };
+
+
+  // TOTAL ASSET DEPRECIATION
+  const getTotalAssetDepreciation = (year) => {
+    const existing =
+      getExistingAssetDepreciation(year);
+
+    const newAssets =
+      getTotalNewAssetDepreciation(year);
+
+    return existing + newAssets;
+  };
+
+
+  // Depreciation used by Income Statement
+  const getDepreciation = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    // 2023 and 2024 remain USER INPUT
+    if (yearIndex <= 1) {
+      return getNum(
+        formData.corporateFinancialData
+          ?.incomeStatement
+          ?.depreciation
+        ?.[year]
+      );
+    }
+
+    // 2025 onwards = calculated depreciation
+    return getTotalAssetDepreciation(year);
+  };
+
+
+  // ============================================================
+  // TAX DEPRECIATION / PP&E CALCULATIONS
+  // ============================================================
+
+  // First Year Tax Depreciation
+  const getFirstYearTaxDepreciation = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.taxDepreciation
+        ?.firstYearTaxDepreciation
+    );
+  };
+
+
+  // Blended Tax Depreciation Rate
+  const getBlendedTaxDepreciationRate = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.taxDepreciation
+        ?.blendedTaxDepreciationRate
+    );
+  };
+
+
+  // Tax Basis for PP&E
+  const getTaxBasisForPPE = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.taxDepreciation
+        ?.taxBasisForPPE
+    );
+  };
+
+
+  // ============================================================
+  // PROPERTY PLANT & EQUIPMENT
+  // ============================================================
+
+  const getPPEBeginning = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2023 starts with PP&E at end of 2022
+    if (yearIndex === 0) {
+      return getNum(
+        formData.corporateFinancialData
+          ?.depreciationSchedule
+          ?.existingAsset
+          ?.ppeEndOf2022
+      );
+    }
+
+    // Following years = previous year's ending PP&E
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    return getPPEEnding(previousYear);
+  };
+
+
+  const getPPECapitalExpenditure = (year) => {
+    return getDepreciationScheduleCapex(year);
+  };
+
+
+  const getPPEAccountingDepreciation = (year) => {
+    return getDepreciation(year);
+  };
+
+
+  const getPPEEnding = (year) => {
+    const beginning =
+      getPPEBeginning(year);
+
+    const capex =
+      getPPECapitalExpenditure(year);
+
+    const depreciation =
+      getPPEAccountingDepreciation(year);
+
+    return (
+      beginning +
+      capex -
+      depreciation
+    );
+  };
+
+
+  // ============================================================
+  // TAX BASIS
+  // ============================================================
+
+  const getTaxBasisBeginning = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // 2023 starts with user-entered Tax Basis for PP&E
+    if (yearIndex === 0) {
+      return getTaxBasisForPPE();
+    }
+
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    return getTaxBasisEnding(previousYear);
+  };
+
+
+  const getTaxBasisCapitalExpenditure = (year) => {
+    return getDepreciationScheduleCapex(year);
+  };
+
+
+  const getTaxDepreciation = (year) => {
+    const beginning =
+      getTaxBasisBeginning(year);
+
+    const capex =
+      getTaxBasisCapitalExpenditure(year);
+
+    const firstYearTaxDepreciation =
+      getFirstYearTaxDepreciation();
+
+    const blendedTaxDepreciationRate =
+      getBlendedTaxDepreciationRate();
+
+    /*
+      Excel formula:
+  
+      =-(I227+I228*$D$215)*$D$216
+  
+      Equivalent:
+  
+      -(Beginning Tax Basis
+        + Capital Expenditure × First Year Tax Depreciation)
+        × Blended Tax Depreciation Rate
+    */
+
+    return -(
+      beginning +
+      capex * (firstYearTaxDepreciation / 100)
+    ) *
+      (blendedTaxDepreciationRate / 100);
+  };
+
+
+  const getTaxBasisEnding = (year) => {
+    const beginning =
+      getTaxBasisBeginning(year);
+
+    const capex =
+      getTaxBasisCapitalExpenditure(year);
+
+    const depreciation =
+      getTaxDepreciation(year);
+
+    return (
+      beginning +
+      capex +
+      depreciation
+    );
+  };
+
+
+  // ============================================================
+  // INCOME TAX SCHEDULE - LEVERED CALCULATIONS
+  // ============================================================
+
+  // EBT directly from Income Statement
+  const getIncomeTaxEBT = (year) => {
+    return getNum(
+      getEBT(year)
+    );
+  };
+
+  const getEBT = (year) => {
+    const ebitda =
+      getRevenue(year) -
+      getCOGS(year) -
+      getSGNA(year) -
+      getOther(year);
+
+    const depreciation =
+      getNum(getDepreciation(year));
+
+    const ebit =
+      ebitda -
+      depreciation;
+
+    const interest =
+      getInterest(year);
+
+    return ebit - interest;
+  };
+
+  // Profitable Before Taxes
+  // = IF(EBT After Adjustment > 0, 1, 0)
+  const getProfitableBeforeTaxes = (year) => {
+    return getEBTAfterDepreciationAdjustment(year) > 0
+      ? 1
+      : 0;
+  };
+
+
+  // Tax Rate from Step 2 WACC
+  const getIncomeTaxRate = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.wacc
+        ?.taxRate
+    );
+  };
+
+
+  // ============================================================
+  // ADJUSTMENT FOR DEPRECIATION
+  // ============================================================
+
+  // EBT
+  const getEBTAfterDepreciationAdjustment = (year) => {
+    const ebt = getIncomeTaxEBT(year);
+
+    const accountingDepreciation =
+      getPPEAccountingDepreciation(year);
+
+    const taxDepreciation =
+      getTaxDepreciation(year);
+
+    return (
+      ebt +
+      accountingDepreciation -
+      taxDepreciation
+    );
+  };
+
+
+  // ============================================================
+  // TAX LOSSES
+  // ============================================================
+
+  // Beginning Tax Losses
+  // const getTaxLossBeginning = (year) => {
+  //   const yearIndex =
+  //     ALL_MODEL_YEARS.indexOf(year);
+
+  //   if (yearIndex === -1) return 0;
+
+  //   // First year = user input
+  //   if (yearIndex === 0) {
+  //     return getNum(
+  //       formData.corporateFinancialData
+  //         ?.incomeTaxSchedule
+  //         ?.taxLosses
+  //     );
+  //   }
+
+  //   // Following years = previous year's ending
+  //   const previousYear =
+  //     ALL_MODEL_YEARS[yearIndex - 1];
+
+  //   return getTaxLossEnding(previousYear);
+  // };
+
+
+  // Add: New Losses
+  // = -MIN(EBT,0)
+  // const getNewTaxLosses = (year) => {
+  //   const ebt =
+  //     getIncomeTaxEBT(year);
+
+  //   return -Math.min(ebt, 0);
+  // };
+
+
+  // Less: Use of Tax Losses
+  // = -MIN(Beginning Tax Losses, EBT After Adjustment)
+  //   * Profitable Before Taxes
+  // const getTaxLossUsed = (year) => {
+  //   const beginning =
+  //     getTaxLossBeginning(year);
+
+  //   const ebtAfterAdjustment =
+  //     getEBTAfterDepreciationAdjustment(year);
+
+  //   const profitable =
+  //     getProfitableBeforeTaxes(year);
+
+  //   return (
+  //     -Math.min(
+  //       beginning,
+  //       ebtAfterAdjustment
+  //     ) * profitable
+  //   );
+  // };
+
+
+  // Ending Tax Losses
+  // const getTaxLossEnding = (year) => {
+  //   const beginning =
+  //     getTaxLossBeginning(year);
+
+  //   const newLosses =
+  //     getNewTaxLosses(year);
+
+  //   const usedLosses =
+  //     getTaxLossUsed(year);
+
+  //   return (
+  //     beginning +
+  //     newLosses +
+  //     usedLosses
+  //   );
+  // };
+
+
+  // ============================================================
+  // ADJUSTMENT FOR TAX LOSSES
+  // ============================================================
+
+  // EBT After Adjustment
+  const getTaxLossAdjustmentEBT = (year) => {
+    return getEBTAfterDepreciationAdjustment(year);
+  };
+
+
+  // Less: Use of Tax Losses 2
+  // const getTaxLossAdjustmentUsed = (year) => {
+  //   return getTaxLossUsed(year);
+  // };
+
+
+  // Taxable Income
+  // const getTaxableIncome = (year) => {
+  //   const ebtAfterAdjustment =
+  //     getTaxLossAdjustmentEBT(year);
+
+  //   const taxLossUsed =
+  //     getTaxLossAdjustmentUsed(year);
+
+  //   return (
+  //     ebtAfterAdjustment +
+  //     taxLossUsed
+  //   );
+  // };
+
+
+  // ============================================================
+  // UNUSED TAX LOSSES REMAINING?
+  // = IF(Ending Tax Losses = 0, 0, 1)
+  // ============================================================
+
+  const getUnusedTaxLossesRemaining = (year) => {
+    return getTaxLossEnding(year) === 0
+      ? 0
+      : 1;
+  };
+
+
+  // ============================================================
+  // TAXES
+  // ============================================================
+
+  // Current Tax
+  // = Tax Rate * Taxable Income
+  const getIncomeTaxCurrentTax = (year) => {
+    const taxRate =
+      getIncomeTaxRate();
+
+    const taxableIncome =
+      getTaxableIncome(year);
+
+    return (
+      taxRate / 100 *
+      taxableIncome
+    );
+  };
+
+
+  // Total Tax
+  // = MAX(Tax Rate * EBT, 0)
+  const getIncomeTaxTotalTax = (year) => {
+    const taxRate =
+      getIncomeTaxRate();
+
+    const ebt =
+      getIncomeTaxEBT(year);
+
+    return Math.max(
+      (taxRate / 100) * ebt,
+      0
+    );
+  };
+
+
+  // Deferred Tax
+  // = Total Tax - Current Tax
+  const getIncomeTaxDeferredTax = (year) => {
+    const totalTax =
+      getIncomeTaxTotalTax(year);
+
+    const currentTax =
+      getIncomeTaxCurrentTax(year);
+
+    return (
+      totalTax -
+      currentTax
+    );
+  };
+
+
+
+  // ============================================================
+  // INCOME TAX SCHEDULE - UNLEVERED CALCULATIONS
+  // ============================================================
+
+  // EBIT
+  const getUnleveredEBIT = (year) => {
+    const ebitda =
+      getRevenue(year) -
+      getCOGS(year) -
+      getSGNA(year) -
+      getOther(year);
+
+    const depreciation =
+      getNum(getDepreciation(year));
+
+    return ebitda - depreciation;
+  };
+
+  // Profitable Before Taxes
+  const getUnleveredProfitableBeforeTaxes = (year) => {
+    const ebitAfterAdjustment =
+      getUnleveredEBITAfterAdjustment(year);
+
+    return ebitAfterAdjustment > 0 ? 1 : 0;
+  };
+
+
+  // Tax Rate
+  const getUnleveredTaxRate = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.wacc
+        ?.taxRate
+    );
+  };
+
+
+  // Tax Losses User Input
+  // Use the SAME Tax Losses value entered in
+  // Income Tax Schedule (Levered)
+  const getUnleveredTaxLossInput = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.taxLosses
+    );
+  };
+
+
+  // ============================================================
+  // ADJUSTMENT FOR DEPRECIATION
+  // ============================================================
+
+  // EBIT
+  const getUnleveredAdjustmentEBIT = (year) => {
+    return getUnleveredEBIT(year);
+  };
+
+
+  // Add: Accounting Depreciation
+  const getUnleveredAccountingDepreciation = (year) => {
+    return Math.abs(
+      getNum(
+        getPPEAccountingDepreciation(year)
+      )
+    );
+  };
+
+
+  // Less: Tax Depreciation
+  const getUnleveredTaxDepreciation = (year) => {
+    return Math.abs(
+      getNum(
+        getTaxDepreciation(year)
+      )
+    );
+  };
+
+
+  // EBIT After Adjustment
+  const getUnleveredEBITAfterAdjustment = (year) => {
+    const ebit =
+      getUnleveredAdjustmentEBIT(year);
+
+    const accountingDepreciation =
+      getUnleveredAccountingDepreciation(year);
+
+    const taxDepreciation =
+      getUnleveredTaxDepreciation(year);
+
+    return (
+      ebit +
+      accountingDepreciation -
+      taxDepreciation
+    );
+  };
+
+
+  // ============================================================
+  // ADJUSTMENT FOR TAX LOSSES
+  // ============================================================
+
+  // EBIT After Adjustment
+  // const getUnleveredTaxLossAdjustmentEBIT = (year) => {
+  //   return getUnleveredEBITAfterAdjustment(year);
+  // };
+
+
+  // Less: Use of Tax Losses
+  const getUnleveredUseOfTaxLosses = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    const ebitAfterAdjustment =
+      getUnleveredEBITAfterAdjustment(year);
+
+    const beginningTaxLosses =
+      getUnleveredTaxLossBeginning(year);
+
+    const profitable =
+      getUnleveredProfitableBeforeTaxes(year);
+
+    return Math.min(
+      beginningTaxLosses,
+      Math.max(ebitAfterAdjustment, 0)
+    ) * profitable;
+  };
+
+
+  // Taxable Income
+  // const getUnleveredTaxableIncome = (year) => {
+  //   const ebitAfterAdjustment =
+  //     getUnleveredEBITAfterAdjustment(year);
+
+  //   const useOfTaxLosses =
+  //     getUnleveredUseOfTaxLosses(year);
+
+  //   return Math.max(
+  //     ebitAfterAdjustment -
+  //     useOfTaxLosses,
+  //     0
+  //   );
+  // };
+
+
+  // ============================================================
+  // TAX LOSSES
+  // ============================================================
+
+  // Beginning Tax Losses
+  // const getUnleveredTaxLossBeginning = (year) => {
+  //   const yearIndex =
+  //     ALL_MODEL_YEARS.indexOf(year);
+
+  //   if (yearIndex === -1) return 0;
+
+  //   // First year = user input
+  //   if (yearIndex === 0) {
+  //     return getUnleveredTaxLossInput();
+  //   }
+
+  //   const previousYear =
+  //     ALL_MODEL_YEARS[yearIndex - 1];
+
+  //   return getUnleveredTaxLossEnding(
+  //     previousYear
+  //   );
+  // };
+
+
+  // Add: New Losses
+  // const getUnleveredNewTaxLosses = (year) => {
+  //   const ebit =
+  //     getUnleveredEBIT(year);
+
+  //   return -Math.min(
+  //     ebit,
+  //     0
+  //   );
+  // };
+
+
+  // Less: Use of Tax Losses
+  // const getUnleveredTaxLossUse = (year) => {
+  //   const beginningTaxLosses =
+  //     getUnleveredTaxLossBeginning(year);
+
+  //   const ebitAfterAdjustment =
+  //     getUnleveredEBITAfterAdjustment(year);
+
+  //   const profitable =
+  //     getUnleveredProfitableBeforeTaxes(year);
+
+  //   return -(
+  //     Math.min(
+  //       beginningTaxLosses,
+  //       Math.max(
+  //         ebitAfterAdjustment,
+  //         0
+  //       )
+  //     ) * profitable
+  //   );
+  // };
+
+
+  // Ending Tax Losses
+  // const getUnleveredTaxLossEnding = (year) => {
+  //   const beginning =
+  //     getUnleveredTaxLossBeginning(year);
+
+  //   const newLosses =
+  //     getUnleveredNewTaxLosses(year);
+
+  //   const useOfLosses =
+  //     getUnleveredTaxLossUse(year);
+
+  //   return (
+  //     beginning +
+  //     newLosses +
+  //     useOfLosses
+  //   );
+  // };
+
+
+  // ============================================================
+  // UNUSED TAX LOSSES REMAINING
+  // ============================================================
+
+  const getUnleveredTaxLossesRemaining = (year) => {
+    return getUnleveredTaxLossEnding(year) === 0
+      ? 0
+      : 1;
+  };
+
+
+  // ============================================================
+  // TAXES
+  // ============================================================
+
+  // Current Tax
+  const getUnleveredCurrentTax = (year) => {
+    const taxRate =
+      getUnleveredTaxRate();
+
+    const taxableIncome =
+      getUnleveredTaxableIncome(year);
+
+    return (
+      taxRate *
+      taxableIncome /
+      100
+    );
+  };
+
+
+  // Total Tax
+  const getUnleveredTotalTax = (year) => {
+    const taxRate =
+      getUnleveredTaxRate();
+
+    const ebit =
+      getUnleveredEBIT(year);
+
+    return Math.max(
+      taxRate *
+      ebit /
+      100,
+      0
+    );
+  };
+
+
+  // Deferred Tax
+  const getUnleveredDeferredTax = (year) => {
+    const totalTax =
+      getUnleveredTotalTax(year);
+
+    const currentTax =
+      getUnleveredCurrentTax(year);
+
+    return (
+      totalTax -
+      currentTax
+    );
+  };
+
+
+
+
+  // ============================================================
+  // LEVERED - TAX LOSS CALCULATIONS
+  // ============================================================
+
+  const getTaxLossInput = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.depreciationSchedule
+        ?.taxLosses
+    );
+  };
+
+
+  // Beginning Tax Losses
+  const getTaxLossBeginning = (year) => {
+    const yearIndex = ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // First year = user entered Tax Losses
+    if (yearIndex === 0) {
+      return getTaxLossInput();
+    }
+
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    return getTaxLossEnding(previousYear);
+  };
+
+
+  // Add: New Losses
+  // = -MIN(EBT, 0)
+  const getNewTaxLosses = (year) => {
+    const ebt = getIncomeTaxEBT(year);
+
+    return -Math.min(ebt, 0);
+  };
+
+
+  // Less: Use of Tax Losses
+  // = -MIN(EBT After Adjustment, Beginning Tax Losses)
+  //   * Profitable Before Taxes
+  const getTaxLossUsed = (year) => {
+    const ebtAfterAdjustment =
+      getEBTAfterDepreciationAdjustment(year);
+
+    const beginningTaxLosses =
+      getTaxLossBeginning(year);
+
+    const profitable =
+      getProfitableBeforeTaxes(year);
+
+    return (
+      -Math.min(
+        ebtAfterAdjustment,
+        beginningTaxLosses
+      ) * profitable
+    );
+  };
+
+
+  // Ending Tax Losses
+  const getTaxLossEnding = (year) => {
+    const beginning =
+      getTaxLossBeginning(year);
+
+    const newLosses =
+      getNewTaxLosses(year);
+
+    const used =
+      getTaxLossUsed(year);
+
+    return (
+      beginning +
+      newLosses +
+      used
+    );
+  };
+
+
+  // ============================================================
+  // ADJUSTMENT FOR TAX LOSSES
+  // ============================================================
+
+  // This row MUST come from the Tax Losses table.
+  // Do not calculate a separate value here.
+  const getTaxLossAdjustmentUsed = (year) => {
+    return getTaxLossUsed(year);
+  };
+
+
+  // Taxable Income
+  const getTaxableIncome = (year) => {
+    const ebtAfterAdjustment =
+      getEBTAfterDepreciationAdjustment(year);
+
+    const useOfTaxLosses =
+      getTaxLossUsed(year);
+
+    return Math.max(
+      ebtAfterAdjustment +
+      useOfTaxLosses,
+      0
+    );
+  };
+
+
+
+
+  // ============================================================
+  // UNLEVERED - TAX LOSS CALCULATIONS
+  // ============================================================
+
+  const getUnleveredTaxLossBeginning = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // First year = same user-entered Tax Losses
+    if (yearIndex === 0) {
+      return getUnleveredTaxLossInput();
+    }
+
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    return getUnleveredTaxLossEnding(
+      previousYear
+    );
+  };
+
+
+  // Add: New Losses
+  // = -MIN(EBIT, 0)
+  const getUnleveredNewTaxLosses = (year) => {
+    const ebit =
+      getUnleveredEBIT(year);
+
+    return -Math.min(
+      ebit,
+      0
+    );
+  };
+
+
+  // Less: Use of Tax Losses
+  // = -MIN(EBIT After Adjustment, Beginning Tax Losses)
+  //   * Profitable Before Taxes
+  const getUnleveredTaxLossUse = (year) => {
+    const ebitAfterAdjustment =
+      getUnleveredEBITAfterAdjustment(year);
+
+    const beginningTaxLosses =
+      getUnleveredTaxLossBeginning(year);
+
+    const profitable =
+      getUnleveredProfitableBeforeTaxes(year);
+
+    return (
+      -Math.min(
+        ebitAfterAdjustment,
+        beginningTaxLosses
+      ) * profitable
+    );
+  };
+
+
+  // Ending
+  const getUnleveredTaxLossEnding = (year) => {
+    const beginning =
+      getUnleveredTaxLossBeginning(year);
+
+    const newLosses =
+      getUnleveredNewTaxLosses(year);
+
+    const used =
+      getUnleveredTaxLossUse(year);
+
+    return (
+      beginning +
+      newLosses +
+      used
+    );
+  };
+
+
+  // Adjustment table gets the value
+  // directly from Tax Losses table.
+  const getUnleveredTaxLossAdjustmentEBIT = (year) => {
+    return getUnleveredEBITAfterAdjustment(year);
+  };
+
+
+  const getUnleveredTaxLossAdjustmentUsed = (year) => {
+    return getUnleveredTaxLossUse(year);
+  };
+
+
+  // Taxable Income
+  const getUnleveredTaxableIncome = (year) => {
+    const ebitAfterAdjustment =
+      getUnleveredEBITAfterAdjustment(year);
+
+    const useOfTaxLosses =
+      getUnleveredTaxLossUse(year);
+
+    return Math.max(
+      ebitAfterAdjustment +
+      useOfTaxLosses,
+      0
+    );
+  };
 
   return (
     <>
@@ -6435,8 +7687,2199 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                 STEP 5: INCOME STATEMENT
             ==================================================== */}
 
+
+
             {step === 5 && (
               <div className="space-y-6">
+
+                {/* ========================================================= */}
+                {/* DEPRECIATION SCHEDULE */}
+                {/* ========================================================= */}
+
+                <h2 className="text-2xl font-serif flex items-center gap-2">
+                  <FileSpreadsheet
+                    size={24}
+                    className="text-[#4D5324]"
+                  />
+                  Depreciation Schedule
+                </h2>
+
+                <div className="space-y-5">
+
+                  {/* ======================================================= */}
+                  {/* CAPITAL EXPENDITURE */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        <tr className="border-b">
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            year
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            <th
+                              key={`dep-capex-header-${year}`}
+                              className="px-2 py-2 text-xs font-semibold text-center"
+                            >
+                              {year}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Capital Expenditure
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const yearIndex =
+                              ALL_MODEL_YEARS.indexOf(year);
+
+                            // 2023 / 2024 = USER INPUT
+                            if (yearIndex <= 1) {
+                              return renderSimpleInput(
+                                'depreciationSchedule',
+                                'capex',
+                                year
+                              );
+                            }
+
+                            // 2025 onwards = STEP 2 CAPEX
+                            return renderCalculated(
+                              getSelectedCapex(year)
+                            );
+                          })}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* EXISTING ASSET DEPRECIATION */}
+                  {/* ======================================================= */}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                    {/* INPUTS */}
+
+                    <div>
+
+                      <h3 className="text-sm font-bold border-b pb-2 mb-2">
+                        EXISTING ASSET DEPRECIATION 1
+                      </h3>
+
+                      <div className="space-y-2">
+
+                        <div className="grid grid-cols-[1fr_120px] items-center border-b">
+                          <div className="text-xs">
+                            Useful Life: Existing Assets
+                          </div>
+
+                          <div>
+                            {renderDepreciationSingleInput(
+                              'existingAsset',
+                              'usefulLife',
+                              '0.00'
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-[1fr_120px] items-center">
+                          <div className="text-xs">
+                            PP&E at End of 2022
+                          </div>
+
+                          <div>
+                            {renderDepreciationSingleInput(
+                              'existingAsset',
+                              'ppeEndOf2022',
+                              '0'
+                            )}
+                          </div>
+                        </div>
+
+                      </div>
+
+                    </div>
+
+
+                    {/* PERCENT OF FULL YEAR */}
+
+                    <div>
+
+                      <div className="text-xs font-semibold text-center mb-2">
+                        Percent of Full Year
+                      </div>
+
+                      <table className="w-full">
+
+                        <thead>
+                          <tr>
+                            {VISIBLE_YEARS.map((year, index) => (
+                              <th
+                                key={`existing-year-${year}`}
+                                className="px-2 py-1 text-[10px] font-semibold"
+                              >
+                                Yr {index + 1}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+
+                        <tbody>
+
+                          <tr>
+
+                            {VISIBLE_YEARS.map((year) => {
+
+                              const percentage =
+                                getExistingAssetPercent(year);
+
+                              return (
+                                <td
+                                  key={`existing-percent-${year}`}
+                                  className="px-2 py-1"
+                                >
+                                  <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[10px]">
+                                    {percentage > 0
+                                      ? `${(
+                                        percentage * 100
+                                      ).toFixed(0)}%`
+                                      : "—"}
+                                  </div>
+                                </td>
+                              );
+
+                            })}
+
+                          </tr>
+
+                        </tbody>
+
+                      </table>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* NEW ASSET DEPRECIATION */}
+                  {/* ======================================================= */}
+
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                    {/* INPUTS */}
+
+                    <div>
+
+                      <h3 className="text-sm font-bold border-b pb-2 mb-2">
+                        NEW ASSET DEPRECIATION 1
+                      </h3>
+
+                      <div className="space-y-2">
+
+                        <div className="grid grid-cols-[1fr_120px] items-center border-b">
+                          <div className="text-xs">
+                            Useful Life: New Assets
+                          </div>
+
+                          <div>
+                            {renderDepreciationSingleInput(
+                              'newAsset',
+                              'usefulLife',
+                              '0.00'
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-[1fr_120px] items-center">
+                          <div className="text-xs">
+                            First Year Accounting Depreciation
+                          </div>
+
+                          <div className="relative">
+
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={
+                                formData.corporateFinancialData
+                                  ?.depreciationSchedule
+                                  ?.newAsset
+                                  ?.firstYearAccountingDepreciation ??
+                                ""
+                              }
+                              placeholder="0%"
+                              onChange={(e) => {
+
+                                const value =
+                                  e.target.value;
+
+                                if (
+                                  !/^\d*\.?\d*$/.test(value)
+                                ) {
+                                  return;
+                                }
+
+                                setFormData((prev) => {
+
+                                  const updated =
+                                    structuredClone(prev);
+
+                                  updated
+                                    .corporateFinancialData
+                                    .depreciationSchedule
+                                    .newAsset
+                                    .firstYearAccountingDepreciation =
+                                    value;
+
+                                  return updated;
+                                });
+
+                              }}
+                              className="w-full px-2 py-1.5 pr-7 border rounded text-sm text-center"
+                            />
+
+                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">
+                              %
+                            </span>
+
+                          </div>
+                        </div>
+
+                      </div>
+
+                    </div>
+
+
+                    {/* FIRST YEAR / FULL YEAR */}
+
+                    <div>
+
+                      <div className="text-xs font-semibold text-center mb-2">
+                        Percent of Full Year
+                      </div>
+
+                      <table className="w-full">
+
+                        <thead>
+                          <tr>
+                            {VISIBLE_YEARS.map((year, index) => (
+                              <th
+                                key={`new-full-year-header-${year}`}
+                                className="px-2 py-1 text-[10px] font-semibold"
+                              >
+                                Yr {index + 1}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+
+                        <tbody>
+
+                          <tr>
+
+                            {VISIBLE_YEARS.map((year) => {
+
+                              const percentage =
+                                year === VISIBLE_YEARS[0]
+                                  ? getNum(
+                                    formData
+                                      .corporateFinancialData
+                                      ?.depreciationSchedule
+                                      ?.newAsset
+                                      ?.firstYearAccountingDepreciation
+                                  ) / 100
+                                  : getNewAssetPercent(
+                                    VISIBLE_YEARS[0],
+                                    year
+                                  );
+
+                              return (
+                                <td
+                                  key={`new-first-percent-${year}`}
+                                  className="px-2 py-1"
+                                >
+                                  <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[10px]">
+                                    {percentage > 0
+                                      ? `${(
+                                        percentage * 100
+                                      ).toFixed(0)}%`
+                                      : "—"}
+                                  </div>
+                                </td>
+                              );
+
+                            })}
+
+                          </tr>
+
+                        </tbody>
+
+                      </table>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* NEW ASSET - YEAR / LIFE / PERCENT OF FULL YEAR */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <table className="w-full min-w-[950px]">
+
+                      <thead>
+
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Year
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Life
+                          </th>
+
+                          <th
+                            colSpan={VISIBLE_YEARS.length}
+                            className="px-2 py-2 text-xs font-semibold text-center"
+                          >
+                            Percent of Full Year
+                          </th>
+
+                        </tr>
+
+                        <tr className="border-b">
+
+                          <th></th>
+                          <th></th>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            <th
+                              key={`cohort-header-${year}`}
+                              className="px-2 py-1 text-[10px] font-semibold text-center"
+                            >
+                              {year}
+                            </th>
+                          ))}
+
+                        </tr>
+
+                      </thead>
+
+                      <tbody>
+
+                        {/* START FROM 2025 */}
+                        {VISIBLE_YEARS.slice(2).map(
+                          (cohortYear) => {
+
+                            const usefulLife =
+                              getNum(
+                                formData
+                                  .corporateFinancialData
+                                  ?.depreciationSchedule
+                                  ?.newAsset
+                                  ?.usefulLife
+                              );
+
+                            return (
+                              <tr
+                                key={`cohort-${cohortYear}`}
+                                className="border-t"
+                              >
+
+                                <td className="px-2 py-1 text-xs">
+                                  {cohortYear}
+                                </td>
+
+                                <td className="px-2 py-1 text-xs">
+                                  {usefulLife > 0
+                                    ? usefulLife.toFixed(2)
+                                    : "—"}
+                                </td>
+
+                                {VISIBLE_YEARS.map(
+                                  (year) => {
+
+                                    const percentage =
+                                      getNewAssetPercent(
+                                        cohortYear,
+                                        year
+                                      );
+
+                                    return (
+                                      <td
+                                        key={`${cohortYear}-${year}`}
+                                        className="px-2 py-1"
+                                      >
+                                        <div className="px-2 py-1 bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[10px]">
+                                          {percentage > 0
+                                            ? `${(
+                                              percentage * 100
+                                            ).toFixed(0)}%`
+                                            : "—"}
+                                        </div>
+                                      </td>
+                                    );
+
+                                  }
+                                )}
+
+                              </tr>
+                            );
+
+                          }
+                        )}
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* AMOUNTS FOR DEPRECIATION */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <table className="w-full min-w-[950px]">
+
+                      <thead>
+
+                        <tr>
+
+                          <th
+                            colSpan={3}
+                            className="px-2 py-2"
+                          ></th>
+
+                          <th
+                            colSpan={VISIBLE_YEARS.length}
+                            className="px-2 py-2 text-xs font-semibold text-center"
+                          >
+                            Amounts for Depreciation
+                          </th>
+
+                        </tr>
+
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Year
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Capex
+                          </th>
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Per Yr
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            <th
+                              key={`amount-header-${year}`}
+                              className="px-2 py-2 text-[10px] font-semibold text-center"
+                            >
+                              {year}
+                            </th>
+                          ))}
+
+                        </tr>
+
+                      </thead>
+
+                      <tbody>
+
+                        {VISIBLE_YEARS.slice(2).map(
+                          (cohortYear) => {
+
+                            const capex =
+                              getDepreciationScheduleCapex(
+                                cohortYear
+                              );
+
+                            const usefulLife =
+                              getNum(
+                                formData
+                                  .corporateFinancialData
+                                  ?.depreciationSchedule
+                                  ?.newAsset
+                                  ?.usefulLife
+                              );
+
+                            const perYear =
+                              usefulLife > 0
+                                ? capex / usefulLife
+                                : 0;
+
+                            return (
+                              <tr
+                                key={`amount-row-${cohortYear}`}
+                                className="border-t"
+                              >
+
+                                <td className="px-2 py-1 text-xs">
+                                  {cohortYear}
+                                </td>
+
+                                <td className="px-2 py-1 text-xs">
+                                  {capex !== 0
+                                    ? capex.toLocaleString(
+                                      undefined,
+                                      {
+                                        maximumFractionDigits: 1
+                                      }
+                                    )
+                                    : "—"}
+                                </td>
+
+                                <td className="px-2 py-1 text-xs">
+                                  {perYear !== 0
+                                    ? perYear.toLocaleString(
+                                      undefined,
+                                      {
+                                        maximumFractionDigits: 1
+                                      }
+                                    )
+                                    : "—"}
+                                </td>
+
+                                {VISIBLE_YEARS.map(
+                                  (year) => {
+
+                                    const depreciation =
+                                      getNewAssetDepreciation(
+                                        cohortYear,
+                                        year
+                                      );
+
+                                    return (
+                                      <td
+                                        key={`amount-${cohortYear}-${year}`}
+                                        className="px-2 py-1"
+                                      >
+                                        <div className="px-2 py-1 bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[10px]">
+                                          {depreciation !== 0
+                                            ? depreciation.toLocaleString(
+                                              undefined,
+                                              {
+                                                maximumFractionDigits: 1
+                                              }
+                                            )
+                                            : "—"}
+                                        </div>
+                                      </td>
+                                    );
+
+                                  }
+                                )}
+
+                              </tr>
+                            );
+
+                          }
+                        )}
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* TOTAL DEPRECIATION - USED BY INCOME STATEMENT */}
+                  {/* ======================================================= */}
+
+                  {/* ======================================================= */}
+                  {/* TOTAL ASSET DEPRECIATION 2 */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-3">
+                      Total Asset Depreciation 2
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Year
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            <th
+                              key={`total-dep-header-${year}`}
+                              className="px-2 py-2 text-xs font-semibold text-center"
+                            >
+                              {year}
+                            </th>
+                          ))}
+
+                        </tr>
+
+                      </thead>
+
+                      <tbody>
+
+                        {/* EXISTING ASSETS */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Existing Assets
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getExistingAssetDepreciation(
+                                year
+                              );
+
+                            return (
+                              <td
+                                key={`existing-total-${year}`}
+                                className="px-2 py-2"
+                              >
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[10px]">
+                                  {value !== 0
+                                    ? value.toLocaleString(
+                                      undefined,
+                                      {
+                                        maximumFractionDigits: 1
+                                      }
+                                    )
+                                    : "—"}
+                                </div>
+                              </td>
+                            );
+
+                          })}
+
+                        </tr>
+
+
+                        {/* TOTAL NEW ASSETS */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Total Assets
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getTotalNewAssetDepreciation(
+                                year
+                              );
+
+                            return (
+                              <td
+                                key={`new-total-${year}`}
+                                className="px-2 py-2"
+                              >
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[10px]">
+                                  {value !== 0
+                                    ? value.toLocaleString(
+                                      undefined,
+                                      {
+                                        maximumFractionDigits: 1
+                                      }
+                                    )
+                                    : "—"}
+                                </div>
+                              </td>
+                            );
+
+                          })}
+
+                        </tr>
+
+
+                        {/* TOTAL DEPRECIATION */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Total Depreciation
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getTotalAssetDepreciation(
+                                year
+                              );
+
+                            return (
+                              <td
+                                key={`total-depreciation-${year}`}
+                                className="px-2 py-2"
+                              >
+                                <div className="px-2 py-1.5 bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center text-[10px] font-semibold">
+                                  {value !== 0
+                                    ? value.toLocaleString(
+                                      undefined,
+                                      {
+                                        maximumFractionDigits: 1
+                                      }
+                                    )
+                                    : "—"}
+                                </div>
+                              </td>
+                            );
+
+                          })}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+                </div>
+
+
+
+
+                {/* ========================================================= */}
+                {/* TAX DEPRECIATION + PP&E SCHEDULE */}
+                {/* ========================================================= */}
+
+                <div className="space-y-6">
+
+                  {/* ======================================================= */}
+                  {/* TAX DEPRECIATION INPUTS */}
+                  {/* ======================================================= */}
+
+                  <div className="flex justify-end">
+
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[300px]">
+
+                      <div className="text-xs font-semibold mb-3">
+                        Tax Depreciation
+                      </div>
+
+                      {/* First Year Tax Depreciation */}
+                      <div className="grid grid-cols-[1fr_100px] items-center mb-2">
+
+                        <label className="text-xs">
+                          First Year Tax Depreciation
+                        </label>
+
+                        <div className="relative">
+
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={
+                              formData.corporateFinancialData
+                                ?.depreciationSchedule
+                                ?.taxDepreciation
+                                ?.firstYearTaxDepreciation ?? ""
+                            }
+                            placeholder="0%"
+                            onChange={(e) => {
+
+                              const value = e.target.value;
+
+                              if (!/^\d*\.?\d*$/.test(value)) {
+                                return;
+                              }
+
+                              setFormData((prev) => {
+
+                                const updated = structuredClone(prev);
+
+                                if (!updated.corporateFinancialData) {
+                                  updated.corporateFinancialData = {};
+                                }
+
+                                if (!updated.corporateFinancialData.depreciationSchedule) {
+                                  updated.corporateFinancialData.depreciationSchedule = {};
+                                }
+
+                                if (!updated.corporateFinancialData.depreciationSchedule.taxDepreciation) {
+                                  updated.corporateFinancialData.depreciationSchedule.taxDepreciation = {};
+                                }
+
+                                updated
+                                  .corporateFinancialData
+                                  .depreciationSchedule
+                                  .taxDepreciation
+                                  .firstYearTaxDepreciation = value;
+
+                                return updated;
+                              });
+
+                            }}
+                            className="w-full px-2 py-1.5 pr-7 border rounded text-sm text-center"
+                          />
+
+                          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">
+                            %
+                          </span>
+
+                        </div>
+
+                      </div>
+
+
+                      {/* Blended Tax Depreciation Rate */}
+                      <div className="grid grid-cols-[1fr_100px] items-center mb-2">
+
+                        <label className="text-xs">
+                          Blended Tax Depreciation Rate
+                        </label>
+
+                        <div className="relative">
+
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={
+                              formData.corporateFinancialData
+                                ?.depreciationSchedule
+                                ?.taxDepreciation
+                                ?.blendedTaxDepreciationRate ?? ""
+                            }
+                            placeholder="0%"
+                            onChange={(e) => {
+
+                              const value = e.target.value;
+
+                              if (!/^\d*\.?\d*$/.test(value)) {
+                                return;
+                              }
+                              setFormData((prev) => {
+
+                                const updated = structuredClone(prev);
+
+                                if (!updated.corporateFinancialData) {
+                                  updated.corporateFinancialData = {};
+                                }
+
+                                if (!updated.corporateFinancialData.depreciationSchedule) {
+                                  updated.corporateFinancialData.depreciationSchedule = {};
+                                }
+
+                                if (!updated.corporateFinancialData.depreciationSchedule.taxDepreciation) {
+                                  updated.corporateFinancialData.depreciationSchedule.taxDepreciation = {};
+                                }
+
+                                updated
+                                  .corporateFinancialData
+                                  .depreciationSchedule
+                                  .taxDepreciation
+                                  .blendedTaxDepreciationRate = value;
+
+                                return updated;
+                              });
+
+                            }}
+                            className="w-full px-2 py-1.5 pr-7 border rounded text-sm text-center"
+                          />
+
+                          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 text-xs pointer-events-none">
+                            %
+                          </span>
+
+                        </div>
+
+                      </div>
+
+
+                      {/* Tax Basis for PP&E */}
+                      <div className="grid grid-cols-[1fr_100px] items-center">
+
+                        <label className="text-xs">
+                          Tax Basis for PP&E
+                        </label>
+
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={
+                            formData.corporateFinancialData
+                              ?.depreciationSchedule
+                              ?.taxDepreciation
+                              ?.taxBasisForPPE ?? ""
+                          }
+                          placeholder="0"
+                          onChange={(e) => {
+
+                            const value = e.target.value;
+
+                            if (!/^\d*\.?\d*$/.test(value)) {
+                              return;
+                            }
+
+                            setFormData((prev) => {
+
+                              const updated = structuredClone(prev);
+
+                              if (!updated.corporateFinancialData) {
+                                updated.corporateFinancialData = {};
+                              }
+
+                              if (!updated.corporateFinancialData.depreciationSchedule) {
+                                updated.corporateFinancialData.depreciationSchedule = {};
+                              }
+
+                              if (!updated.corporateFinancialData.depreciationSchedule.taxDepreciation) {
+                                updated.corporateFinancialData.depreciationSchedule.taxDepreciation = {};
+                              }
+
+                              updated
+                                .corporateFinancialData
+                                .depreciationSchedule
+                                .taxDepreciation
+                                .taxBasisForPPE = value;
+
+                              return updated;
+                            });
+
+                          }}
+                          className="w-full px-2 py-1.5 border rounded text-sm text-center"
+                        />
+
+                      </div>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* PROPERTY PLANT & EQUIPMENT 1 */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      PROPERTY PLANT &amp; EQUIPMENT 1
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Property Plant &amp; Equipment
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+
+                            <th
+                              key={`ppe-header-${year}`}
+                              className="px-2 py-2 text-xs font-semibold text-center"
+                            >
+                              {year}
+                            </th>
+
+                          ))}
+
+                        </tr>
+
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* Beginning */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Beginning
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getPPEBeginning(year);
+
+                            return renderCalculated(value);
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Capital Expenditure */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Capital Expenditure
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getPPECapitalExpenditure(year);
+
+                            return renderCalculated(value);
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Accounting Depreciation */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Accounting Depreciation
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getPPEAccountingDepreciation(year);
+
+                            return renderCalculated(
+                              value === 0 ? 0 : -Math.abs(value)
+                            );
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Ending */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Ending
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getPPEEnding(year);
+
+                            return renderCalculated(value);
+
+                          })}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* TAX BASIS 1 */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      TAX BASIS 1
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-xs font-semibold text-left">
+                            Tax Basis
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+
+                            <th
+                              key={`tax-basis-header-${year}`}
+                              className="px-2 py-2 text-xs font-semibold text-center"
+                            >
+                              {year}
+                            </th>
+
+                          ))}
+
+                        </tr>
+
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* Beginning */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Beginning
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getTaxBasisBeginning(year);
+
+                            return renderCalculated(value);
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Capital Expenditure */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Capital Expenditure
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getTaxBasisCapitalExpenditure(year);
+
+                            return renderCalculated(value);
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Tax Depreciation */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Tax Depreciation
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getTaxDepreciation(year);
+
+                            return renderCalculated(
+                              value === 0 ? 0 : -Math.abs(value)
+                            );
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Ending */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Ending
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getTaxBasisEnding(year);
+
+                            return renderCalculated(value);
+
+                          })}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+                </div>
+
+
+
+                {/* ========================================================= */}
+                {/* INCOME TAX SCHEDULE (LEVERED) */}
+                {/* ========================================================= */}
+                <div>
+                  <h2 className="text-2xl font-serif flex items-center gap-2">
+                    <FileSpreadsheet
+                      size={24}
+                      className="text-[#4D5324]"
+                    />
+                    Income Tax Schedule (Levered)
+                  </h2>
+
+
+                  {/* Tax Losses + Tax Rate */}
+                  <div className="flex justify-end gap-3">
+
+                    {/* Tax Losses */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[180px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        Tax Losses
+                      </label>
+
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={
+                          formData.corporateFinancialData
+                            ?.depreciationSchedule
+                            ?.taxLosses ?? ""
+                        }
+                        placeholder="0"
+                        onChange={(e) => {
+                          const value = e.target.value;
+
+                          if (!/^\d*\.?\d*$/.test(value)) {
+                            return;
+                          }
+
+                          setFormData((prev) => {
+                            const updated = structuredClone(prev);
+
+                            updated.corporateFinancialData
+                              .depreciationSchedule
+                              .taxLosses = value;
+
+                            return updated;
+                          });
+                        }}
+                        className="w-full px-2 py-1.5 border rounded text-sm text-center"
+                      />
+
+                    </div>
+
+
+                    {/* Tax Rate */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[180px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        Tax Rate
+                      </label>
+
+                      <div className="px-2 py-1.5 bg-white border rounded text-sm text-center">
+                        {getIncomeTaxRate() !== 0
+                          ? `${getIncomeTaxRate()}%`
+                          : "—"}
+                      </div>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* EBT + PROFITABLE BEFORE TAXES */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        {renderYearHeaders("Income Tax Schedule")}
+                      </thead>
+
+                      <tbody>
+
+                        {/* EBT */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Earnings Before Tax (EBT)
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getIncomeTaxEBT(year)
+                            )
+                          ))}
+
+                        </tr>
+
+
+                        {/* Profitable Before Taxes */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Profitable Before Taxes?
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getProfitableBeforeTaxes(year);
+
+                            return (
+                              <td
+                                key={`profitable-${year}`}
+                                className="px-1 py-1"
+                              >
+                                <div className="w-full px-2 py-1.5 text-[10px] bg-[#F5F5F5] border border-dashed border-[#191919]/20 rounded text-center font-medium">
+                                  {value === 1
+                                    ? "Yes"
+                                    : "No"}
+                                </div>
+                              </td>
+                            );
+
+                          })}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* ADJUSTMENT FOR DEPRECIATION */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      ADJUSTMENT FOR DEPRECIATION
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <tbody>
+
+                        {/* EBT */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            EBT
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getIncomeTaxEBT(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Accounting Depreciation */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Add: Accounting Depreciation
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getPPEAccountingDepreciation(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Tax Depreciation */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Less: Tax Depreciation
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getTaxDepreciation(year);
+
+                            return renderCalculated(
+                              value === 0
+                                ? 0
+                                : -Math.abs(value)
+                            );
+
+                          })}
+
+                        </tr>
+
+
+                        {/* EBT After Adjustment */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              EBT After Adjustment
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getEBTAfterDepreciationAdjustment(year)
+                            )
+                          )}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* ADJUSTMENT FOR TAX LOSSES */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      ADJUSTMENT FOR TAX LOSSES
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <tbody>
+
+                        {/* EBT After Adjustment */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            EBT After Adjustment
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getTaxLossAdjustmentEBT(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Less: Use of Tax Losses */}
+
+                        {/* Less: Use of Tax Losses */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Less: Use of Tax Losses
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getTaxLossAdjustmentUsed(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Taxable Income */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Taxable Income
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getTaxableIncome(year)
+                            )
+                          )}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* TAX LOSSES */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      TAX LOSSES
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <tbody>
+
+                        {/* Beginning */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Beginning
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getTaxLossBeginning(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Add New Losses */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Add: New Losses
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getNewTaxLosses(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Less Use of Tax Losses */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Less: Use of Tax Losses
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getTaxLossUsed(year);
+
+                            return renderCalculated(
+                              value === 0
+                                ? 0
+                                : -Math.abs(value)
+                            );
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Ending */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Ending
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getTaxLossEnding(year)
+                            )
+                          )}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* TAXES */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      TAXES
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <tbody>
+
+                        {/* Current Taxes */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Current Taxes
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getIncomeTaxCurrentTax(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Deferred Taxes */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Deferred Taxes
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getIncomeTaxDeferredTax(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Total Taxes */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Total Taxes
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getIncomeTaxTotalTax(year)
+                            )
+                          )}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+                </div>
+                {/* ========================================================= */}
+                {/* INCOME TAX SCHEDULE - UNLEVERED */}
+                {/* ========================================================= */}
+
+                <div className="space-y-6">
+
+                  <h2 className="text-2xl font-serif flex items-center gap-2">
+                    <FileSpreadsheet
+                      size={24}
+                      className="text-[#4D5324]"
+                    />
+                    Income Tax Schedule (Unlevered)
+                  </h2>
+
+
+                  {/* ======================================================= */}
+                  {/* TAX RATE + TAX LOSSES */}
+                  {/* ======================================================= */}
+
+                  <div className="flex justify-end gap-3">
+
+                    {/* Tax Rate */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[180px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        Tax Rate
+                      </label>
+
+                      <div className="px-2 py-1.5 bg-white border rounded text-sm text-center">
+                        {getUnleveredTaxRate() !== 0
+                          ? `${getUnleveredTaxRate()}%`
+                          : "—"}
+                      </div>
+
+                    </div>
+
+
+                    {/* Tax Losses */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[180px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        Tax Losses
+                      </label>
+
+                      <div className="px-2 py-1.5 bg-white border rounded text-sm text-center">
+                        {getUnleveredTaxLossInput() !== 0
+                          ? getUnleveredTaxLossInput().toLocaleString(
+                            undefined,
+                            {
+                              maximumFractionDigits: 1
+                            }
+                          )
+                          : "—"}
+                      </div>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* INCOME TAX SCHEDULE */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      INCOME TAX SCHEDULE
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+
+                        {renderYearHeaders("Item")}
+
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* Earnings Before Interest and Tax */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Earnings Before Interest and Tax (EBIT)
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredEBIT(year)
+                            )
+                          ))}
+
+                        </tr>
+
+
+                        {/* Profitable Before Taxes */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Profitable Before Taxes
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredProfitableBeforeTaxes(year)
+                            )
+                          ))}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* ADJUSTMENT FOR DEPRECIATION */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      ADJUSTMENT FOR DEPRECIATION
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        {renderYearHeaders("Item")}
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* EBIT */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            EBIT
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredAdjustmentEBIT(year)
+                            )
+                          ))}
+
+                        </tr>
+
+
+                        {/* Add: Accounting Depreciation */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Add: Accounting Depreciation
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredAccountingDepreciation(year)
+                            )
+                          ))}
+
+                        </tr>
+
+
+                        {/* Less: Tax Depreciation */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Less: Tax Depreciation
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredTaxDepreciation(year) === 0
+                                ? 0
+                                : -Math.abs(
+                                  getUnleveredTaxDepreciation(year)
+                                )
+                            )
+                          ))}
+
+                        </tr>
+
+
+                        {/* EBIT After Adjustment */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              EBIT After Adjustment
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredEBITAfterAdjustment(year)
+                            )
+                          ))}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* ADJUSTMENT FOR TAX LOSSES */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      ADJUSTMENT FOR TAX LOSSES
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        {renderYearHeaders("Item")}
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* EBIT After Adjustment */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            EBIT After Adjustment
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredTaxLossAdjustmentEBIT(year)
+                            )
+                          ))}
+
+                        </tr>
+
+
+                        {/* Less: Use of Tax Losses */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Less: Use of Tax Losses
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => {
+
+                            const value =
+                              getUnleveredUseOfTaxLosses(year);
+
+                            return renderCalculated(
+                              value === 0
+                                ? 0
+                                : -Math.abs(value)
+                            );
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Taxable Income */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Taxable Income
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredTaxableIncome(year)
+                            )
+                          ))}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* TAX LOSSES */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      TAX LOSSES
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        {renderYearHeaders("Item")}
+                      </thead>
+
+                      <tbody>
+
+                        {/* Beginning */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Beginning
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUnleveredTaxLossBeginning(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Add: New Losses */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Add: New Losses
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUnleveredNewTaxLosses(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Less: Use of Tax Losses */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Less: Use of Tax Losses
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUnleveredTaxLossUse(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Ending */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Ending
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUnleveredTaxLossEnding(year)
+                            )
+                          )}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ======================================================= */}
+                  {/* TAXES */}
+                  {/* ======================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      TAXES
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        {renderYearHeaders("Item")}
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* Current Taxes */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Current Taxes
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredCurrentTax(year)
+                            )
+                          ))}
+
+                        </tr>
+
+
+                        {/* Deferred Taxes */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Deferred Taxes
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredDeferredTax(year)
+                            )
+                          ))}
+
+                        </tr>
+
+
+                        {/* Total Taxes */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Total Taxes
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            renderCalculated(
+                              getUnleveredTotalTax(year)
+                            )
+                          ))}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+                </div>
+
+
+                {/* ========================================================= */}
+                {/* EXISTING INCOME STATEMENT */}
+                {/* ========================================================= */}
+
+
+                {/* Spacer before Income Statement */}
+
+                <tr>
+                  <td
+                    colSpan={VISIBLE_YEARS.length + 1}
+                    className="h-4"
+                  ></td>
+                </tr>
+
+
+
+
+                {/* ========================================================= */}
+                {/* EXISTING INCOME STATEMENT */}
+                {/* ========================================================= */}
+
+
 
                 <h2 className="text-2xl font-serif flex items-center gap-2">
                   <FileSpreadsheet
@@ -6874,31 +10317,22 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       {/* ================================================== */}
 
                       {/* Current Tax */}
+                      {/* Current Tax */}
                       <tr className="border-t">
 
                         <td className="px-2 py-2 text-xs font-semibold">
                           Current Tax
                         </td>
 
-                        {VISIBLE_YEARS.map((y) => {
-
-                          const yearIndex =
-                            ALL_MODEL_YEARS.indexOf(y);
-
-                          return yearIndex <= 1
-                            ? renderSimpleInput(
-                              'incomeStatement',
-                              'currentTax',
-                              y
-                            )
-                            : renderCalculated(
-                              getCurrentTax(y)
-                            );
-
-                        })}
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getIncomeTaxCurrentTax(y)
+                          )
+                        )}
 
                       </tr>
 
+                      {/* Deferred Tax */}
                       {/* Deferred Tax */}
                       <tr className="border-t">
 
@@ -6906,25 +10340,15 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           Deferred Tax
                         </td>
 
-                        {VISIBLE_YEARS.map((y) => {
-
-                          const yearIndex =
-                            ALL_MODEL_YEARS.indexOf(y);
-
-                          return yearIndex <= 1
-                            ? renderSimpleInput(
-                              'incomeStatement',
-                              'deferredTax',
-                              y
-                            )
-                            : renderCalculated(
-                              getDeferredTax(y)
-                            );
-
-                        })}
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getIncomeTaxDeferredTax(y)
+                          )
+                        )}
 
                       </tr>
 
+                      {/* Total Tax */}
                       {/* Total Tax */}
                       <tr className="border-t bg-[#F5F5F5]">
 
@@ -6934,24 +10358,11 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                           </AutoLabel>
                         </td>
 
-                        {VISIBLE_YEARS.map((y) => {
-
-                          const currentTax =
-                            getNum(
-                              getCurrentTax(y)
-                            );
-
-                          const deferredTax =
-                            getNum(
-                              getDeferredTax(y)
-                            );
-
-                          return renderCalculated(
-                            currentTax +
-                            deferredTax
-                          );
-
-                        })}
+                        {VISIBLE_YEARS.map((y) =>
+                          renderCalculated(
+                            getIncomeTaxTotalTax(y)
+                          )
+                        )}
 
                       </tr>
 
@@ -7030,6 +10441,8 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
               </div>
             )}
+
+
             {/* ====================================================
                 STEP 6: WORKING CAPITAL
             ==================================================== */}
