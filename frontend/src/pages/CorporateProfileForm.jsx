@@ -3867,6 +3867,337 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     );
   };
 
+
+
+  // ============================================================
+  // UNLEVERED FREE CASH FLOW SCHEDULE
+  // ============================================================
+
+  // ------------------------------------------------------------
+  // TAX SHIELD FROM INTEREST
+  // ------------------------------------------------------------
+
+  // EBIT from Income Statement
+  const getUFCF_EBIT = (year) => {
+    const ebitda =
+      getRevenue(year) -
+      getCOGS(year) -
+      getSGNA(year) -
+      getOther(year);
+
+    const depreciation =
+      getNum(getDepreciation(year));
+
+    return ebitda - depreciation;
+  };
+
+
+  // EBT from Income Statement
+  const getUFCF_EBT = (year) => {
+    const ebit =
+      getUFCF_EBIT(year);
+
+    const interest =
+      getInterest(year);
+
+    return ebit - interest;
+  };
+
+
+  // Tax Rate from Step 2 WACC
+  const getUFCFTaxRate = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.wacc
+        ?.taxRate
+    );
+  };
+
+
+  // Current Taxes - Unlevered
+  const getUFCFCurrentTaxUnlevered = (year) => {
+    return getNum(
+      getUnleveredCurrentTax(year)
+    );
+  };
+
+
+  // Current Taxes - Levered
+  const getUFCFCurrentTaxLevered = (year) => {
+    return getNum(
+      getIncomeTaxCurrentTax(year)
+    );
+  };
+
+
+  // Total Tax Shield
+  const getUFCFTaxShield = (year) => {
+    return (
+      getUFCFCurrentTaxUnlevered(year) -
+      getUFCFCurrentTaxLevered(year)
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // EBITDA METHOD
+  // ------------------------------------------------------------
+
+  const getUFCF_EBITDA = (year) => {
+    return (
+      getRevenue(year) -
+      getCOGS(year) -
+      getSGNA(year) -
+      getOther(year)
+    );
+  };
+
+
+  // Current Taxes = negative of unlevered current tax
+  const getUFCF_EBITDACurrentTax = (year) => {
+    return -Math.abs(
+      getUFCFCurrentTaxUnlevered(year)
+    );
+  };
+
+
+  // Capital Expenditure from Step 2 / Depreciation Schedule
+  const getUFCFCapitalExpenditure = (year) => {
+    return -Math.abs(
+      getNum(
+        getDepreciationScheduleCapex(year)
+      )
+    );
+  };
+
+
+  // Change in Working Capital
+  // Uses Cash from WC Items from Step 6
+  const getUFCFChangeInWorkingCapital = (year) => {
+    const yearIndex =
+      ALL_MODEL_YEARS.indexOf(year);
+
+    if (yearIndex === -1) return 0;
+
+    // No previous year for the first model year
+    if (yearIndex === 0) return 0;
+
+    const previousYear =
+      ALL_MODEL_YEARS[yearIndex - 1];
+
+    // -----------------------------
+    // CURRENT YEAR WORKING CAPITAL
+    // -----------------------------
+
+    const currentDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.daysInPeriod
+        ?.[year]
+      ) || 365;
+
+    const currentRevenue =
+      getRevenue(year);
+
+    const currentCOGS =
+      getCOGS(year);
+
+    const currentARDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.arDays
+        ?.[year]
+      );
+
+    const currentInventoryDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.inventoryDays
+        ?.[year]
+      );
+
+    const currentAPDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.apDays
+        ?.[year]
+      );
+
+    const currentAR =
+      (currentARDays / currentDays) *
+      currentRevenue;
+
+    const currentInventory =
+      (currentInventoryDays / currentDays) *
+      currentCOGS;
+
+    const currentAP =
+      (currentAPDays / currentDays) *
+      currentCOGS;
+
+    const currentNWC =
+      currentAR +
+      currentInventory -
+      currentAP;
+
+
+    // -----------------------------
+    // PREVIOUS YEAR WORKING CAPITAL
+    // -----------------------------
+
+    const previousDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.daysInPeriod
+        ?.[previousYear]
+      ) || 365;
+
+    const previousRevenue =
+      getRevenue(previousYear);
+
+    const previousCOGS =
+      getCOGS(previousYear);
+
+    const previousARDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.arDays
+        ?.[previousYear]
+      );
+
+    const previousInventoryDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.inventoryDays
+        ?.[previousYear]
+      );
+
+    const previousAPDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.apDays
+        ?.[previousYear]
+      );
+
+    const previousAR =
+      (previousARDays / previousDays) *
+      previousRevenue;
+
+    const previousInventory =
+      (previousInventoryDays / previousDays) *
+      previousCOGS;
+
+    const previousAP =
+      (previousAPDays / previousDays) *
+      previousCOGS;
+
+    const previousNWC =
+      previousAR +
+      previousInventory -
+      previousAP;
+
+
+    // -----------------------------
+    // CASH FROM WC ITEMS
+    // -----------------------------
+    // Step 6 formula:
+    // Previous Year NWC - Current Year NWC
+
+    return previousNWC - currentNWC;
+  };
+
+
+  // EBITDA Method UFCF
+  const getUFCF_EBITDAMethod = (year) => {
+    return (
+      getUFCF_EBITDA(year) +
+      getUFCF_EBITDACurrentTax(year) +
+      getUFCFCapitalExpenditure(year) +
+      getUFCFChangeInWorkingCapital(year)
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // NET INCOME METHOD
+  // ------------------------------------------------------------
+
+  const getUFCFNetIncome = (year) => {
+    const ebit =
+      getUFCF_EBIT(year);
+
+    const interest =
+      getInterest(year);
+
+    const tax =
+      getUFCFCurrentTaxLevered(year);
+
+    return (
+      ebit -
+      interest -
+      tax
+    );
+  };
+
+
+  // Depreciation from Income Statement
+  const getUFCFDepreciation = (year) => {
+    return getNum(
+      getDepreciation(year)
+    );
+  };
+
+
+  // Deferred Tax from Income Statement
+  const getUFCFDeferredTax = (year) => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.incomeStatement
+        ?.deferredTax
+      ?.[year]
+    );
+  };
+
+
+  // Interest Expense from Income Statement
+  const getUFCFInterestExpense = (year) => {
+    return getNum(
+      getInterest(year)
+    );
+  };
+
+
+  // Tax Shield From Interest
+  // Screenshot shows this as negative in Net Income Method
+  const getUFCFNetIncomeTaxShield = (year) => {
+    return -Math.abs(
+      getUFCFTaxShield(year)
+    );
+  };
+
+
+  // Net Income Method UFCF
+  const getUFCFNetIncomeMethod = (year) => {
+    return (
+      getUFCFNetIncome(year) +
+      getUFCFDepreciation(year) +
+      getUFCFDeferredTax(year) +
+      getUFCFInterestExpense(year) +
+      getUFCFNetIncomeTaxShield(year) +
+      getUFCFCapitalExpenditure(year) +
+      getUFCFChangeInWorkingCapital(year)
+    );
+  };
+
   return (
     <>
       <Navbar />
@@ -10438,6 +10769,607 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   </table>
 
                 </div>
+
+
+                {/* ========================================================= */}
+                {/* UNLEVERED FREE CASH FLOW SCHEDULE */}
+                {/* ========================================================= */}
+
+                <div className="space-y-6 mt-8">
+
+                  <h2 className="text-2xl font-serif flex items-center gap-2">
+                    <FileSpreadsheet
+                      size={24}
+                      className="text-[#4D5324]"
+                    />
+                    Unlevered Free Cash Flow Schedule
+                  </h2>
+
+
+                  {/* ========================================================= */}
+                  {/* TAX SHIELD FROM INTEREST */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      TAX SHIELD FROM INTEREST
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        {renderYearHeaders("Item")}
+                      </thead>
+
+                      <tbody>
+
+                        {/* Current Taxes - Unlevered */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Current Taxes (Unlevered)
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFCurrentTaxUnlevered(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Current Taxes - Levered */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Current Taxes (Levered)
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFCurrentTaxLevered(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Total Tax Shield */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Total Tax Shield
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFTaxShield(year)
+                            )
+                          )}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* EBITDA METHOD */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      EBITDA METHOD
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        {renderYearHeaders("Item")}
+                      </thead>
+
+                      <tbody>
+
+                        {/* EBITDA */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            EBITDA
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCF_EBITDA(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Current Taxes */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Current Taxes
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCF_EBITDACurrentTax(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Capital Expenditure */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Capital Expenditure
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFCapitalExpenditure(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Change in Working Capital */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Change in Working Capital
+                          </td>
+                          {VISIBLE_YEARS.map((y) => {
+
+                            const prevYear =
+                              getPreviousYear(y);
+
+                            // First model year has no previous year.
+                            if (!prevYear) {
+                              return renderCalculated(0);
+                            }
+
+
+                            /* -----------------------------
+                               CURRENT YEAR NWC
+                            ----------------------------- */
+
+                            const currentDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.workingCapital
+                                  ?.daysInPeriod?.[y]
+                              ) || 365;
+
+                            const currentARDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.arDays?.[y]
+                              );
+
+                            const currentInventoryDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.inventoryDays?.[y]
+                              );
+
+                            const currentAPDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.apDays?.[y]
+                              );
+
+
+                            const currentAR =
+                              (currentARDays / currentDays) *
+                              getRevenue(y);
+
+                            const currentInventory =
+                              (currentInventoryDays / currentDays) *
+                              getCOGS(y);
+
+                            const currentAP =
+                              (currentAPDays / currentDays) *
+                              getCOGS(y);
+
+                            const currentNWC =
+                              currentAR +
+                              currentInventory -
+                              currentAP;
+
+
+                            /* -----------------------------
+                               PREVIOUS YEAR NWC
+                            ----------------------------- */
+
+                            const previousDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.workingCapital
+                                  ?.daysInPeriod?.[prevYear]
+                              ) || 365;
+
+                            const previousARDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.arDays?.[prevYear]
+                              );
+
+                            const previousInventoryDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.inventoryDays?.[prevYear]
+                              );
+
+                            const previousAPDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.apDays?.[prevYear]
+                              );
+
+
+                            const previousAR =
+                              (previousARDays / previousDays) *
+                              getRevenue(prevYear);
+
+                            const previousInventory =
+                              (previousInventoryDays / previousDays) *
+                              getCOGS(prevYear);
+
+                            const previousAP =
+                              (previousAPDays / previousDays) *
+                              getCOGS(prevYear);
+
+                            const previousNWC =
+                              previousAR +
+                              previousInventory -
+                              previousAP;
+
+
+                            /* -----------------------------
+                               CASH FROM WC ITEMS
+              
+                               Previous NWC - Current NWC
+                            ----------------------------- */
+
+                            return renderCalculated(
+                              currentNWC - previousNWC
+
+                            );
+                          })}
+
+                        </tr>
+
+
+                        {/* Unlevered Free Cash Flow */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Unlevered Free Cash Flow
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCF_EBITDAMethod(year)
+                            )
+                          )}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* NET INCOME METHOD */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      NET INCOME METHOD
+                    </h3>
+
+                    <table className="w-full min-w-[900px]">
+
+                      <thead>
+                        {renderYearHeaders("Item")}
+                      </thead>
+
+                      <tbody>
+
+                        {/* Net Income */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Net Income
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFNetIncome(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Depreciation */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Depreciation 1
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFDepreciation(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Deferred Tax */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Deferred Tax 2
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFDeferredTax(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Interest Expense */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Interest Expense
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFInterestExpense(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Tax Shield From Interest */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Tax Shield From Interest
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFNetIncomeTaxShield(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Capital Expenditure */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Capital Expenditure
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFCapitalExpenditure(year)
+                            )
+                          )}
+
+                        </tr>
+
+
+                        {/* Change in Working Capital */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Change in Working Capital
+                          </td>
+
+                          {VISIBLE_YEARS.map((y) => {
+
+                            const prevYear =
+                              getPreviousYear(y);
+
+                            // First model year has no previous year.
+                            if (!prevYear) {
+                              return renderCalculated(0);
+                            }
+
+
+                            /* -----------------------------
+                               CURRENT YEAR NWC
+                            ----------------------------- */
+
+                            const currentDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.workingCapital
+                                  ?.daysInPeriod?.[y]
+                              ) || 365;
+
+                            const currentARDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.arDays?.[y]
+                              );
+
+                            const currentInventoryDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.inventoryDays?.[y]
+                              );
+
+                            const currentAPDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.apDays?.[y]
+                              );
+
+
+                            const currentAR =
+                              (currentARDays / currentDays) *
+                              getRevenue(y);
+
+                            const currentInventory =
+                              (currentInventoryDays / currentDays) *
+                              getCOGS(y);
+
+                            const currentAP =
+                              (currentAPDays / currentDays) *
+                              getCOGS(y);
+
+                            const currentNWC =
+                              currentAR +
+                              currentInventory -
+                              currentAP;
+
+
+                            /* -----------------------------
+                               PREVIOUS YEAR NWC
+                            ----------------------------- */
+
+                            const previousDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.workingCapital
+                                  ?.daysInPeriod?.[prevYear]
+                              ) || 365;
+
+                            const previousARDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.arDays?.[prevYear]
+                              );
+
+                            const previousInventoryDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.inventoryDays?.[prevYear]
+                              );
+
+                            const previousAPDays =
+                              getNum(
+                                formData.corporateFinancialData
+                                  ?.drivers
+                                  ?.workingCapital
+                                  ?.apDays?.[prevYear]
+                              );
+
+
+                            const previousAR =
+                              (previousARDays / previousDays) *
+                              getRevenue(prevYear);
+
+                            const previousInventory =
+                              (previousInventoryDays / previousDays) *
+                              getCOGS(prevYear);
+
+                            const previousAP =
+                              (previousAPDays / previousDays) *
+                              getCOGS(prevYear);
+
+                            const previousNWC =
+                              previousAR +
+                              previousInventory -
+                              previousAP;
+
+
+                            /* -----------------------------
+                               CASH FROM WC ITEMS
+              
+                               Previous NWC - Current NWC
+                            ----------------------------- */
+
+                            return renderCalculated(
+                              currentNWC - previousNWC
+
+                            );
+                          })}
+
+                        </tr>
+
+
+                        {/* Unlevered Free Cash Flow */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Unlevered Free Cash Flow
+                            </AutoLabel>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year) =>
+                            renderCalculated(
+                              getUFCFNetIncomeMethod(year)
+                            )
+                          )}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+                </div>
+
 
               </div>
             )}
