@@ -256,6 +256,12 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         },
         taxLosses: ''
       },
+      dcfSchedule: {
+        valuationDate: "",
+        firstExpectedCashFlow: "",
+        firstFiscalYear: "",
+        terminalValue: {}
+      },
     }
   });
 
@@ -3179,7 +3185,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
     return (
       ebt +
-      accountingDepreciation -
+      accountingDepreciation +
       taxDepreciation
     );
   };
@@ -4197,6 +4203,755 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       getUFCFChangeInWorkingCapital(year)
     );
   };
+
+
+
+  // ============================================================
+  // DISCOUNTED CASH FLOW SCHEDULE - PERPETUITY METHOD
+  // ============================================================
+
+  // ------------------------------------------------------------
+  // DATE HELPERS
+  // ------------------------------------------------------------
+
+  const parseDCFDate = (value) => {
+    if (!value) return null;
+
+    const date = new Date(`${value}T00:00:00`);
+
+    return isNaN(date.getTime())
+      ? null
+      : date;
+  };
+
+
+  const formatDCFDate = (date) => {
+    if (!date) return "";
+
+    const year = date.getFullYear();
+    const month = String(
+      date.getMonth() + 1
+    ).padStart(2, "0");
+
+    const day = String(
+      date.getDate()
+    ).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+  };
+
+
+  // Excel EDATE(date, 12)
+  const addDCFMonths = (date, months) => {
+    if (!date) return null;
+
+    const result = new Date(date);
+
+    result.setMonth(
+      result.getMonth() + months
+    );
+
+    return result;
+  };
+
+
+  // Excel YEARFRAC with default 30/360 basis.
+  // This matches the 75.0% style shown in your model.
+  const getDCFYearFrac = (
+    startDate,
+    endDate
+  ) => {
+    if (!startDate || !endDate) return 0;
+
+    let startDay = startDate.getDate();
+    let endDay = endDate.getDate();
+
+    const startMonth =
+      startDate.getMonth() + 1;
+
+    const endMonth =
+      endDate.getMonth() + 1;
+
+    const startYear =
+      startDate.getFullYear();
+
+    const endYear =
+      endDate.getFullYear();
+
+    if (startDay === 31) {
+      startDay = 30;
+    }
+
+    if (
+      endDay === 31 &&
+      startDay === 30
+    ) {
+      endDay = 30;
+    }
+
+    return (
+      (
+        (endYear - startYear) * 360 +
+        (endMonth - startMonth) * 30 +
+        (endDay - startDay)
+      ) / 360
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // DCF INPUTS
+  // ------------------------------------------------------------
+
+  const getDCFValuationDate = () => {
+    return parseDCFDate(
+      formData.corporateFinancialData
+        ?.dcfSchedule
+        ?.valuationDate
+    );
+  };
+
+
+  const getDCFFirstExpectedCashFlow = () => {
+    return parseDCFDate(
+      formData.corporateFinancialData
+        ?.dcfSchedule
+        ?.firstExpectedCashFlow
+    );
+  };
+
+
+  const getDCFFirstFiscalYear = () => {
+    return parseDCFDate(
+      formData.corporateFinancialData
+        ?.dcfSchedule
+        ?.firstFiscalYear
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // DCF DATES
+  // ------------------------------------------------------------
+
+  // Valuation column
+  const getDCFValuationDateValue = () => {
+    return getDCFValuationDate();
+  };
+
+
+  // Fiscal Year End
+  const getDCFFiscalYearEnd = (yearIndex) => {
+    const firstDate =
+      getDCFFirstFiscalYear();
+
+    if (!firstDate) return null;
+
+    return addDCFMonths(
+      firstDate,
+      yearIndex * 12
+    );
+  };
+
+
+  // Cash Flow Timing
+  const getDCFCashFlowTiming = (yearIndex) => {
+    const firstDate =
+      getDCFFirstExpectedCashFlow();
+
+    if (!firstDate) return null;
+
+    return addDCFMonths(
+      firstDate,
+      yearIndex * 12
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // TERMINAL GROWTH + WACC
+  // ------------------------------------------------------------
+
+  const getDCFTerminalGrowthRate = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.otherInputs
+        ?.terminalGrowthRate
+    );
+  };
+
+
+  // Use your existing WACC calculation if available.
+  const getDCFWACC = () => {
+
+    if (
+      typeof getWACC === "function"
+    ) {
+      return getNum(
+        getWACC()
+      );
+    }
+
+    if (
+      typeof getWeightedAverageCostOfCapital ===
+      "function"
+    ) {
+      return getNum(
+        getWeightedAverageCostOfCapital()
+      );
+    }
+
+    return 0;
+  };
+
+
+  // ------------------------------------------------------------
+  // UNLEVERED FREE CASH FLOW
+  // ------------------------------------------------------------
+
+  const getDCFUFCF = (year, yearIndex) => {
+
+    // Valuation column = 0
+    if (yearIndex === -1) {
+      return 0;
+    }
+
+    return getNum(
+      getUFCFNetIncomeMethod(year)
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // UNADJUSTED CASH FLOW
+  // ------------------------------------------------------------
+
+  // Discrete Forecast
+  const getDCFUnadjustedDiscreteForecast = (
+    year,
+    yearIndex
+  ) => {
+    return getDCFUFCF(
+      year,
+      yearIndex
+    );
+  };
+
+
+  // Terminal Value
+  const getDCFUserTerminalValue = (
+    year,
+    yearIndex
+  ) => {
+
+    // Last forecast year = calculated
+    if (
+      yearIndex ===
+      VISIBLE_YEARS.length - 1
+    ) {
+
+      const lastUFCF =
+        getDCFUFCF(
+          year,
+          yearIndex
+        );
+
+      const terminalGrowth =
+        getDCFTerminalGrowthRate();
+
+      const wacc =
+        getDCFWACC();
+
+      if (
+        wacc === 0 ||
+        wacc <= terminalGrowth
+      ) {
+        return 0;
+      }
+
+      return (
+        lastUFCF /
+        (
+          wacc -
+          terminalGrowth / 100
+        )
+      );
+    }
+
+
+    // Previous terminal values are USER INPUT
+    return getNum(
+      formData.corporateFinancialData
+        ?.dcfSchedule
+        ?.terminalValue
+      ?.[year]
+    );
+  };
+
+
+  // Total Cash Flow
+  const getDCFUnadjustedTotalCashFlow = (
+    year,
+    yearIndex
+  ) => {
+
+    return (
+      getDCFUnadjustedDiscreteForecast(
+        year,
+        yearIndex
+      ) +
+      getDCFUserTerminalValue(
+        year,
+        yearIndex
+      )
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // ADJUSTED CASH FLOW
+  // ------------------------------------------------------------
+
+  const getDCFPartialPeriodAdjustment = (
+    yearIndex
+  ) => {
+
+    if (yearIndex === 0) {
+      const valuationDate =
+        getDCFValuationDate();
+
+      const fiscalYearEnd =
+        getDCFFiscalYearEnd(
+          yearIndex
+        );
+
+      return getDCFYearFrac(
+        valuationDate,
+        fiscalYearEnd
+      );
+    }
+
+    const previousFiscalYearEnd =
+      getDCFFiscalYearEnd(
+        yearIndex - 1
+      );
+
+    const currentFiscalYearEnd =
+      getDCFFiscalYearEnd(
+        yearIndex
+      );
+
+    return getDCFYearFrac(
+      previousFiscalYearEnd,
+      currentFiscalYearEnd
+    );
+  };
+
+
+  // Adjusted Discrete Forecast
+  const getDCFAdjustedDiscreteForecast = (
+    year,
+    yearIndex
+  ) => {
+
+    const unadjusted =
+      getDCFUnadjustedDiscreteForecast(
+        year,
+        yearIndex
+      );
+
+    const adjustment =
+      getDCFPartialPeriodAdjustment(
+        yearIndex
+      );
+
+    return (
+      unadjusted *
+      adjustment
+    );
+  };
+
+
+  // Adjusted Terminal Value
+  const getDCFAdjustedTerminalValue = (
+    year,
+    yearIndex
+  ) => {
+    return getDCFUserTerminalValue(
+      year,
+      yearIndex
+    );
+  };
+
+
+  // Adjusted Total Cash Flow
+  const getDCFAdjustedTotalCashFlow = (
+    year,
+    yearIndex
+  ) => {
+
+    return (
+      getDCFAdjustedDiscreteForecast(
+        year,
+        yearIndex
+      ) +
+      getDCFAdjustedTerminalValue(
+        year,
+        yearIndex
+      )
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // DISCOUNTED CASH FLOW
+  // ------------------------------------------------------------
+
+  const getDCFYearsOfDiscounting = (
+    yearIndex
+  ) => {
+
+    if (yearIndex === 0) {
+
+      const valuationDate =
+        getDCFValuationDate();
+
+      const cashFlowDate =
+        getDCFCashFlowTiming(
+          yearIndex
+        );
+
+      return getDCFYearFrac(
+        valuationDate,
+        cashFlowDate
+      );
+    }
+
+    const previousCashFlowDate =
+      getDCFCashFlowTiming(
+        yearIndex - 1
+      );
+
+    const currentCashFlowDate =
+      getDCFCashFlowTiming(
+        yearIndex
+      );
+
+    const previousYears =
+      getDCFYearsOfDiscounting(
+        yearIndex - 1
+      );
+
+    return (
+      previousYears +
+      getDCFYearFrac(
+        previousCashFlowDate,
+        currentCashFlowDate
+      )
+    );
+  };
+
+
+  // Discounted Discrete Forecast
+  const getDCFDiscountedDiscreteForecast = (
+    year,
+    yearIndex
+  ) => {
+
+    const cashFlow =
+      getDCFAdjustedDiscreteForecast(
+        year,
+        yearIndex
+      );
+
+    const years =
+      getDCFYearsOfDiscounting(
+        yearIndex
+      );
+
+    const wacc =
+      getDCFWACC();
+
+    if (wacc === 0) {
+      return cashFlow;
+    }
+
+    return (
+      cashFlow /
+      Math.pow(
+        1 + wacc / 100,
+        years
+      )
+    );
+  };
+
+
+  // Discounted Terminal Value
+  const getDCFDiscountedTerminalValue = (
+    year,
+    yearIndex
+  ) => {
+
+    const terminalValue =
+      getDCFAdjustedTerminalValue(
+        year,
+        yearIndex
+      );
+
+    const years =
+      getDCFYearsOfDiscounting(
+        yearIndex
+      );
+
+    const wacc =
+      getDCFWACC();
+
+    if (wacc === 0) {
+      return terminalValue;
+    }
+
+    return (
+      terminalValue /
+      Math.pow(
+        1 + wacc / 100,
+        years
+      )
+    );
+  };
+
+
+  // Discounted Total Cash Flow
+  const getDCFDiscountedTotalCashFlow = (
+    year,
+    yearIndex
+  ) => {
+
+    return (
+      getDCFDiscountedDiscreteForecast(
+        year,
+        yearIndex
+      ) +
+      getDCFDiscountedTerminalValue(
+        year,
+        yearIndex
+      )
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // ENTERPRISE VALUE
+  // ------------------------------------------------------------
+
+  const getDCFManualEnterpriseValue = () => {
+
+    return VISIBLE_YEARS.reduce(
+      (total, year, index) => {
+        return (
+          total +
+          getDCFDiscountedTotalCashFlow(
+            year,
+            index
+          )
+        );
+      },
+      0
+    );
+  };
+
+
+  // XNPV
+  const getDCFXNPV = () => {
+
+    const valuationDate =
+      getDCFValuationDate();
+
+    if (!valuationDate) return 0;
+
+    const cashFlows = [
+      0,
+      ...VISIBLE_YEARS.map(
+        (year, index) =>
+          getDCFAdjustedTotalCashFlow(
+            year,
+            index
+          )
+      )
+    ];
+
+    const dates = [
+      valuationDate,
+      ...VISIBLE_YEARS.map(
+        (_, index) =>
+          getDCFCashFlowTiming(
+            index
+          )
+      )
+    ];
+
+    const firstDate =
+      dates[0];
+
+    const wacc =
+      getDCFWACC();
+
+    if (!firstDate || wacc === -100) {
+      return 0;
+    }
+
+    return cashFlows.reduce(
+      (total, cashFlow, index) => {
+
+        if (index === 0) {
+          return total + cashFlow;
+        }
+
+        const days =
+          (
+            dates[index] -
+            firstDate
+          ) /
+          (1000 * 60 * 60 * 24);
+
+        const years =
+          days / 365;
+
+        return (
+          total +
+          cashFlow /
+          Math.pow(
+            1 + wacc / 100,
+            years
+          )
+        );
+
+      },
+      0
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // ENTERPRISE VALUE BREAKDOWN
+  // ------------------------------------------------------------
+
+  const getDCFEnterpriseValueFromBreakdown = () => {
+    return getDCFManualEnterpriseValue();
+  };
+
+
+  const getDCFDiscretePV = () => {
+
+    return VISIBLE_YEARS.reduce(
+      (total, year, index) => {
+
+        return (
+          total +
+          getDCFDiscountedDiscreteForecast(
+            year,
+            index
+          )
+        );
+
+      },
+      0
+    );
+  };
+
+
+  const getDCFTerminalPV = () => {
+
+    return VISIBLE_YEARS.reduce(
+      (total, year, index) => {
+
+        return (
+          total +
+          getDCFDiscountedTerminalValue(
+            year,
+            index
+          )
+        );
+
+      },
+      0
+    );
+  };
+
+
+  const getDCFEnterpriseValue = () => {
+    return (
+      getDCFDiscretePV() +
+      getDCFTerminalPV()
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // EQUITY VALUE
+  // ------------------------------------------------------------
+
+  const getDCFNetDebt = () => {
+
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.otherInputs
+        ?.netDebt
+    );
+  };
+
+
+  const getDCFEquityValue = () => {
+
+    const enterpriseValue =
+      getDCFXNPV();
+
+    const netDebt =
+      getDCFNetDebt();
+
+    return (
+      enterpriseValue -
+      netDebt
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // EQUITY VALUE PER SHARE
+  // ------------------------------------------------------------
+
+  const getDSharesOutstanding = () => {
+
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.otherInputs
+        ?.sharesOutstanding
+    );
+  };
+
+
+  const getDCFEquityValuePerShare = () => {
+
+    const equityValue =
+      getDCFEquityValue();
+
+    const shares =
+      getDSharesOutstanding();
+
+    if (shares === 0) return 0;
+
+    return (
+      equityValue /
+      shares
+    );
+  };
+
+
+
+
+
 
   return (
     <>
@@ -9726,6 +10481,8 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   </div>
 
                 </div>
+
+
                 {/* ========================================================= */}
                 {/* INCOME TAX SCHEDULE - UNLEVERED */}
                 {/* ========================================================= */}
@@ -10187,13 +10944,6 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   </div>
 
                 </div>
-
-
-                {/* ========================================================= */}
-                {/* EXISTING INCOME STATEMENT */}
-                {/* ========================================================= */}
-
-
                 {/* Spacer before Income Statement */}
 
                 <tr>
@@ -11365,6 +12115,996 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                       </tbody>
 
                     </table>
+
+                  </div>
+
+                </div>
+
+
+                {/* ========================================================= */}
+                {/* DISCOUNTED CASH FLOW SCHEDULE: PERPETUITY METHOD */}
+                {/* ========================================================= */}
+
+                <div className="space-y-6 mt-8">
+
+                  <h2 className="text-2xl font-serif flex items-center gap-2">
+                    <FileSpreadsheet
+                      size={24}
+                      className="text-[#4D5324]"
+                    />
+
+                    Discounted Cash Flow Schedule: Perpetuity Method
+                  </h2>
+
+
+                  {/* ========================================================= */}
+                  {/* DCF INPUTS */}
+                  {/* ========================================================= */}
+
+                  <div className="flex justify-end gap-3">
+
+                    {/* Valuation Date */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[190px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        Valuation Date
+                      </label>
+
+                      <input
+                        type="date"
+                        value={
+                          formData.corporateFinancialData
+                            ?.dcfSchedule
+                            ?.valuationDate ?? ""
+                        }
+                        onChange={(e) => {
+                          const value =
+                            e.target.value;
+
+                          setFormData((prev) => {
+                            const updated =
+                              structuredClone(prev);
+
+                            updated.corporateFinancialData
+                              .dcfSchedule
+                              .valuationDate = value;
+
+                            return updated;
+                          });
+                        }}
+                        className="w-full px-2 py-1.5 bg-white border rounded text-sm"
+                      />
+
+                    </div>
+
+
+                    {/* First Expected Cash Flow */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[190px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        First Expected Cash Flow
+                      </label>
+
+                      <input
+                        type="date"
+                        value={
+                          formData.corporateFinancialData
+                            ?.dcfSchedule
+                            ?.firstExpectedCashFlow ?? ""
+                        }
+                        onChange={(e) => {
+                          const value =
+                            e.target.value;
+
+                          setFormData((prev) => {
+                            const updated =
+                              structuredClone(prev);
+
+                            updated.corporateFinancialData
+                              .dcfSchedule
+                              .firstExpectedCashFlow = value;
+
+                            return updated;
+                          });
+                        }}
+                        className="w-full px-2 py-1.5 bg-white border rounded text-sm"
+                      />
+
+                    </div>
+
+
+                    {/* First Fiscal Year */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[190px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        First Fiscal Year
+                      </label>
+
+                      <input
+                        type="date"
+                        value={
+                          formData.corporateFinancialData
+                            ?.dcfSchedule
+                            ?.firstFiscalYear ?? ""
+                        }
+                        onChange={(e) => {
+                          const value =
+                            e.target.value;
+
+                          setFormData((prev) => {
+                            const updated =
+                              structuredClone(prev);
+
+                            updated.corporateFinancialData
+                              .dcfSchedule
+                              .firstFiscalYear = value;
+
+                            return updated;
+                          });
+                        }}
+                        className="w-full px-2 py-1.5 bg-white border rounded text-sm"
+                      />
+
+                    </div>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* DCF DRIVER VALUES */}
+                  {/* ========================================================= */}
+
+                  <div className="flex justify-end gap-3">
+
+                    {/* Terminal Growth */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[180px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        Terminal Growth
+                      </label>
+
+                      <div className="px-2 py-1.5 bg-white border rounded text-sm text-center">
+                        {getDCFTerminalGrowthRate() !== 0
+                          ? `${getDCFTerminalGrowthRate()}%`
+                          : "—"}
+                      </div>
+
+                    </div>
+
+
+                    {/* WACC */}
+                    <div className="border rounded-lg bg-[#F5F5F5] px-3 py-2 w-[180px]">
+
+                      <label className="block text-xs font-semibold mb-1">
+                        WACC
+                      </label>
+
+                      <div className="px-2 py-1.5 bg-white border rounded text-sm text-center">
+                        {getDCFWACC() !== 0
+                          ? `${getDCFWACC().toFixed(1)}%`
+                          : "—"}
+                      </div>
+
+                    </div>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* MAIN DCF DATE / UFCF TABLE */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <table className="w-full min-w-[1100px]">
+
+                      <thead>
+
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-left text-xs font-semibold">
+                            Item
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-xs font-semibold">
+                            Valuation
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            <th
+                              key={year}
+                              className="px-2 py-2 text-center text-xs font-semibold"
+                            >
+                              {year}
+                            </th>
+                          ))}
+
+                        </tr>
+
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* Fiscal Year End */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Fiscal Year End
+                          </td>
+
+                          <td className="px-2 py-2 text-center text-xs">
+                            {formatDCFDate(
+                              getDCFValuationDateValue()
+                            ) || "—"}
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2 text-center text-xs"
+                            >
+                              {formatDCFDate(
+                                getDCFFiscalYearEnd(index)
+                              ) || "—"}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Cash Flow Timing */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Cash Flow Timing
+                          </td>
+
+                          <td className="px-2 py-2 text-center text-xs">
+                            {formatDCFDate(
+                              getDCFValuationDateValue()
+                            ) || "—"}
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2 text-center text-xs"
+                            >
+                              {formatDCFDate(
+                                getDCFCashFlowTiming(index)
+                              ) || "—"}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Unlevered Free Cash Flow */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Unlevered Free Cash Flow
+                          </td>
+
+                          <td className="px-2 py-2">
+                            <div className="w-full px-2 py-1.5 bg-[#F5F5F5] border border-dashed rounded text-center text-xs">
+                              —
+                            </div>
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFUFCF(year, index)
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* UNADJUSTED CASH FLOW */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      UNADJUSTED CASH FLOW
+                    </h3>
+
+                    <table className="w-full min-w-[1100px]">
+
+                      <thead>
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-left text-xs font-semibold">
+                            Item
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-xs font-semibold">
+                            Valuation
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            <th
+                              key={year}
+                              className="px-2 py-2 text-center text-xs font-semibold"
+                            >
+                              {year}
+                            </th>
+                          ))}
+
+                        </tr>
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* Discrete Forecast */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Discrete Forecast
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFUnadjustedDiscreteForecast(
+                                  year,
+                                  index
+                                )
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Terminal Value */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Terminal Value
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => {
+
+                            const isLast =
+                              index ===
+                              VISIBLE_YEARS.length - 1;
+
+                            if (isLast) {
+                              return (
+                                <td
+                                  key={year}
+                                  className="px-2 py-2"
+                                >
+                                  {renderCalculated(
+                                    getDCFUserTerminalValue(
+                                      year,
+                                      index
+                                    )
+                                  )}
+                                </td>
+                              );
+                            }
+
+                            const value =
+                              formData.corporateFinancialData
+                                ?.dcfSchedule
+                                ?.terminalValue
+                              ?.[year] ?? "";
+
+                            return (
+                              <td
+                                key={year}
+                                className="px-2 py-2"
+                              >
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={value}
+                                  placeholder="0"
+                                  onChange={(e) => {
+
+                                    const input =
+                                      e.target.value;
+
+                                    if (
+                                      !/^\d*\.?\d*$/.test(input)
+                                    ) {
+                                      return;
+                                    }
+
+                                    setFormData((prev) => {
+
+                                      const updated =
+                                        structuredClone(prev);
+
+                                      if (
+                                        !updated
+                                          .corporateFinancialData
+                                          .dcfSchedule
+                                          .terminalValue
+                                      ) {
+                                        updated
+                                          .corporateFinancialData
+                                          .dcfSchedule
+                                          .terminalValue = {};
+                                      }
+
+                                      updated
+                                        .corporateFinancialData
+                                        .dcfSchedule
+                                        .terminalValue[year] =
+                                        input;
+
+                                      return updated;
+                                    });
+
+                                  }}
+                                  className="w-full px-2 py-1.5 border rounded text-sm text-center"
+                                />
+                              </td>
+                            );
+
+                          })}
+
+                        </tr>
+
+
+                        {/* Total Cash Flow */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Total Cash Flow
+                            </AutoLabel>
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFUnadjustedTotalCashFlow(
+                                  year,
+                                  index
+                                )
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* ADJUSTED CASH FLOW */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      ADJUSTED CASH FLOW
+                    </h3>
+
+                    <table className="w-full min-w-[1100px]">
+
+                      <thead>
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-left text-xs font-semibold">
+                            Item
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-xs font-semibold">
+                            Valuation
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            <th
+                              key={year}
+                              className="px-2 py-2 text-center text-xs font-semibold"
+                            >
+                              {year}
+                            </th>
+                          ))}
+
+                        </tr>
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* Partial Period Adjustment */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Partial Period Adjustment
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFPartialPeriodAdjustment(
+                                  index
+                                ) * 100,
+                                true
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Discrete Forecast */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Discrete Forecast
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFAdjustedDiscreteForecast(
+                                  year,
+                                  index
+                                )
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Terminal Value */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Terminal Value
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFAdjustedTerminalValue(
+                                  year,
+                                  index
+                                )
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Total Cash Flow */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Total Cash Flow
+                            </AutoLabel>
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFAdjustedTotalCashFlow(
+                                  year,
+                                  index
+                                )
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* DISCOUNTED CASH FLOW */}
+                  {/* ========================================================= */}
+
+                  <div className="overflow-x-auto">
+
+                    <h3 className="text-sm font-bold mb-2">
+                      DISCOUNTED CASH FLOW
+                    </h3>
+
+                    <table className="w-full min-w-[1100px]">
+
+                      <thead>
+                        <tr className="border-b">
+
+                          <th className="px-2 py-2 text-left text-xs font-semibold">
+                            Item
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-xs font-semibold">
+                            Valuation
+                          </th>
+
+                          {VISIBLE_YEARS.map((year) => (
+                            <th
+                              key={year}
+                              className="px-2 py-2 text-center text-xs font-semibold"
+                            >
+                              {year}
+                            </th>
+                          ))}
+
+                        </tr>
+                      </thead>
+
+
+                      <tbody>
+
+                        {/* Years of Discounting */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Years for Discounting
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            0
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2 text-center text-xs"
+                            >
+                              {getDCFYearsOfDiscounting(
+                                index
+                              ).toFixed(2)}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Discrete Forecast */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Discrete Forecast
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFDiscountedDiscreteForecast(
+                                  year,
+                                  index
+                                )
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Terminal Value */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Terminal Value
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFDiscountedTerminalValue(
+                                  year,
+                                  index
+                                )
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+
+                        {/* Total Cash Flow */}
+                        <tr className="border-t bg-[#F5F5F5]">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            <AutoLabel>
+                              Total Cash Flow
+                            </AutoLabel>
+                          </td>
+
+                          <td className="px-2 py-2 text-center">
+                            —
+                          </td>
+
+                          {VISIBLE_YEARS.map((year, index) => (
+                            <td
+                              key={year}
+                              className="px-2 py-2"
+                            >
+                              {renderCalculated(
+                                getDCFDiscountedTotalCashFlow(
+                                  year,
+                                  index
+                                )
+                              )}
+                            </td>
+                          ))}
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+
+                  {/* ========================================================= */}
+                  {/* VALUE SUMMARY */}
+                  {/* ========================================================= */}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+
+                    {/* ENTERPRISE VALUE - METHOD 1 */}
+                    <div className="border rounded-lg p-4">
+
+                      <h3 className="text-sm font-bold mb-3">
+                        ENTERPRISE VALUE
+                      </h3>
+
+                      <div className="space-y-2">
+
+                        <div className="flex justify-between text-sm">
+                          <span>Manual Method</span>
+
+                          <span className="font-medium">
+                            {getDCFManualEnterpriseValue().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+
+                        <div className="flex justify-between text-sm">
+                          <span>XNPV Function 1</span>
+
+                          <span className="font-medium">
+                            {getDCFXNPV().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                      </div>
+
+                    </div>
+
+
+                    {/* ENTERPRISE VALUE - BREAKDOWN */}
+                    <div className="border rounded-lg p-4">
+
+                      <h3 className="text-sm font-bold mb-3">
+                        ENTERPRISE VALUE
+                      </h3>
+
+                      <div className="space-y-2">
+
+                        <div className="flex justify-between text-sm">
+                          <span>PV of Discrete</span>
+
+                          <span>
+                            {getDCFDiscretePV().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+                          <span>PV of Terminal</span>
+
+                          <span>
+                            {getDCFTerminalPV().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm font-semibold border-t pt-2">
+                          <span>Enterprise Value</span>
+
+                          <span>
+                            {getDCFEnterpriseValue().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                      </div>
+
+                    </div>
+
+
+                    {/* EQUITY VALUE */}
+                    <div className="border rounded-lg p-4">
+
+                      <h3 className="text-sm font-bold mb-3">
+                        EQUITY VALUE
+                      </h3>
+
+                      <div className="space-y-2">
+
+                        <div className="flex justify-between text-sm">
+                          <span>Enterprise Value</span>
+
+                          <span>
+                            {getDCFXNPV().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+                          <span>Less: Net Debt</span>
+
+                          <span>
+                            {(-getDCFNetDebt()).toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm font-semibold border-t pt-2">
+                          <span>Equity Value</span>
+
+                          <span>
+                            {getDCFEquityValue().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                      </div>
+
+                    </div>
+
+
+                    {/* EQUITY VALUE PER SHARE */}
+                    <div className="border rounded-lg p-4">
+
+                      <h3 className="text-sm font-bold mb-3">
+                        EQUITY VALUE PER SHARE
+                      </h3>
+
+                      <div className="space-y-2">
+
+                        <div className="flex justify-between text-sm">
+                          <span>Equity Value</span>
+
+                          <span>
+                            {getDCFEquityValue().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm">
+                          <span>Shares Outstanding</span>
+
+                          <span>
+                            {getDSharesOutstanding().toLocaleString(
+                              undefined,
+                              { maximumFractionDigits: 0 }
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex justify-between text-sm font-semibold border-t pt-2">
+                          <span>Equity Value Per Share</span>
+
+                          <span>
+                            {getDCFEquityValuePerShare().toFixed(2)}
+                          </span>
+                        </div>
+
+                      </div>
+
+                    </div>
 
                   </div>
 
