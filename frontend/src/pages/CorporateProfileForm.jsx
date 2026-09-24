@@ -5458,6 +5458,362 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     );
   };
 
+
+
+  // ============================================================
+  // STEP 6 - RATIO ANALYSIS
+  // ============================================================
+
+  // ------------------------------------------------------------
+  // VALUATION BASIS
+  // ------------------------------------------------------------
+
+  const getStep6PerpetuityEnterpriseValue = () => {
+    return getNum(
+      getDCFEnterpriseValue()
+    );
+  };
+
+  const getStep6MultipleEnterpriseValue = () => {
+    return getNum(
+      getDCFMultipleXNPV()
+    );
+  };
+
+  const getStep6NetDebt = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.otherInputs
+        ?.netDebt
+    );
+  };
+
+  const getStep6TotalDebt = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.wacc
+        ?.totalDebt
+    );
+  };
+
+  const getStep6MarketCapitalization = () => {
+    return getNum(
+      formData.corporateFinancialData
+        ?.drivers
+        ?.wacc
+        ?.marketCapitalization
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // INCOME STATEMENT VALUES
+  // ------------------------------------------------------------
+
+  const getStep6Revenue = (year) => {
+    return getNum(
+      getRevenue(year)
+    );
+  };
+
+  const getStep6GrossProfit = (year) => {
+    return (
+      getStep6Revenue(year) -
+      getNum(getCOGS(year))
+    );
+  };
+
+  const getStep6EBITDA = (year) => {
+    return (
+      getStep6GrossProfit(year) -
+      getNum(getSGNA(year)) -
+      getNum(getOther(year))
+    );
+  };
+
+  const getStep6NetIncome = (year) => {
+    const ebitda =
+      getStep6EBITDA(year);
+
+    const depreciation =
+      getNum(getDepreciation(year));
+
+    const interest =
+      getNum(getInterest(year));
+
+    const ebt =
+      ebitda -
+      depreciation -
+      interest;
+
+    const currentTax =
+      getNum(getCurrentTax(year));
+
+    const deferredTax =
+      getNum(getDeferredTax(year));
+
+    return (
+      ebt -
+      currentTax -
+      deferredTax
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // WORKING CAPITAL VALUES
+  // ------------------------------------------------------------
+
+  const getStep6WorkingCapitalDays = (year) => {
+    return (
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.daysInPeriod?.[year]
+      ) || 365
+    );
+  };
+
+  const getStep6ARTotal = (year) => {
+    const days =
+      getStep6WorkingCapitalDays(year);
+
+    const arDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.arDays?.[year]
+      );
+
+    return (
+      arDays *
+      getStep6Revenue(year) /
+      days
+    );
+  };
+
+  const getStep6InventoryTotal = (year) => {
+    const days =
+      getStep6WorkingCapitalDays(year);
+
+    const inventoryDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.inventoryDays?.[year]
+      );
+
+    return (
+      inventoryDays *
+      getNum(getCOGS(year)) /
+      days
+    );
+  };
+
+  const getStep6APTotal = (year) => {
+    const days =
+      getStep6WorkingCapitalDays(year);
+
+    const apDays =
+      getNum(
+        formData.corporateFinancialData
+          ?.workingCapital
+          ?.apDays?.[year]
+      );
+
+    return (
+      apDays *
+      getNum(getCOGS(year)) /
+      days
+    );
+  };
+
+  const getStep6CurrentAssets = (year) => {
+    return (
+      getStep6ARTotal(year) +
+      getStep6InventoryTotal(year)
+    );
+  };
+
+  const getStep6CurrentLiabilities = (year) => {
+    return getStep6APTotal(year);
+  };
+
+
+  // ------------------------------------------------------------
+  // QUICK RATIO
+  // = (Current Assets - Inventory) / Current Liabilities
+  // ------------------------------------------------------------
+
+  const getStep6QuickRatio = (year) => {
+    const currentAssets =
+      getStep6CurrentAssets(year);
+
+    const inventory =
+      getStep6InventoryTotal(year);
+
+    const currentLiabilities =
+      getStep6CurrentLiabilities(year);
+
+    if (currentLiabilities === 0) {
+      return null;
+    }
+
+    return (
+      (currentAssets - inventory) /
+      currentLiabilities
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // EV / EBITDA
+  // ------------------------------------------------------------
+
+  const getStep6EVEBITDA = (year) => {
+    const ebitda =
+      getStep6EBITDA(year);
+
+    if (ebitda === 0) {
+      return null;
+    }
+
+    return (
+      getStep6PerpetuityEnterpriseValue() /
+      ebitda
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // DEBT / EBITDA
+  // ------------------------------------------------------------
+
+  const getStep6DebtEBITDA = (year) => {
+    const ebitda =
+      getStep6EBITDA(year);
+
+    const totalDebt =
+      getStep6TotalDebt();
+
+    if (ebitda === 0) {
+      return null;
+    }
+
+    return (
+      totalDebt /
+      ebitda
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // ROE
+  // = Net Income / Market Capitalization
+  // ------------------------------------------------------------
+
+  const getStep6ROE = (year) => {
+    const marketCap =
+      getStep6MarketCapitalization();
+
+    if (marketCap === 0) {
+      return null;
+    }
+
+    return (
+      getStep6NetIncome(year) /
+      marketCap
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // GROSS MARGIN
+  // = Gross Profit / Revenue
+  // ------------------------------------------------------------
+
+  const getStep6GrossMargin = (year) => {
+    const revenue =
+      getStep6Revenue(year);
+
+    if (revenue === 0) {
+      return null;
+    }
+
+    return (
+      getStep6GrossProfit(year) /
+      revenue
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // EBITDA MARGIN
+  // = EBITDA / Revenue
+  // ------------------------------------------------------------
+
+  const getStep6EBITDAMargin = (year) => {
+    const revenue =
+      getStep6Revenue(year);
+
+    if (revenue === 0) {
+      return null;
+    }
+
+    return (
+      getStep6EBITDA(year) /
+      revenue
+    );
+  };
+
+
+  // ------------------------------------------------------------
+  // DISPLAY HELPERS
+  // ------------------------------------------------------------
+
+  const formatStep6Ratio = (value) => {
+    if (
+      value === null ||
+      value === undefined ||
+      !Number.isFinite(value)
+    ) {
+      return "n/a";
+    }
+
+    return `${value.toFixed(1)}x`;
+  };
+
+  const formatStep6Percent = (value) => {
+    if (
+      value === null ||
+      value === undefined ||
+      !Number.isFinite(value)
+    ) {
+      return "n/a";
+    }
+
+    return `${(value * 100).toFixed(1)}%`;
+  };
+
+  const formatStep6Number = (value) => {
+    if (
+      value === null ||
+      value === undefined ||
+      !Number.isFinite(value)
+    ) {
+      return "—";
+    }
+
+    return value.toLocaleString(
+      undefined,
+      {
+        maximumFractionDigits: 0
+      }
+    );
+  };
+
   return (
     <>
       <Navbar />
@@ -15172,7 +15528,276 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                   </table>
 
                 </div>
+
+
+                {/* ============================================================
+    VALUATION BASIS
+============================================================ */}
+
+                <div className="space-y-4">
+
+                  <h3 className="text-sm font-bold">
+                    VALUATION BASIS (Current Scenario)
+                  </h3>
+
+                  <div className="overflow-x-auto">
+
+                    <table className="w-full max-w-[650px]">
+
+                      <tbody>
+
+                        {/* Enterprise Value - Perpetuity Method */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Enterprise Value – Perpetuity Method
+                          </td>
+
+                          <td className="px-2 py-2 text-right text-sm">
+                            {formatStep6Number(
+                              getStep6PerpetuityEnterpriseValue()
+                            )}
+                          </td>
+
+                        </tr>
+
+
+                        {/* Enterprise Value - Exit Multiple */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Enterprise Value – Exit Multiple
+                          </td>
+
+                          <td className="px-2 py-2 text-right text-sm">
+                            {formatStep6Number(
+                              getStep6MultipleEnterpriseValue()
+                            )}
+                          </td>
+
+                        </tr>
+
+
+                        {/* Net Debt */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Net Debt
+                          </td>
+
+                          <td className="px-2 py-2 text-right text-sm text-[#4D5324]">
+                            {formatStep6Number(
+                              getStep6NetDebt()
+                            )}
+                          </td>
+
+                        </tr>
+
+
+                        {/* Total Debt */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Total Debt
+                          </td>
+
+                          <td className="px-2 py-2 text-right text-sm text-[#4D5324]">
+                            {formatStep6Number(
+                              getStep6TotalDebt()
+                            )}
+                          </td>
+
+                        </tr>
+
+
+                        {/* Market Capitalization */}
+                        <tr className="border-t">
+
+                          <td className="px-2 py-2 text-xs font-semibold">
+                            Market Capitalization (Equity Value)
+                          </td>
+
+                          <td className="px-2 py-2 text-right text-sm text-[#4D5324]">
+                            {formatStep6Number(
+                              getStep6MarketCapitalization()
+                            )}
+                          </td>
+
+                        </tr>
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+                </div>
+
+
+                {/* ============================================================
+    RATIO ANALYSIS
+============================================================ */}
+
+                <div className="space-y-4">
+
+                  <h3 className="text-sm font-bold">
+                    RATIO ANALYSIS (Forecast Period)
+                  </h3>
+
+                  <div className="overflow-x-auto">
+
+                    <table className="w-full min-w-[1100px]">
+
+                      <thead>
+
+                        <tr className="bg-[#F6F6F2]">
+
+                          <th className="px-2 py-2 text-left text-[10px] uppercase whitespace-nowrap">
+                            Year
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-[10px] whitespace-nowrap">
+                            EV
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-[10px] whitespace-nowrap">
+                            Net Debt
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-[10px] whitespace-nowrap">
+                            Quick Ratio
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-[10px] whitespace-nowrap">
+                            EV/EBITDA
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-[10px] whitespace-nowrap">
+                            Debt/EBITDA
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-[10px] whitespace-nowrap">
+                            ROE
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-[10px] whitespace-nowrap">
+                            Gross Margin
+                          </th>
+
+                          <th className="px-2 py-2 text-center text-[10px] whitespace-nowrap">
+                            EBITDA Margin
+                          </th>
+
+                        </tr>
+
+                      </thead>
+
+
+                      <tbody>
+
+                        {VISIBLE_YEARS.map(
+                          (year, index) => {
+
+                            const displayYear =
+                              index ===
+                                VISIBLE_YEARS.length - 1
+                                ? "Term"
+                                : year;
+
+                            return (
+
+                              <tr
+                                key={year}
+                                className="border-t"
+                              >
+
+                                {/* Year */}
+                                <td className="px-2 py-2 text-xs font-semibold">
+                                  {displayYear}
+                                </td>
+
+
+                                {/* EV */}
+                                <td className="px-2 py-2 text-center text-sm">
+                                  {formatStep6Number(
+                                    getStep6PerpetuityEnterpriseValue()
+                                  )}
+                                </td>
+
+
+                                {/* Net Debt */}
+                                <td className="px-2 py-2 text-center text-sm">
+                                  {formatStep6Number(
+                                    getStep6NetDebt()
+                                  )}
+                                </td>
+
+
+                                {/* Quick Ratio */}
+                                <td className="px-2 py-2 text-center text-sm">
+                                  {formatStep6Ratio(
+                                    getStep6QuickRatio(year)
+                                  )}
+                                </td>
+
+
+                                {/* EV / EBITDA */}
+                                <td className="px-2 py-2 text-center text-sm">
+                                  {formatStep6Ratio(
+                                    getStep6EVEBITDA(year)
+                                  )}
+                                </td>
+
+
+                                {/* Debt / EBITDA */}
+                                <td className="px-2 py-2 text-center text-sm">
+                                  {formatStep6Ratio(
+                                    getStep6DebtEBITDA(year)
+                                  )}
+                                </td>
+
+
+                                {/* ROE */}
+                                <td className="px-2 py-2 text-center text-sm">
+                                  {formatStep6Percent(
+                                    getStep6ROE(year)
+                                  )}
+                                </td>
+
+
+                                {/* Gross Margin */}
+                                <td className="px-2 py-2 text-center text-sm">
+                                  {formatStep6Percent(
+                                    getStep6GrossMargin(year)
+                                  )}
+                                </td>
+
+
+                                {/* EBITDA Margin */}
+                                <td className="px-2 py-2 text-center text-sm">
+                                  {formatStep6Percent(
+                                    getStep6EBITDAMargin(year)
+                                  )}
+                                </td>
+
+                              </tr>
+
+                            );
+                          }
+                        )}
+
+                      </tbody>
+
+                    </table>
+
+                  </div>
+
+                </div>
               </div>
+
+
+
+
             )}
 
             {/* ====================================================
