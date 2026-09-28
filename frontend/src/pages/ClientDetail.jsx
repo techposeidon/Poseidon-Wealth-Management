@@ -3,18 +3,25 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import AnimatedSection from '../components/UI/AnimatedSection'
 import { getClientById, deleteClient, updateClientStatus, approveLead } from '../services/api'
-import { generateClientPDF, generateCorporateClientPDF, generateCorporateClientExcel } from '../utils/pdfGenerator'
-import { 
-  ArrowLeft, 
-  User, 
-  Mail, 
-  Phone, 
-  Calendar, 
-  FileText, 
-  Download, 
-  Trash2, 
-  CheckCircle, 
-  Clock, 
+//import { generateClientPDF, generateCorporateClientPDF, generateCorporateClientExcel } from '../utils/pdfGenerator'
+import {
+  generateClientPDF
+} from '../utils/pdfGenerator'
+
+import {
+  generateCorporateClientCSV
+} from '../utils/corporateCSVGenerator'
+import {
+  ArrowLeft,
+  User,
+  Mail,
+  Phone,
+  Calendar,
+  FileText,
+  Download,
+  Trash2,
+  CheckCircle,
+  Clock,
   AlertCircle,
   ShieldCheck,
   UserCheck,
@@ -103,13 +110,67 @@ const ClientDetail = () => {
     }
   }
 
+  // const handleDownloadPDF = () => {
+  //   if (client.clientType === 'Corporate') {
+  //     generateCorporateClientExcel(client);
+  //     // generateCorporateClientPDF(client)
+  //     toast.success('Corporate financial report downloaded!')
+  //   } else {
+  //     generateClientPDF(client)
+  //     toast.success('Client report downloaded!')
+  //   }
+  // }
+
+  // const handleDownloadPDF = () => {
+  //   if (client.clientType === 'Corporate') {
+  //     generateCorporateClientCSV(client);
+
+  //     toast.success(
+  //       'Corporate financial CSV downloaded!'
+  //     );
+  //   } else {
+  //     generateClientPDF(client);
+
+  //     toast.success(
+  //       'Client report downloaded!'
+  //     );
+  //   }
+  // };
+
+
   const handleDownloadPDF = () => {
-    if (client.clientType === 'Corporate') {
-      generateCorporateClientPDF(client)
-      toast.success('Corporate financial report downloaded!')
-    } else {
-      generateClientPDF(client)
-      toast.success('Client report downloaded!')
+    try {
+
+      if (client.clientType === 'Corporate') {
+
+        generateCorporateClientCSV(client);
+
+        toast.success(
+          'Corporate financial report downloaded!'
+        );
+
+      } else {
+
+        generateClientPDF(client);
+
+        toast.success(
+          'Client report downloaded!'
+        );
+
+      }
+
+    } catch (error) {
+
+      console.error(
+        'Corporate CSV download error:',
+        error
+      );
+
+      toast.error(
+        error.message ||
+        'Failed to download report'
+      );
+
     }
   }
 
@@ -195,15 +256,16 @@ const ClientDetail = () => {
     { label: 'Professional Qualification', value: client.professionalQualification || 'N/A', icon: Briefcase },
     { label: 'Occupation', value: client.occupation || 'N/A', icon: Briefcase },
     { label: 'Client Type', value: client.clientType || 'Not set', icon: UserCheck },
-    { label: 'Cash Flow Status', value: client.cashFlowStatus ? (
-      <span className={`px-3 py-1 rounded-full text-xs font-semibold inline-block ${
-        client.cashFlowStatus === 'positive' ? 'bg-[#4D5324]/10 text-[#4D5324]' :
-        client.cashFlowStatus === 'negative' ? 'bg-red-100 text-red-800' :
-        'bg-yellow-100 text-yellow-800'
-      }`}>
-        {client.cashFlowStatus.charAt(0).toUpperCase() + client.cashFlowStatus.slice(1)}
-      </span>
-    ) : 'N/A', icon: TrendingUp },
+    {
+      label: 'Cash Flow Status', value: client.cashFlowStatus ? (
+        <span className={`px-3 py-1 rounded-full text-xs font-semibold inline-block ${client.cashFlowStatus === 'positive' ? 'bg-[#4D5324]/10 text-[#4D5324]' :
+          client.cashFlowStatus === 'negative' ? 'bg-red-100 text-red-800' :
+            'bg-yellow-100 text-yellow-800'
+          }`}>
+          {client.cashFlowStatus.charAt(0).toUpperCase() + client.cashFlowStatus.slice(1)}
+        </span>
+      ) : 'N/A', icon: TrendingUp
+    },
     { label: 'Active Income', value: client.activeIncome ? `₹${client.activeIncome.toLocaleString()}` : 'N/A', icon: Wallet },
     { label: 'Passive Income', value: client.passiveIncome ? `₹${client.passiveIncome.toLocaleString()}` : 'N/A', icon: Wallet },
     { label: 'Debt/Loan Amount', value: client.debtLoanAmount ? `₹${client.debtLoanAmount.toLocaleString()}` : 'N/A', icon: Coins },
@@ -292,7 +354,7 @@ const ClientDetail = () => {
                     {statusLabels[client.status] || client.status}
                   </span>
                 </div>
-                
+
                 <div className="flex gap-2 flex-wrap">
                   {client.status === 'Pending' && (
                     <button
@@ -304,7 +366,7 @@ const ClientDetail = () => {
                       Approve
                     </button>
                   )}
-                  
+
                   {client.status !== 'Pending' && (
                     <select
                       value={client.status}

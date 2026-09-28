@@ -34,14 +34,14 @@ const calculateCOGS = (finData, year) => {
   const daysInPeriod = getNum(finData.revenue?.daysInPeriod?.[year]) || 365
   const salesVolumePerDay = getNum(finData.revenue?.salesVolumePerDay?.[year])
   const salesVolumeUnits = salesVolumePerDay * daysInPeriod
-  
+
   const varMaterials = getNum(finData.costs?.variable?.materials?.[year])
   const varPackaging = getNum(finData.costs?.variable?.packaging?.[year])
   const varTransport = getNum(finData.costs?.variable?.transportation?.[year])
   const fixLabor = getNum(finData.costs?.fixed?.labor?.[year])
   const fixUtilities = getNum(finData.costs?.fixed?.utilities?.[year])
   const fixInsurance = getNum(finData.costs?.fixed?.insurance?.[year])
-  
+
   const totalCostPerUnit = varMaterials + varPackaging + varTransport
   const fixedTotal = fixLabor + fixUtilities + fixInsurance
   return (totalCostPerUnit * salesVolumeUnits) + fixedTotal
@@ -162,23 +162,23 @@ export const generateCorporateClientExcel = async (client) => {
   // Sales Volume Growth
   driversSheet.addRow(['Sales Volume Growth']).font = { bold: true }
   driversSheet.addRow(['Case', ...FORECAST_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
-  ;['best', 'base', 'worst'].forEach(caseType => {
-    driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.salesVolumeGrowth?.[caseType]?.[y] || '')])
-  })
+    ;['best', 'base', 'worst'].forEach(caseType => {
+      driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.salesVolumeGrowth?.[caseType]?.[y] || '')])
+    })
 
   driversSheet.addRow([])
   driversSheet.addRow(['Pricing Increases']).font = { bold: true }
   driversSheet.addRow(['Case', ...FORECAST_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
-  ;['best', 'base', 'worst'].forEach(caseType => {
-    driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.pricingIncreases?.[caseType]?.[y] || '')])
-  })
+    ;['best', 'base', 'worst'].forEach(caseType => {
+      driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.pricingIncreases?.[caseType]?.[y] || '')])
+    })
 
   driversSheet.addRow([])
   driversSheet.addRow(['Capital Expenditure (USD thousands)']).font = { bold: true }
   driversSheet.addRow(['Case', ...FORECAST_YEARS]).eachCell((cell) => { cell.style = { ...headerStyle } })
-  ;['best', 'base', 'worst'].forEach(caseType => {
-    driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.capex?.[caseType]?.[y] || '')])
-  })
+    ;['best', 'base', 'worst'].forEach(caseType => {
+      driversSheet.addRow([caseType.toUpperCase(), ...FORECAST_YEARS.map(y => drivers.capex?.[caseType]?.[y] || '')])
+    })
 
   driversSheet.addRow([])
   driversSheet.addRow(['Inflation Rate (%)']).font = { bold: true }
@@ -452,6 +452,1294 @@ export const generateCorporateClientExcel = async (client) => {
   URL.revokeObjectURL(link.href)
 }
 
+// ============================================================
+// CORPORATE CLIENT CSV REPORT
+// ============================================================
+
+const csvEscape = (value) => {
+  if (value === null || value === undefined) {
+    return ''
+  }
+
+  const stringValue = String(value)
+
+  if (/[",\n\r]/.test(stringValue)) {
+    return `"${stringValue.replace(/"/g, '""')}"`
+  }
+
+  return stringValue
+}
+
+
+const addCSVRow = (
+  rows,
+  step,
+  section,
+  subsection,
+  item,
+  year,
+  value
+) => {
+  rows.push([
+    step,
+    section,
+    subsection,
+    item,
+    year || '',
+    value ?? ''
+  ])
+}
+
+
+const addObjectToCSV = (
+  rows,
+  step,
+  section,
+  subsection,
+  object
+) => {
+  if (!object || typeof object !== 'object') {
+    return
+  }
+
+  Object.entries(object).forEach(([key, value]) => {
+    if (
+      value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value)
+    ) {
+      addObjectToCSV(
+        rows,
+        step,
+        section,
+        subsection
+          ? `${subsection} / ${key}`
+          : key,
+        value
+      )
+    } else {
+      addCSVRow(
+        rows,
+        step,
+        section,
+        subsection,
+        key,
+        '',
+        value
+      )
+    }
+  })
+}
+
+
+const addYearlyObjectToCSV = (
+  rows,
+  step,
+  section,
+  subsection,
+  object,
+  years
+) => {
+  if (!object || typeof object !== 'object') {
+    return
+  }
+
+  years.forEach((year) => {
+    if (Object.prototype.hasOwnProperty.call(object, year)) {
+      addCSVRow(
+        rows,
+        step,
+        section,
+        subsection,
+        subsection,
+        year,
+        object[year]
+      )
+    }
+  })
+}
+
+
+export const generateCorporateClientCSV = (client) => {
+  if (!client) {
+    return
+  }
+
+  const finData = client.corporateFinancialData || {}
+
+  const drivers = finData.drivers || {}
+  const revenue = finData.revenue || {}
+  const costs = finData.costs || {}
+  const incomeStatement = finData.incomeStatement || {}
+  const workingCapital = finData.workingCapital || {}
+  const depreciationSchedule = finData.depreciationSchedule || {}
+  const dcfSchedule = finData.dcfSchedule || {}
+  const otherInputs = drivers.otherInputs || {}
+  const wacc = drivers.wacc || {}
+
+  // ------------------------------------------------------------
+  // YEARS
+  // ------------------------------------------------------------
+
+  const allYears = [
+    '2023',
+    '2024',
+    '2025',
+    '2026',
+    '2027',
+    '2028'
+  ]
+
+  const forecastYears = [
+    '2023',
+    '2024',
+    '2025',
+    '2026',
+    '2027',
+    '2028'
+  ]
+
+
+  const rows = [
+    [
+      'Step',
+      'Section',
+      'Subsection',
+      'Item',
+      'Year',
+      'Value'
+    ]
+  ]
+
+
+  // ============================================================
+  // STEP 1 — COMPANY INFORMATION
+  // ============================================================
+
+  let corporateNotes = {}
+
+  if (client.notes) {
+    try {
+      corporateNotes = JSON.parse(client.notes)
+    } catch (error) {
+      corporateNotes = {}
+    }
+  }
+
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Company Name',
+    '',
+    client.name || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Email',
+    '',
+    client.email || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Phone',
+    '',
+    client.phone || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'CEO Name',
+    '',
+    corporateNotes.ceoName || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Industry',
+    '',
+    corporateNotes.industry || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Sub-Industry',
+    '',
+    corporateNotes.subIndustry || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Service Type',
+    '',
+    corporateNotes.serviceType || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'CIN',
+    '',
+    client.cinNumber || corporateNotes.cin || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Company PAN',
+    '',
+    client.companyPAN || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'DUNS',
+    '',
+    corporateNotes.duns || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'TAN',
+    '',
+    corporateNotes.tan || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Website',
+    '',
+    client.website || ''
+  )
+
+  addCSVRow(
+    rows,
+    'Step 1',
+    'Company Information',
+    '',
+    'Address',
+    '',
+    client.companyAddress || ''
+  )
+
+
+  // ============================================================
+  // STEP 2 — DRIVERS
+  // ============================================================
+
+  addCSVRow(
+    rows,
+    'Step 2',
+    'Drivers',
+    '',
+    'Driver Switch',
+    '',
+    drivers.driverSwitch || ''
+  )
+
+
+    // Sales Volume Growth
+    ;['best', 'base', 'worst'].forEach((scenario) => {
+      addYearlyObjectToCSV(
+        rows,
+        'Step 2',
+        'Drivers',
+        `Sales Volume Growth - ${scenario}`,
+        drivers.salesVolumeGrowth?.[scenario],
+        allYears
+      )
+    })
+
+
+    // Pricing Increases
+    ;['best', 'base', 'worst'].forEach((scenario) => {
+      addYearlyObjectToCSV(
+        rows,
+        'Step 2',
+        'Drivers',
+        `Pricing Increases - ${scenario}`,
+        drivers.pricingIncreases?.[scenario],
+        allYears
+      )
+    })
+
+
+    // CAPEX
+    ;['best', 'base', 'worst'].forEach((scenario) => {
+      addYearlyObjectToCSV(
+        rows,
+        'Step 2',
+        'Drivers',
+        `CAPEX - ${scenario}`,
+        drivers.capex?.[scenario],
+        allYears
+      )
+    })
+
+
+  // Inflation
+  addYearlyObjectToCSV(
+    rows,
+    'Step 2',
+    'Drivers',
+    'Inflation Rate',
+    drivers.inflationRate,
+    allYears
+  )
+
+
+  // Working Capital Driver Inputs
+  addYearlyObjectToCSV(
+    rows,
+    'Step 2',
+    'Drivers',
+    'Working Capital',
+    drivers.workingCapital?.arDays,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 2',
+    'Drivers',
+    'Working Capital',
+    drivers.workingCapital?.inventoryDays,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 2',
+    'Drivers',
+    'Working Capital',
+    drivers.workingCapital?.apDays,
+    allYears
+  )
+
+
+  // WACC
+  addCSVRow(
+    rows,
+    'Step 2',
+    'Drivers',
+    'WACC',
+    'Risk Free Rate',
+    '',
+    wacc.riskFreeRate
+  )
+
+  addCSVRow(
+    rows,
+    'Step 2',
+    'Drivers',
+    'WACC',
+    'Market Risk Premium',
+    '',
+    wacc.marketRiskPremium
+  )
+
+  addCSVRow(
+    rows,
+    'Step 2',
+    'Drivers',
+    'WACC',
+    'Country Risk Premium',
+    '',
+    wacc.countryRiskPremium
+  )
+
+  addCSVRow(
+    rows,
+    'Step 2',
+    'Drivers',
+    'WACC',
+    'Pre-Tax Cost of Debt',
+    '',
+    wacc.preTaxCostOfDebt
+  )
+
+  addCSVRow(
+    rows,
+    'Step 2',
+    'Drivers',
+    'WACC',
+    'Tax Rate',
+    '',
+    wacc.taxRate
+  )
+
+  addCSVRow(
+    rows,
+    'Step 2',
+    'Drivers',
+    'WACC',
+    'Target Debt Ratio',
+    '',
+    wacc.targetDebtRatio
+  )
+
+
+  // Other Inputs
+  Object.entries(otherInputs).forEach(([key, value]) => {
+    addCSVRow(
+      rows,
+      'Step 2',
+      'Drivers',
+      'Other Inputs',
+      key,
+      '',
+      value
+    )
+  })
+
+
+  // ============================================================
+  // STEP 3 — REVENUE
+  // ============================================================
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 3',
+    'Revenue',
+    'Days in Period',
+    revenue.daysInPeriod,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 3',
+    'Revenue',
+    'Sales Volume Growth',
+    revenue.salesVolumeGrowth,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 3',
+    'Revenue',
+    'Sales Volume Per Day',
+    revenue.salesVolumePerDay,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 3',
+    'Revenue',
+    'Operational Efficiency',
+    revenue.operationalEfficiency,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 3',
+    'Revenue',
+    'Pricing Increases',
+    revenue.pricingIncreases,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 3',
+    'Revenue',
+    'Unit Price',
+    revenue.unitPrice,
+    allYears
+  )
+
+
+  // ============================================================
+  // STEP 4 — COSTS
+  // ============================================================
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 4',
+    'Costs',
+    'Inflation',
+    costs.inflation,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 4',
+    'Costs',
+    'Variable Costs - Materials',
+    costs.variable?.materials,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 4',
+    'Costs',
+    'Variable Costs - Packaging',
+    costs.variable?.packaging,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 4',
+    'Costs',
+    'Variable Costs - Transportation',
+    costs.variable?.transportation,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 4',
+    'Costs',
+    'Fixed Costs - Labor',
+    costs.fixed?.labor,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 4',
+    'Costs',
+    'Fixed Costs - Utilities',
+    costs.fixed?.utilities,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 4',
+    'Costs',
+    'Fixed Costs - Insurance',
+    costs.fixed?.insurance,
+    allYears
+  )
+
+
+  // ============================================================
+  // STEP 5 — INCOME STATEMENT
+  // ============================================================
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 5',
+    'Income Statement',
+    'SG&A',
+    incomeStatement.sgna,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 5',
+    'Income Statement',
+    'Other',
+    incomeStatement.other,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 5',
+    'Income Statement',
+    'Depreciation',
+    incomeStatement.depreciation,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 5',
+    'Income Statement',
+    'Interest',
+    incomeStatement.interest,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 5',
+    'Income Statement',
+    'Current Tax',
+    incomeStatement.currentTax,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 5',
+    'Income Statement',
+    'Deferred Tax',
+    incomeStatement.deferredTax,
+    allYears
+  )
+
+
+  // ============================================================
+  // STEP 5 — DEPRECIATION SCHEDULE
+  // ============================================================
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    'CAPEX',
+    depreciationSchedule.capex,
+    allYears
+  )
+
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    'Existing Asset',
+    'Useful Life',
+    '',
+    depreciationSchedule.existingAsset?.usefulLife
+  )
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    'Existing Asset',
+    'PPE End of 2022',
+    '',
+    depreciationSchedule.existingAsset?.ppeEndOf2022
+  )
+
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    'New Asset',
+    'Useful Life',
+    '',
+    depreciationSchedule.newAsset?.usefulLife
+  )
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    'New Asset',
+    'First Year Accounting Depreciation',
+    '',
+    depreciationSchedule.newAsset?.firstYearAccountingDepreciation
+  )
+
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    'Tax Depreciation',
+    'First Year Tax Depreciation',
+    '',
+    depreciationSchedule.taxDepreciation?.firstYearTaxDepreciation
+  )
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    'Tax Depreciation',
+    'Blended Tax Depreciation Rate',
+    '',
+    depreciationSchedule.taxDepreciation?.blendedTaxDepreciationRate
+  )
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    'Tax Depreciation',
+    'Tax Basis For PPE',
+    '',
+    depreciationSchedule.taxDepreciation?.taxBasisForPPE
+  )
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'Depreciation Schedule',
+    '',
+    'Tax Losses',
+    '',
+    depreciationSchedule.taxLosses
+  )
+
+
+  // ============================================================
+  // STEP 5 — DCF SCHEDULE
+  // ============================================================
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'DCF Schedule',
+    '',
+    'Valuation Date',
+    '',
+    dcfSchedule.valuationDate
+  )
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'DCF Schedule',
+    '',
+    'First Expected Cash Flow',
+    '',
+    dcfSchedule.firstExpectedCashFlow
+  )
+
+  addCSVRow(
+    rows,
+    'Step 5',
+    'DCF Schedule',
+    '',
+    'First Fiscal Year',
+    '',
+    dcfSchedule.firstFiscalYear
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 5',
+    'DCF Schedule',
+    'Terminal Value',
+    dcfSchedule.terminalValue,
+    allYears
+  )
+
+
+  // ============================================================
+  // STEP 6 — WORKING CAPITAL
+  // ============================================================
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 6',
+    'Working Capital',
+    'Days in Period',
+    workingCapital.daysInPeriod,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 6',
+    'Working Capital',
+    'AR Days',
+    workingCapital.arDays,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 6',
+    'Working Capital',
+    'Inventory Days',
+    workingCapital.inventoryDays,
+    allYears
+  )
+
+  addYearlyObjectToCSV(
+    rows,
+    'Step 6',
+    'Working Capital',
+    'AP Days',
+    workingCapital.apDays,
+    allYears
+  )
+
+
+  // ============================================================
+  // STEP 6 — VALUATION BASIS
+  // ============================================================
+
+  const corporateRatios = client.corporateRatios || {}
+  const valuationBasis = corporateRatios.valuationBasis || {}
+
+  addCSVRow(
+    rows,
+    'Step 6',
+    'Valuation Basis',
+    '',
+    'Enterprise Value (Perpetuity)',
+    '',
+    valuationBasis.enterpriseValuePerpetuity
+  )
+
+  addCSVRow(
+    rows,
+    'Step 6',
+    'Valuation Basis',
+    '',
+    'Enterprise Value (Exit Multiple)',
+    '',
+    valuationBasis.enterpriseValueExitMultiple
+  )
+
+  addCSVRow(
+    rows,
+    'Step 6',
+    'Valuation Basis',
+    '',
+    'Net Debt',
+    '',
+    valuationBasis.netDebt
+  )
+
+  addCSVRow(
+    rows,
+    'Step 6',
+    'Valuation Basis',
+    '',
+    'Total Debt',
+    '',
+    valuationBasis.totalDebt
+  )
+
+  addCSVRow(
+    rows,
+    'Step 6',
+    'Valuation Basis',
+    '',
+    'Market Capitalization',
+    '',
+    valuationBasis.marketCap
+  )
+
+
+  // ============================================================
+  // STEP 6 — RATIO ANALYSIS
+  // ============================================================
+
+  const yearlyRatios = corporateRatios.yearlyRatios || []
+
+  yearlyRatios.forEach((ratio) => {
+    addCSVRow(
+      rows,
+      'Step 6',
+      'Ratio Analysis',
+      '',
+      'EV/EBITDA',
+      ratio.year,
+      ratio.evEbitda
+    )
+
+    addCSVRow(
+      rows,
+      'Step 6',
+      'Ratio Analysis',
+      '',
+      'Debt/EBITDA',
+      ratio.year,
+      ratio.debtEbitda
+    )
+
+    addCSVRow(
+      rows,
+      'Step 6',
+      'Ratio Analysis',
+      '',
+      'Quick Ratio',
+      ratio.year,
+      ratio.quickRatio
+    )
+
+    addCSVRow(
+      rows,
+      'Step 6',
+      'Ratio Analysis',
+      '',
+      'ROE',
+      ratio.year,
+      ratio.roe
+    )
+
+    addCSVRow(
+      rows,
+      'Step 6',
+      'Ratio Analysis',
+      '',
+      'Gross Margin',
+      ratio.year,
+      ratio.grossMargin
+    )
+
+    addCSVRow(
+      rows,
+      'Step 6',
+      'Ratio Analysis',
+      '',
+      'EBITDA Margin',
+      ratio.year,
+      ratio.ebitdaMargin
+    )
+  })
+
+
+  // ============================================================
+  // CALCULATED VALUES
+  // ============================================================
+
+  const getNum = (value) => {
+    if (
+      value === undefined ||
+      value === null ||
+      value === ''
+    ) {
+      return 0
+    }
+
+    const number = Number(value)
+
+    return Number.isNaN(number)
+      ? 0
+      : number
+  }
+
+
+  const calculateRevenue = (year) => {
+    const days =
+      getNum(revenue.daysInPeriod?.[year]) || 365
+
+    const salesVolume =
+      getNum(revenue.salesVolumePerDay?.[year])
+
+    const unitPrice =
+      getNum(revenue.unitPrice?.[year])
+
+    return (
+      salesVolume *
+      days *
+      unitPrice
+    )
+  }
+
+
+  const calculateCOGS = (year) => {
+    const days =
+      getNum(revenue.daysInPeriod?.[year]) || 365
+
+    const salesVolume =
+      getNum(revenue.salesVolumePerDay?.[year]) *
+      days
+
+    const materials =
+      getNum(costs.variable?.materials?.[year])
+
+    const packaging =
+      getNum(costs.variable?.packaging?.[year])
+
+    const transportation =
+      getNum(costs.variable?.transportation?.[year])
+
+    const labor =
+      getNum(costs.fixed?.labor?.[year])
+
+    const utilities =
+      getNum(costs.fixed?.utilities?.[year])
+
+    const insurance =
+      getNum(costs.fixed?.insurance?.[year])
+
+    const variableCostPerUnit =
+      materials +
+      packaging +
+      transportation
+
+    const fixedCost =
+      labor +
+      utilities +
+      insurance
+
+    return (
+      variableCostPerUnit *
+      salesVolume
+    ) + fixedCost
+  }
+
+
+  const calculateEBITDA = (year) => {
+    const revenueValue =
+      calculateRevenue(year)
+
+    const cogs =
+      calculateCOGS(year)
+
+    const grossProfit =
+      revenueValue - cogs
+
+    const sgna =
+      getNum(incomeStatement.sgna?.[year])
+
+    const other =
+      getNum(incomeStatement.other?.[year])
+
+    return (
+      grossProfit -
+      sgna -
+      other
+    )
+  }
+
+
+  const calculateEBIT = (year) => {
+    return (
+      calculateEBITDA(year) -
+      getNum(incomeStatement.depreciation?.[year])
+    )
+  }
+
+
+  const calculateEBT = (year) => {
+    return (
+      calculateEBIT(year) -
+      getNum(incomeStatement.interest?.[year])
+    )
+  }
+
+
+  const calculateNetIncome = (year) => {
+    const ebt =
+      calculateEBT(year)
+
+    return (
+      ebt -
+      getNum(incomeStatement.currentTax?.[year]) -
+      getNum(incomeStatement.deferredTax?.[year])
+    )
+  }
+
+
+  // Add calculated financial statement values
+  allYears.forEach((year) => {
+    addCSVRow(
+      rows,
+      'Calculated',
+      'Financial Statement',
+      '',
+      'Revenue',
+      year,
+      calculateRevenue(year)
+    )
+
+    addCSVRow(
+      rows,
+      'Calculated',
+      'Financial Statement',
+      '',
+      'COGS',
+      year,
+      calculateCOGS(year)
+    )
+
+    addCSVRow(
+      rows,
+      'Calculated',
+      'Financial Statement',
+      '',
+      'Gross Profit',
+      year,
+      calculateRevenue(year) - calculateCOGS(year)
+    )
+
+    addCSVRow(
+      rows,
+      'Calculated',
+      'Financial Statement',
+      '',
+      'EBITDA',
+      year,
+      calculateEBITDA(year)
+    )
+
+    addCSVRow(
+      rows,
+      'Calculated',
+      'Financial Statement',
+      '',
+      'EBIT',
+      year,
+      calculateEBIT(year)
+    )
+
+    addCSVRow(
+      rows,
+      'Calculated',
+      'Financial Statement',
+      '',
+      'EBT',
+      year,
+      calculateEBT(year)
+    )
+
+    addCSVRow(
+      rows,
+      'Calculated',
+      'Financial Statement',
+      '',
+      'Net Income',
+      year,
+      calculateNetIncome(year)
+    )
+  })
+
+
+  // ============================================================
+  // ADD ANY REMAINING SAVED FINANCIAL DATA
+  // ============================================================
+
+  // This makes sure newly added fields in the financial
+  // model are not silently omitted from the CSV.
+
+  const exportedSections = {
+    revenue,
+    costs,
+    incomeStatement,
+    workingCapital,
+    depreciationSchedule,
+    dcfSchedule
+  }
+
+
+  Object.entries(exportedSections).forEach(
+    ([sectionName, sectionData]) => {
+      if (!sectionData) {
+        return
+      }
+
+      Object.entries(sectionData).forEach(
+        ([fieldName, fieldValue]) => {
+          if (
+            fieldValue !== null &&
+            typeof fieldValue === 'object' &&
+            !Array.isArray(fieldValue)
+          ) {
+            Object.entries(fieldValue).forEach(
+              ([year, value]) => {
+                if (
+                  value !== null &&
+                  typeof value === 'object'
+                ) {
+                  return
+                }
+
+                addCSVRow(
+                  rows,
+                  'Saved Data',
+                  sectionName,
+                  '',
+                  fieldName,
+                  year,
+                  value
+                )
+              }
+            )
+          }
+        }
+      )
+    }
+  )
+
+
+  // ============================================================
+  // CREATE CSV
+  // ============================================================
+
+  const csvContent =
+    '\uFEFF' +
+    rows
+      .map((row) =>
+        row
+          .map(csvEscape)
+          .join(',')
+      )
+      .join('\r\n')
+
+
+  const blob = new Blob(
+    [csvContent],
+    {
+      type: 'text/csv;charset=utf-8;'
+    }
+  )
+
+
+  const url =
+    URL.createObjectURL(blob)
+
+  const link =
+    document.createElement('a')
+
+  const safeName =
+    (client.name || 'client')
+      .replace(/[<>:"/\\|?*\x00-\x1F]/g, '')
+      .replace(/\s+/g, '_')
+      .slice(0, 100)
+
+
+  link.href = url
+
+  link.download =
+    `${safeName}_financial_report.csv`
+
+  document.body.appendChild(link)
+
+  link.click()
+
+  document.body.removeChild(link)
+
+  URL.revokeObjectURL(url)
+}
+
+
+
 // ============ CORPORATE CLIENT PDF ============
 export const generateCorporateClientPDF = (client) => {
   const doc = new jsPDF('l', 'mm', 'a4')
@@ -594,7 +1882,7 @@ export const generateClientPDF = (client) => {
   doc.text('Client Profile Report', 105, 40, { align: 'center' })
 
   if (client.photo) {
-    try { doc.addImage(client.photo, 'JPEG', 160, 45, 30, 30) } catch (e) {}
+    try { doc.addImage(client.photo, 'JPEG', 160, 45, 30, 30) } catch (e) { }
   }
 
   doc.setFontSize(12)

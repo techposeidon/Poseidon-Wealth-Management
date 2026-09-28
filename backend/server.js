@@ -2390,6 +2390,8 @@ app.put('/api/client-auth/profile', verifyClientToken, async (req, res) => {
 // ============ CORPORATE PROFILE ROUTE ============
 app.put('/api/client-auth/corporate-profile/complete', verifyClientToken, async (req, res) => {
   try {
+
+    console.log("handleSubmit request coming here ok::");
     const result = await pool.query('SELECT * FROM clients WHERE id = $1', [req.client.id]);
     const client = result.rows[0];
     if (!client) return res.status(404).json({ success: false, message: 'Client not found' });
@@ -2462,6 +2464,9 @@ app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, async (req
 // ============ CORPORATE PROFILE UPDATE ROUTE ============
 app.put('/api/client-auth/corporate-profile', verifyClientToken, async (req, res) => {
   try {
+
+
+    console.log("the request is coming here when u click update profile");
     const { companyPAN, cinNumber, companyAddress, website, corporateFinancialData } = req.body;
 
     if (!companyPAN || !companyPAN.match(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/)) {
@@ -2492,6 +2497,12 @@ app.put('/api/client-auth/corporate-profile', verifyClientToken, async (req, res
       message: 'Corporate profile updated successfully!',
       data: clientRowToDTO(updated)
     });
+    console.log("response is here ", {
+      success: true,
+      message: 'Corporate profile updated successfully!',
+      data: clientRowToDTO(updated)
+    });
+    return;
   } catch (error) {
     console.error('Corporate profile update error:', error);
     res.status(500).json({ success: false, message: 'Server error' });

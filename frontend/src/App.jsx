@@ -81,14 +81,14 @@ function App() {
                 <Route path="/corporate/structure" element={<CorporateStructure />} />
                 <Route path="/testimonial" element={<TestimonialPage />} />
                 <Route path="/contact" element={<ContactPage />} />
-                
+
                 {/* ============ AUTH ROUTES ============ */}
                 <Route path="/login" element={<UnifiedLogin />} />
-                
+
                 {/* Legacy Redirects */}
                 <Route path="/admin-login" element={<Navigate to="/login" replace />} />
                 <Route path="/client-login" element={<Navigate to="/login" replace />} />
-                
+
                 <Route path="/client-register" element={<ClientRegister />} />
                 <Route path="/try-now" element={<TryNowPage />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -104,7 +104,7 @@ function App() {
                     </ProtectedRoute>
                   }
                 />
-                <Route 
+                <Route
                   path="/corporate-comparison"
                   element={
                     <ProtectedRoute adminOnly>
@@ -154,7 +154,7 @@ function App() {
                     </ProtectedClientRoute>
                   }
                 />
-                
+
                 {/* ============ CORPORATE PROFILE ROUTES ============ */}
                 <Route
                   path="/corporate-profile/complete"
@@ -184,7 +184,7 @@ function App() {
                 <Route path="*" element={<HomePage />} />
               </Routes>
             </main>
-            <Footer />
+            {/* <Footer /> */}
           </div>
         </Router>
       </ClientAuthProvider>
