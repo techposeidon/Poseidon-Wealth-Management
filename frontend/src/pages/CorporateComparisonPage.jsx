@@ -108,20 +108,20 @@ const CorporateComparisonPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
               <div className="border-2 border-dashed border-[#191919]/20 rounded-xl p-6 text-center hover:border-[#4D5324]/40 transition-colors">
-                <input type="file" id="fileA" accept=".xlsx,.xlsm,.xltx,.xltm" onChange={(e) => setFileA(e.target.files[0])} className="hidden" />
+                <input type="file" id="fileA" accept=".xlsx,.xlsm,.xltx,.xltm ,.csv" onChange={(e) => setFileA(e.target.files[0])} className="hidden" />
                 <label htmlFor="fileA" className="cursor-pointer">
                   <FileSpreadsheet size={40} className="mx-auto text-[#4D5324]/60 mb-3" />
                   <p className="font-sans font-semibold text-sm text-[#191919]">{fileA ? fileA.name : 'Upload Company A Excel'}</p>
-                  <p className="text-xs text-[#191919]/40 mt-1">.xlsx, .xlsm, .xltx, .xltm</p>
+                  <p className="text-xs text-[#191919]/40 mt-1">.xlsx, .xlsm, .xltx, .xltm , .csv</p>
                 </label>
               </div>
 
               <div className="border-2 border-dashed border-[#191919]/20 rounded-xl p-6 text-center hover:border-[#4D5324]/40 transition-colors">
-                <input type="file" id="fileB" accept=".xlsx,.xlsm,.xltx,.xltm" onChange={(e) => setFileB(e.target.files[0])} className="hidden" />
+                <input type="file" id="fileB" accept=".xlsx,.xlsm,.xltx,.xltm,.csv" onChange={(e) => setFileB(e.target.files[0])} className="hidden" />
                 <label htmlFor="fileB" className="cursor-pointer">
                   <FileSpreadsheet size={40} className="mx-auto text-[#4D5324]/60 mb-3" />
                   <p className="font-sans font-semibold text-sm text-[#191919]">{fileB ? fileB.name : 'Upload Company B Excel'}</p>
-                  <p className="text-xs text-[#191919]/40 mt-1">.xlsx, .xlsm, .xltx, .xltm</p>
+                  <p className="text-xs text-[#191919]/40 mt-1">.xlsx, .xlsm, .xltx, .xltm , .csv </p>
                 </label>
               </div>
             </div>
