@@ -6,7 +6,7 @@ import About from '../components/Home/About';
 import Solutions from '../components/Home/Solutions';
 import Process from '../components/Home/Process';
 import Pricing from '../components/Home/Pricing';
-import Testimonials from '../components/Home/Testimonials';
+import Testimonials from './TestimonialPage';
 import Contact from '../components/Home/Contact';
 import Faq from '../components/Home/Faq';
 import Footer from '../components/Layout/Footer';

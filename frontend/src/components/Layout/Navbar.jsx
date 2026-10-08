@@ -17,7 +17,7 @@ const Navbar = () => {
 
   // Determine login state
   const isLoggedIn = isAdminAuth || isClientAuth
-  
+
   // Get user info based on who's logged in
   const getUserInfo = () => {
     if (isAdminAuth && adminUser) {
@@ -78,8 +78,8 @@ const Navbar = () => {
   const baseNavLinks = [
     { name: 'Home', path: '/' },
     { name: 'About Us', path: '/about' },
-    { 
-      name: 'Retail', 
+    {
+      name: 'Retail',
       hasDropdown: true,
       dropdownType: 'retail',
       items: [
@@ -87,8 +87,8 @@ const Navbar = () => {
         { name: 'Fees', path: '/retail/plan-fees' },
       ]
     },
-    { 
-      name: 'Corporate', 
+    {
+      name: 'Corporate',
       hasDropdown: true,
       dropdownType: 'corporate',
       items: [
@@ -96,7 +96,7 @@ const Navbar = () => {
         { name: 'Fees', path: '/corporate/plans' }
       ]
     },
-    { name: 'Testimonial', path: '/testimonial' },
+    //{ name: 'Testimonial', path: '/testimonial' },
   ]
 
   // Build navLinks based on auth state
@@ -114,11 +114,10 @@ const Navbar = () => {
 
   return (
     <nav
-      className={`fixed top-0 left-0 w-full z-[1000] transition-all duration-300 border-b ${
-        isDarkPage
-          ? 'bg-[#191919]/95 text-white border-neutral-800'
-          : 'bg-[#F6F6F2]/95 text-[#191919] border-[#E5E5E5]'
-      } backdrop-blur-md py-2 md:py-3`}
+      className={`fixed top-0 left-0 w-full z-[1000] transition-all duration-300 border-b ${isDarkPage
+        ? 'bg-[#191919]/95 text-white border-neutral-800'
+        : 'bg-[#F6F6F2]/95 text-[#191919] border-[#E5E5E5]'
+        } backdrop-blur-md py-2 md:py-3`}
     >
       <div className="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center">
         {/* Logo */}
@@ -131,13 +130,12 @@ const Navbar = () => {
             />
           </div>
           <div>
-            <span className={`font-serif font-semibold text-xl tracking-tight block ${
-              isDarkPage ? 'text-white' : 'text-[#191919]'
-            }`}>
+            <span className={`font-serif font-semibold text-xl tracking-tight block ${isDarkPage ? 'text-white' : 'text-[#191919]'
+              }`}>
               Poseidon
             </span>
             <span className="text-[10px] font-sans uppercase tracking-[0.15em] block text-[#4D5324] font-medium">
-              Wealth Management
+              Wealth Planners
             </span>
           </div>
         </Link>
@@ -153,24 +151,21 @@ const Navbar = () => {
                       e.stopPropagation()
                       toggleDropdown(link.dropdownType)
                     }}
-                    className={`flex items-center gap-1 py-2 cursor-pointer hover:text-[#4D5324] transition-colors ${
-                      openDropdown === link.dropdownType ? 'text-[#4D5324]' : ''
-                    } ${
-                      isDarkPage ? 'text-white' : 'text-[#191919]'
-                    }`}
+                    className={`flex items-center gap-1 py-2 cursor-pointer hover:text-[#4D5324] transition-colors ${openDropdown === link.dropdownType ? 'text-[#4D5324]' : ''
+                      } ${isDarkPage ? 'text-white' : 'text-[#191919]'
+                      }`}
                   >
                     {link.name} <span>▾</span>
                   </button>
-                  
+
                   {openDropdown === link.dropdownType && (
                     <div className={`absolute top-full left-1/2 -translate-x-1/2 w-48 mt-1 rounded-xl shadow-xl border overflow-hidden transition-all duration-200 bg-[#222222] border-neutral-800 text-white`}>
                       {link.items.map((item) => (
                         <Link
                           key={item.name}
                           to={item.path}
-                          className={`w-full text-left px-5 py-3.5 text-xs hover:bg-[#4D5324] hover:text-white transition-colors cursor-pointer block ${
-                            location.pathname === item.path ? 'text-[#4D5324] font-bold' : 'text-white'
-                          }`}
+                          className={`w-full text-left px-5 py-3.5 text-xs hover:bg-[#4D5324] hover:text-white transition-colors cursor-pointer block ${location.pathname === item.path ? 'text-[#4D5324] font-bold' : 'text-white'
+                            }`}
                           onClick={() => setOpenDropdown(null)}
                         >
                           {item.name}
@@ -182,18 +177,16 @@ const Navbar = () => {
               ) : (
                 <Link
                   to={link.path}
-                  className={`cursor-pointer hover:text-[#4D5324] transition-colors ${
-                    location.pathname === link.path ? 'text-[#4D5324]' : ''
-                  } ${
-                    isDarkPage ? 'text-white' : 'text-[#191919]'
-                  }`}
+                  className={`cursor-pointer hover:text-[#4D5324] transition-colors ${location.pathname === link.path ? 'text-[#4D5324]' : ''
+                    } ${isDarkPage ? 'text-white' : 'text-[#191919]'
+                    }`}
                 >
                   {link.name}
                 </Link>
               )}
             </div>
           ))}
-          
+
           {/* User Info & Logout (Desktop) */}
           {isLoggedIn ? (
             <div className="flex items-center gap-4 ml-2">
@@ -210,11 +203,10 @@ const Navbar = () => {
           ) : (
             <Link
               to="/try-now"
-              className={`px-6 py-2.5 rounded-full text-xs uppercase tracking-widest inline-flex items-center justify-center gap-1.5 transition-all duration-300 font-bold cursor-pointer border-2 ${
-                isDarkPage
-                  ? 'bg-[#4D5324] text-white border-[#4D5324] hover:bg-transparent hover:text-[#4D5324]'
-                  : 'bg-[#4D5324] text-white border-[#4D5324] hover:bg-transparent hover:text-[#4D5324]'
-              }`}
+              className={`px-6 py-2.5 rounded-full text-xs uppercase tracking-widest inline-flex items-center justify-center gap-1.5 transition-all duration-300 font-bold cursor-pointer border-2 ${isDarkPage
+                ? 'bg-[#4D5324] text-white border-[#4D5324] hover:bg-transparent hover:text-[#4D5324]'
+                : 'bg-[#4D5324] text-white border-[#4D5324] hover:bg-transparent hover:text-[#4D5324]'
+                }`}
             >
               Contact Us <ArrowRight size={14} />
             </Link>
@@ -238,11 +230,10 @@ const Navbar = () => {
       {/* Mobile Drawer */}
       {isMobileMenuOpen && (
         <div
-          className={`lg:hidden w-full border-t border-b overflow-y-auto max-h-[85vh] py-6 px-6 ${
-            isDarkPage
-              ? 'bg-[#191919] text-white border-neutral-800'
-              : 'bg-[#F6F6F2] text-[#191919] border-neutral-200'
-          }`}
+          className={`lg:hidden w-full border-t border-b overflow-y-auto max-h-[85vh] py-6 px-6 ${isDarkPage
+            ? 'bg-[#191919] text-white border-neutral-800'
+            : 'bg-[#F6F6F2] text-[#191919] border-neutral-200'
+            }`}
         >
           <div className="flex flex-col gap-5 text-sm uppercase tracking-wider font-semibold">
             {navLinks.map((link) => (
@@ -285,13 +276,12 @@ const Navbar = () => {
                 )}
               </div>
             ))}
-            
+
             {/* User Info & Logout (Mobile) */}
             {isLoggedIn ? (
               <>
-                <div className={`text-sm py-2 border-t pt-3 ${
-                  isDarkPage ? 'text-white/80 border-white/10' : 'text-neutral-600 border-neutral-200'
-                }`}>
+                <div className={`text-sm py-2 border-t pt-3 ${isDarkPage ? 'text-white/80 border-white/10' : 'text-neutral-600 border-neutral-200'
+                  }`}>
                   {userInfo?.name} ({userInfo?.role})
                 </div>
                 <button
