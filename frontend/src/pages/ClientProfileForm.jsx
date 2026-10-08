@@ -196,10 +196,7 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
     return true;
   };
 
-  // ============================================================
   // BUILD COMPLETE CORPORATE REPORT SNAPSHOT
-  // ============================================================
-
 
   const handleSubmit = async () => {
     setLoading(true);
@@ -210,9 +207,9 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
           ? `${API_URL}/api/client-auth/corporate-profile`
           : `${API_URL}/api/client-auth/corporate-profile/complete`;
 
-      // ============================================================
+
       // BUILD EXACT REPORT FROM THIS FORM
-      // ============================================================
+
       console.log("before this report snapshot::")
       const reportSnapshot =
         buildCorporateReportSnapshot();
@@ -220,9 +217,9 @@ const ClientProfileForm = ({ mode = 'complete' }) => {
       console.log("HandleSubmit goes through it ");
       console.log("after this report snapshot::")
 
-      // ============================================================
+
       // SAVE BOTH FORM DATA + EXACT REPORT SNAPSHOT
-      // ============================================================
+
 
       const payload = {
         ...formData,
