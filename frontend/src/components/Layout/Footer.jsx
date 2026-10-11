@@ -171,8 +171,16 @@ const Footer = () => {
     {
       icon: Phone,
       label: 'Call our team',
-      value: '+91 88550 47265',
-      href: 'tel:+918855047265',
+      numbers: [
+        {
+          value: '+91 88550 47265',
+          href: 'tel:+918855047265',
+        },
+        {
+          value: '+971 54 769 187',
+          href: 'tel:+971547691874',
+        },
+      ],
     },
     {
       icon: Mail,
@@ -344,7 +352,7 @@ const Footer = () => {
           </motion.div>
 
           {/* Contact details */}
-          <motion.div variants={reveal} className="lg:col-span-3">
+          {/* <motion.div variants={reveal} className="lg:col-span-3">
             <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.22em] text-[#B9C484]">
               Get in Touch
             </h3>
@@ -390,7 +398,75 @@ const Footer = () => {
                 </span>
               </div>
             </div>
+          </motion.div> */}
+
+
+          {/* Contact details */}
+          <motion.div variants={reveal} className="lg:col-span-3">
+            <h3 className="mb-5 text-[10px] font-bold uppercase tracking-[0.22em] text-[#B9C484]">
+              Get in Touch
+            </h3>
+
+            <div className="space-y-4">
+              {contactDetails.map((item) => {
+                const Icon = item.icon
+
+                return (
+                  <div key={item.label} className="group flex items-start gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.035] text-[#B9C484] transition-colors duration-200 group-hover:border-[#B9C484]/40 group-hover:bg-[#B9C484]/10">
+                      <Icon size={15} strokeWidth={1.6} />
+                    </span>
+
+                    <span className="min-w-0 pt-0.5">
+                      <span className="block text-[10px] text-[#858A7A]">
+                        {item.label}
+                      </span>
+
+                      {item.numbers ? (
+                        <span className="mt-1 flex flex-col items-start gap-1">
+                          {item.numbers.map((number) => (
+                            <a
+                              key={number.href}
+                              href={number.href}
+                              className="break-words text-[12px] text-[#E0E0D7] transition-colors hover:text-[#B9C484] sm:text-[13px]"
+                            >
+                              {number.value}
+                            </a>
+                          ))}
+                        </span>
+                      ) : (
+                        <a
+                          href={item.href}
+                          className="mt-1 block break-words text-[12px] text-[#E0E0D7] transition-colors hover:text-[#B9C484] sm:text-[13px]"
+                        >
+                          {item.value}
+                        </a>
+                      )}
+                    </span>
+                  </div>
+                )
+              })}
+
+              {/* Location */}
+              <div className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.035] text-[#B9C484]">
+                  <MapPin size={15} strokeWidth={1.6} />
+                </span>
+
+                <span className="pt-0.5">
+                  <span className="block text-[10px] text-[#858A7A]">
+                    Location
+                  </span>
+                  <span className="mt-1 block text-[13px] text-[#E0E0D7]">
+                    India · Serving global clients
+                  </span>
+                </span>
+              </div>
+            </div>
           </motion.div>
+
+
+
         </motion.div>
       </div>
 
