@@ -11,6 +11,7 @@ import Contact from '../components/Home/Contact';
 import Faq from '../components/Home/Faq';
 import Footer from '../components/Layout/Footer';
 
+
 const HomePage = () => {
   const navigate = useNavigate();
 
@@ -18,11 +19,12 @@ const HomePage = () => {
     <>
       <Navbar />
       <Hero />
-      <About />
+      {/* <About /> */}
       <Solutions />
       <Process />
       <Testimonials />
       <Faq />
+
     </>
   );
 };

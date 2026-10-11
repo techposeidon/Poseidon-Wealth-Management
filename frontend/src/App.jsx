@@ -184,7 +184,7 @@ function App() {
                 <Route path="*" element={<HomePage />} />
               </Routes>
             </main>
-            {/* <Footer /> */}
+            <Footer />
           </div>
         </Router>
       </ClientAuthProvider>
