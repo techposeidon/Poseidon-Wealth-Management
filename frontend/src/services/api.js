@@ -89,9 +89,9 @@ api.interceptors.response.use(
         localStorage.removeItem('clientToken');
 
         // Only redirect if not already on login page
-        if (window.location.pathname !== '/login' &&
+        if (window.location.pathname !== '/client-login' &&
           window.location.pathname !== '/admin-login') {
-          window.location.href = '/login';
+          window.location.href = '/';
         }
 
         return Promise.reject(refreshError);

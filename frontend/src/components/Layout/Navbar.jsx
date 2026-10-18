@@ -28,6 +28,31 @@ const Navbar = () => {
 
   const isLoggedIn = isAdminAuth || isClientAuth
 
+  /// i have added this is navabr 17 / 10 / 2026 
+  // Identify the currently authenticated user
+  const brandUser = isClientAuth && client
+    ? client
+    : isAdminAuth && adminUser
+      ? adminUser
+      : null
+
+  // Read the client type from the authenticated user
+  const clientType = String(
+    brandUser?.clientType || brandUser?.client_type || ''
+  ).toLowerCase().trim()
+
+  // Select the brand name
+  const brandName = !brandUser
+    ? 'Poseidon Wealth Planners'
+    : clientType === 'retail'
+      ? 'Poseidon Wealth Management'
+      : clientType === 'corporate'
+        ? 'Poseidon Capital'
+        : 'Poseidon Wealth Planners'
+
+
+  // till this 
+
   const getUserInfo = () => {
     if (isAdminAuth && adminUser) {
       return { name: adminUser.name || 'Admin', role: 'Admin', type: 'admin' }
@@ -211,7 +236,7 @@ const Navbar = () => {
     >
       <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:h-[84px] lg:px-8">
         {/* Brand */}
-        <Link
+        {/* <Link
           to="/"
           className="group flex shrink-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4D5324]/50"
           aria-label="Poseidon Wealth Planners home"
@@ -225,6 +250,31 @@ const Navbar = () => {
             </span>
             <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.17em] text-[#4D5324] sm:text-[10px]">
               Wealth Planners
+            </span>
+          </div>
+        </Link> */}
+
+        {/* Brand */}
+        <Link
+          to="/"
+          className="group flex shrink-0 items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4D5324]/50"
+          aria-label={`${brandName} home`}
+        >
+          <div className="flex h-10 w-10 items-center justify-center overflow-hidden sm:h-11 sm:w-11">
+            <img
+              src="/Logo.png"
+              alt="Poseidon Logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
+
+          <div className="leading-tight">
+            <span className="block font-serif text-[21px] font-semibold tracking-tight text-[#20211D] sm:text-[23px]">
+              Poseidon
+            </span>
+
+            <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[0.17em] text-[#4D5324] sm:text-[10px]">
+              {brandName.replace('Poseidon ', '')}
             </span>
           </div>
         </Link>
@@ -291,7 +341,7 @@ const Navbar = () => {
                   Contact Us <ArrowRight size={14} />
                 </Link>
                 <Link
-                  to="/login"
+                  to="/client-login"
                   className="inline-flex h-10 items-center justify-center rounded-full border border-[#DCDDD3] px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#30312B] transition-all duration-200 hover:border-[#4D5324] hover:bg-[#F6F7F1] hover:text-[#4D5324] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#4D5324]/50 focus-visible:ring-offset-2"
                 >
                   Login
@@ -383,7 +433,7 @@ const Navbar = () => {
                     Contact Us <ArrowRight size={15} />
                   </Link>
                   <Link
-                    to="/login"
+                    to="/client-login"
                     onClick={() => setIsMobileMenuOpen(false)}
                     className="flex min-h-12 items-center justify-center rounded-xl border border-[#DCDDD3] px-5 text-xs font-semibold uppercase tracking-[0.12em] text-[#30312B] transition-colors hover:border-[#4D5324] hover:bg-[#F7F8F3] hover:text-[#4D5324]"
                   >

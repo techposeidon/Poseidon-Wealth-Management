@@ -43,7 +43,7 @@ const ForgotPassword = () => {
               It expires in 30 minutes.
             </p>
             <Link
-              to="/admin-login"
+              to="/client-login"
               className="inline-block mt-6 text-sm font-semibold text-primary-dark hover:underline"
             >
               ← Back to login
@@ -91,7 +91,7 @@ const ForgotPassword = () => {
             </button>
 
             <div className="text-center">
-              <Link to="/admin-login" className="text-sm text-text-muted hover:underline">
+              <Link to="/client-login" className="text-sm text-text-muted hover:underline">
                 ← Back to login
               </Link>
             </div>

@@ -68,14 +68,14 @@ const calculateRiskCapacity = (client) => {
   const passiveToTotal = totalIncome > 0 ? passiveIncome / totalIncome : 0;
   const debtBurden = totalIncome > 0 ? 1 - (netDebtYearly / totalIncome) : 1;
   const solvencyCushion = (netDebtYearly * 5) > 0 ? netWorth / (netDebtYearly * 5) : (netWorth > 0 ? 10 : 0);
-  
-  const compositeScore = 
+
+  const compositeScore =
     (weight1 * Math.min(liquidToNetWorth, 1)) +
     (weight2 * passiveToTotal) +
     (weight3 * Math.max(debtBurden, 0)) +
     (weight4 * Math.min(solvencyCushion / 10, 1));
 
-  const survivalRunway = (annualLivingExpenses - passiveIncome) > 0 
+  const survivalRunway = (annualLivingExpenses - passiveIncome) > 0
     ? liquidAssets / (annualLivingExpenses - passiveIncome)
     : (liquidAssets > 0 ? 99 : 0);
 
@@ -153,7 +153,7 @@ const ClientDashboard = () => {
 
     setPredicting(true);
     setPredictionError(null);
-    
+
     try {
       const assets = client.assets || {};
       const predictionData = {
@@ -183,7 +183,7 @@ const ClientDashboard = () => {
       });
 
       const result = await response.json();
-      
+
       if (result.success && result.prediction) {
         setPrediction(result);
         toast.success('Investment recommendation generated!');
@@ -287,7 +287,7 @@ const ClientDashboard = () => {
             <p className="mt-4 font-sans text-[#191919]/60">Loading your dashboard...</p>
           </div>
         </div>
-        <Footer />
+        {/* <Footer /> */}
       </>
     );
   }
@@ -302,7 +302,7 @@ const ClientDashboard = () => {
             <button onClick={() => navigate('/client-login')} className="mt-4 px-6 py-2.5 bg-[#4D5324] text-white rounded-xl font-sans font-semibold hover:bg-[#3d421e] transition-all hover:shadow-lg">Go to Login</button>
           </div>
         </div>
-        <Footer />
+        {/* <Footer /> */}
       </>
     );
   }
@@ -388,7 +388,7 @@ const ClientDashboard = () => {
             )}
           </div>
         </div>
-        <Footer />
+        {/* <Footer /> */}
       </>
     );
   }
@@ -432,7 +432,7 @@ const ClientDashboard = () => {
                 <button onClick={handleRefresh} disabled={refreshing} className="px-4 py-2 bg-white/10 text-white rounded-xl font-sans font-semibold hover:bg-white/20 transition-colors disabled:opacity-50 inline-flex items-center gap-2">
                   {refreshing ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}{refreshing ? 'Refreshing...' : 'Refresh'}
                 </button>
-                <button onClick={handleLogout} className="px-4 py-2 bg-red-600/80 text-white rounded-xl font-sans font-semibold hover:bg-red-700 transition-colors inline-flex items-center gap-2"><LogOut size={16} />Logout</button>
+                {/* <button onClick={handleLogout} className="px-4 py-2 bg-red-600/80 text-white rounded-xl font-sans font-semibold hover:bg-red-700 transition-colors inline-flex items-center gap-2"><LogOut size={16} />Logout</button> */}
               </div>
             </div>
           </div>
@@ -524,7 +524,7 @@ const ClientDashboard = () => {
           </div>
         </div>
       </div>
-      <Footer />
+      {/* <Footer /> */}
     </>
   );
 };

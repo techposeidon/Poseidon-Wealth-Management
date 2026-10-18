@@ -106,9 +106,8 @@ const WaitingScreen = ({ requestId, email, onRejected }) => {
               { label: 'Account activation & login', done: false },
             ].map((step, i) => (
               <div key={i} className="flex items-center gap-3">
-                <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-all ${
-                  step.done ? 'bg-[#4D5324]' : step.active ? 'bg-yellow-400' : 'bg-[#191919]/10'
-                }`}>
+                <div className={`w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 transition-all ${step.done ? 'bg-[#4D5324]' : step.active ? 'bg-yellow-400' : 'bg-[#191919]/10'
+                  }`}>
                   {step.done ? (
                     <CheckCircle2 className="w-4 h-4 text-white" />
                   ) : step.active ? (
@@ -117,10 +116,9 @@ const WaitingScreen = ({ requestId, email, onRejected }) => {
                     <span className="text-[10px] font-bold text-[#191919]/40">{i + 1}</span>
                   )}
                 </div>
-                <span className={`font-sans text-sm ${
-                  step.done ? 'text-[#4D5324] font-semibold' :
-                  step.active ? 'text-yellow-700 font-semibold' : 'text-[#191919]/40'
-                }`}>{step.label}</span>
+                <span className={`font-sans text-sm ${step.done ? 'text-[#4D5324] font-semibold' :
+                    step.active ? 'text-yellow-700 font-semibold' : 'text-[#191919]/40'
+                  }`}>{step.label}</span>
               </div>
             ))}
           </div>
@@ -249,7 +247,7 @@ const ClientRegister = () => {
             setFormData({ email: submittedEmail, password: '', confirmPassword: '' });
           }}
         />
-        <Footer />
+        {/* <Footer /> */}
       </>
     );
   }
@@ -342,11 +340,10 @@ const ClientRegister = () => {
                           style={{ width: `${(passwordStrength / 4) * 100}%` }}
                         />
                       </div>
-                      <span className={`font-sans text-xs font-semibold ${
-                        passwordStrength <= 1 ? 'text-[#191919]/40' :
-                        passwordStrength === 2 ? 'text-yellow-600' :
-                        passwordStrength === 3 ? 'text-blue-600' : 'text-[#4D5324]'
-                      }`}>
+                      <span className={`font-sans text-xs font-semibold ${passwordStrength <= 1 ? 'text-[#191919]/40' :
+                          passwordStrength === 2 ? 'text-yellow-600' :
+                            passwordStrength === 3 ? 'text-blue-600' : 'text-[#4D5324]'
+                        }`}>
                         {getStrengthText()}
                       </span>
                     </div>
@@ -397,9 +394,8 @@ const ClientRegister = () => {
                   </button>
                 </div>
                 {formData.confirmPassword && (
-                  <p className={`font-sans text-xs mt-1 flex items-center gap-1 ${
-                    formData.password === formData.confirmPassword ? 'text-[#4D5324]' : 'text-red-500'
-                  }`}>
+                  <p className={`font-sans text-xs mt-1 flex items-center gap-1 ${formData.password === formData.confirmPassword ? 'text-[#4D5324]' : 'text-red-500'
+                    }`}>
                     {formData.password === formData.confirmPassword ? (
                       <CheckCircle2 size={12} />
                     ) : (
@@ -445,7 +441,7 @@ const ClientRegister = () => {
           </div>
         </div>
       </div>
-      <Footer />
+      {/* <Footer /> */}
     </>
   );
 };

@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api'; // Use the api instance instead of raw axios
-import Navbar from '../components/Layout/Navbar';
-import Footer from '../components/Layout/Footer';
+import api from '../services/api';
+
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -15,6 +16,16 @@ const AdminLogin = () => {
     password: ''
   });
 
+  const location = useLocation();
+
+  useEffect(() => {
+    console.log('AdminLogin mounted:', location.pathname);
+
+    return () => {
+      console.log('AdminLogin unmounted');
+    };
+  }, [location.pathname]);
+  console.log("inside adminlogin", location.pathname);
   const handleChange = (e) => {
     setCredentials({
       ...credentials,
@@ -64,7 +75,7 @@ const AdminLogin = () => {
 
   return (
     <>
-      <Navbar />
+      {/* <Navbar /> */}
       <div className="min-h-screen bg-gray-50 pt-20 pb-12 flex items-center justify-center">
         <div className="container-custom max-w-md mx-auto px-4">
           <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
@@ -143,7 +154,7 @@ const AdminLogin = () => {
           </div>
         </div>
       </div>
-      <Footer />
+      {/* <Footer /> */}
     </>
   );
 };

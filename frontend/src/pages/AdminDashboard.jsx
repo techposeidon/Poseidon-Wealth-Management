@@ -46,6 +46,8 @@ import {
 
 const ML_API_URL = import.meta.env.VITE_ML_API_URL || 'https://poseidon-ml-syu2.onrender.com';
 
+
+
 // Risk profile color mapping
 const riskColors = {
   'Conservative': 'bg-blue-100 text-blue-800 border-blue-200',
@@ -83,14 +85,14 @@ const calculateRiskCapacity = (client) => {
   const passiveToTotal = totalIncome > 0 ? passiveIncome / totalIncome : 0;
   const debtBurden = totalIncome > 0 ? 1 - (netDebtYearly / totalIncome) : 1;
   const solvencyCushion = (netDebtYearly * 5) > 0 ? netWorth / (netDebtYearly * 5) : (netWorth > 0 ? 10 : 0);
-  
-  const compositeScore = 
+
+  const compositeScore =
     (weight1 * Math.min(liquidToNetWorth, 1)) +
     (weight2 * passiveToTotal) +
     (weight3 * Math.max(debtBurden, 0)) +
     (weight4 * Math.min(solvencyCushion / 10, 1));
 
-  const survivalRunway = (annualLivingExpenses - passiveIncome) > 0 
+  const survivalRunway = (annualLivingExpenses - passiveIncome) > 0
     ? liquidAssets / (annualLivingExpenses - passiveIncome)
     : (liquidAssets > 0 ? 99 : 0);
 
@@ -229,7 +231,7 @@ const RegistrationRequestsModal = ({ requests, onClose, onApprove, onReject }) =
                       {actionLoading[req.id] === 'approving' ? (
                         <><Loader2 size={13} className="animate-spin" /> Approving...</>
                       ) : (
-                        <><CheckCircle2 size={13} /> Approve</>  
+                        <><CheckCircle2 size={13} /> Approve</>
                       )}
                     </button>
                     <button
@@ -367,7 +369,7 @@ const AdminDashboard = () => {
 
   const fetchPredictionForClient = async (client) => {
     setPredictingClients(prev => ({ ...prev, [client.id]: true }));
-    
+
     try {
       const predictionData = {
         age: Number(client.age) || 30,
@@ -396,7 +398,7 @@ const AdminDashboard = () => {
       });
 
       const result = await response.json();
-      
+
       if (result.success && result.prediction) {
         setClientPredictions(prev => ({
           ...prev,
@@ -454,7 +456,7 @@ const AdminDashboard = () => {
       toast.error('No clients to export!');
       return;
     }
-    
+
     try {
       setIsExportingCSV(true);
       const blob = await exportClientsCSV();
@@ -672,7 +674,7 @@ const AdminDashboard = () => {
                 const riskColor = prediction ? (riskColors[prediction.prediction] || 'bg-gray-100 text-gray-800 border-gray-200') : '';
                 const isCorporate = client.clientType === 'Corporate';
                 const riskCapacity = client.status === 'Active' && !isCorporate ? calculateRiskCapacity(client) : null;
-                
+
                 return (
                   <div key={client.id} className="bg-white rounded-2xl shadow-sm border border-[#191919]/5 overflow-hidden hover:shadow-md transition-all hover:border-[#4D5324]/20">
                     <div className="p-6">
@@ -703,7 +705,7 @@ const AdminDashboard = () => {
                       <div className="space-y-1.5 font-sans text-sm">
                         <p><span className="text-[#191919]/40">Email:</span> <span className="text-[#191919]">{client.email}</span></p>
                         <p><span className="text-[#191919]/40">Phone:</span> <span className="text-[#191919]">{client.phone}</span></p>
-                        
+
                         {/* RETAIL ONLY - ML Risk Profile */}
                         {client.status === 'Active' && !isCorporate && (
                           <div className="mt-3 pt-3 border-t border-[#191919]/10">
@@ -760,14 +762,14 @@ const AdminDashboard = () => {
                           {client.status === 'Pending' && (
                             <button onClick={(e) => { e.stopPropagation(); handleApprove(client.id, client.name); }} className="text-xs px-3 py-1.5 bg-[#4D5324] text-white rounded-lg font-sans font-semibold hover:bg-[#3d421e] transition-all">Approve</button>
                           )}
-                          
+
                           {/* CORPORATE - Download Report Button */}
                           {isCorporate && client.status === 'Active' && (
                             <button onClick={(e) => { e.stopPropagation(); handleDownloadCorporatePDF(client); }} className="text-xs px-3 py-1.5 bg-blue-600 text-white rounded-lg font-sans font-semibold hover:bg-blue-700 transition-all inline-flex items-center gap-1">
                               <Download size={12} /> Report
                             </button>
                           )}
-                          
+
                           <button onClick={() => navigate(`/client/${client.id}`)} className="text-xs px-3 py-1.5 bg-[#F6F6F2] text-[#191919] rounded-lg font-sans font-semibold hover:bg-[#191919]/10 transition-all inline-flex items-center gap-1">
                             View <ChevronRight size={12} />
                           </button>

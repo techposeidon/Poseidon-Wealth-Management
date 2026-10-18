@@ -2302,7 +2302,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
           <Loader2 className="w-12 h-12 text-[#4D5324] animate-spin" />
         </div>
 
-        <Footer />
+        {/* <Footer /> */}
       </>
     );
   }
@@ -16621,7 +16621,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         </div>
       </div>
 
-      <Footer />
+      {/* <Footer /> */}
     </>
   );
 };

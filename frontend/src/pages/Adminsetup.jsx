@@ -3,13 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { completeAdminSetup } from '../services/api';
-import { 
-  Mail, 
-  Lock, 
-  Eye, 
-  EyeOff, 
-  ShieldCheck, 
-  CheckCircle2, 
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  CheckCircle2,
   XCircle,
   Loader2,
   ArrowRight
@@ -33,17 +33,17 @@ const Adminsetup = () => {
       navigate('/login');
       return;
     }
-    
+
     if (user.setupComplete === true) {
       toast.info('Setup already completed. Redirecting to dashboard...');
       navigate('/dashboard');
       return;
     }
-    
+
     if (user.email && !form.newEmail) {
       setForm(prev => ({ ...prev, newEmail: user.email }));
     }
-    
+
     setSessionChecked(true);
   }, []);
 
@@ -108,26 +108,26 @@ const Adminsetup = () => {
 
     setLoading(true);
     try {
-      
+
       const response = await completeAdminSetup(form.newEmail, form.newPassword);
-      
+
       toast.success('Admin credentials updated successfully! Please login with your new credentials.');
-      
+
       // ✅ Clear ALL auth data and reset auth state
       localStorage.removeItem('adminUser');
       localStorage.removeItem('adminToken');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('clientUser');
       localStorage.removeItem('clientToken');
-      
+
       // ✅ Reset auth context state
       setUser(null);
       setIsAuthenticated(false);
-      
+
       // ✅ Navigate to login page
       navigate('/login');
     } catch (error) {
-      
+
       const message = error.response?.data?.message || 'Setup failed. Please try again.';
       toast.error(message);
 
@@ -228,16 +228,15 @@ const Adminsetup = () => {
                 <div className="mt-3">
                   <div className="flex items-center gap-3 mb-1">
                     <div className="flex-1 h-1.5 bg-[#191919]/10 rounded-full overflow-hidden">
-                      <div 
+                      <div
                         className={`h-full transition-all duration-300 ${getStrengthColor()}`}
                         style={{ width: `${(passwordStrength / 4) * 100}%` }}
                       />
                     </div>
-                    <span className={`font-sans text-xs font-semibold ${
-                      passwordStrength <= 1 ? 'text-[#191919]/40' : 
-                      passwordStrength === 2 ? 'text-yellow-600' :
-                      passwordStrength === 3 ? 'text-blue-600' : 'text-[#4D5324]'
-                    }`}>
+                    <span className={`font-sans text-xs font-semibold ${passwordStrength <= 1 ? 'text-[#191919]/40' :
+                        passwordStrength === 2 ? 'text-yellow-600' :
+                          passwordStrength === 3 ? 'text-blue-600' : 'text-[#4D5324]'
+                      }`}>
                       {getStrengthText()}
                     </span>
                   </div>
@@ -273,9 +272,8 @@ const Adminsetup = () => {
                 </button>
               </div>
               {form.confirmPassword && (
-                <p className={`font-sans text-xs mt-1 flex items-center gap-1 ${
-                  form.newPassword === form.confirmPassword ? 'text-[#4D5324]' : 'text-red-500'
-                }`}>
+                <p className={`font-sans text-xs mt-1 flex items-center gap-1 ${form.newPassword === form.confirmPassword ? 'text-[#4D5324]' : 'text-red-500'
+                  }`}>
                   {form.newPassword === form.confirmPassword ? (
                     <CheckCircle2 size={12} />
                   ) : (
