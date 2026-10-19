@@ -27,18 +27,22 @@ const ResetPassword = () => {
       toast.error('Passwords do not match');
       return;
     }
-
+    console.log("we are coming here in reset password ",)
     setLoading(true);
     try {
       await axios.post(`${API_URL}/api/auth/reset-password`, {
         token,
         newPassword: form.newPassword,
       });
+      console.log("we are coming here in reset password after successfully reset")
 
       toast.success('Password reset successful! Please log in.');
-      navigate('/admin-login');
+      navigate('/client-login');
     } catch (error) {
+      console.log("error when i try to reset in reset password file", error);
+      console.log("error when i try to reset in reset password file", error.response?.data);
       const message = error.response?.data?.message || 'Failed to reset password. The link may have expired.';
+      console.log(message);
       toast.error(message);
     } finally {
       setLoading(false);
@@ -95,7 +99,12 @@ const ResetPassword = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-primary-light text-primary-dark font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full h-12 mt-2 rounded-lg bg-[#4D5324] 
+              text-white text-sm font-semibold flex items-center justify-center 
+              gap-2 hover:bg-[#3D421E] focus:outline-none focus:ring-2 
+              focus:ring-[#4D5324]/30 focus:ring-offset-2 transition-all 
+              disabled:opacity-60 disabled:cursor-not-allowed"
+            //className="w-full bg-primary-light text-primary-dark font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? 'Resetting...' : 'Reset Password'}
             </button>

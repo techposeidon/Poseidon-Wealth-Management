@@ -465,7 +465,7 @@ function clientRowToAdminDTO(row) {
   };
 }
 
-// ============ CORPORATE RATIO CALCULATIONS ============
+
 // ============ CORPORATE RATIO CALCULATIONS ============
 function calculateCorporateRatios(corporateFinancialData) {
   if (!corporateFinancialData || Object.keys(corporateFinancialData).length === 0) {
@@ -722,116 +722,40 @@ app.get('/health', (req, res) => {
 });
 
 // ============ ADMIN AUTH ROUTES ============
-// app.post('/api/auth/register', async (req, res) => {
-//   try {
-//     const { name, email, password } = req.body;
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
 
-//     if (!name || !name.trim()) return res.status(400).json({ message: 'Name is required' });
-//     if (!email || !email.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)) {
-//       return res.status(400).json({ message: 'Invalid email format' });
-//     }
-//     if (!password || password.length < 8) return res.status(400).json({ message: 'Password must be at least 8 characters' });
-//     if (!/[A-Z]/.test(password)) return res.status(400).json({ message: 'Password must contain at least one uppercase letter' });
-//     if (!/[0-9]/.test(password)) return res.status(400).json({ message: 'Password must contain at least one number' });
-//     if (!/[!@#$%^&*]/.test(password)) return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
+    if (!name || !name.trim()) return res.status(400).json({ message: 'Name is required' });
+    if (!email || !email.match(/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/)) {
+      return res.status(400).json({ message: 'Invalid email format' });
+    }
+    if (!password || password.length < 8) return res.status(400).json({ message: 'Password must be at least 8 characters' });
+    if (!/[A-Z]/.test(password)) return res.status(400).json({ message: 'Password must contain at least one uppercase letter' });
+    if (!/[0-9]/.test(password)) return res.status(400).json({ message: 'Password must contain at least one number' });
+    if (!/[!@#$%^&*]/.test(password)) return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
 
-//     const existing = await pool.query('SELECT * FROM users WHERE email = $1', [email.toLowerCase()]);
-//     if (existing.rows.length > 0) return res.status(400).json({ message: 'Email already registered' });
+    const existing = await pool.query('SELECT * FROM users WHERE email = $1', [email.toLowerCase()]);
+    if (existing.rows.length > 0) return res.status(400).json({ message: 'Email already registered' });
 
-//     const hashedPassword = await bcrypt.hash(password, 12);
-//     const id = randomUUID();
-//     await pool.query(
-//       'INSERT INTO users (id, name, email, password, role) VALUES ($1, $2, $3, $4, $5)',
-//       [id, name.trim(), email.toLowerCase(), hashedPassword, 'client']
-//     );
+    const hashedPassword = await bcrypt.hash(password, 12);
+    const id = randomUUID();
+    await pool.query(
+      'INSERT INTO users (id, name, email, password, role) VALUES ($1, $2, $3, $4, $5)',
+      [id, name.trim(), email.toLowerCase(), hashedPassword, 'client']
+    );
 
-//     logActivity(id, 'REGISTER', { email: email.toLowerCase() }, req);
+    logActivity(id, 'REGISTER', { email: email.toLowerCase() }, req);
 
-//     res.status(201).json({
-//       message: 'User registered successfully',
-//       user: { id, name: name.trim(), email: email.toLowerCase(), role: 'client' }
-//     });
-//   } catch (error) {
-//     console.error('Registration error:', error);
-//     res.status(500).json({ message: 'Server error during registration' });
-//   }
-// });
-
-
-// app.post('/api/auth/forgot-password', async (req, res) => {
-//   const genericResponse = {
-//     message:
-//       'If an account with that email exists, a password reset link has been sent.'
-//   };
-
-//   try {
-//     const email = req.body.email?.trim().toLowerCase();
-
-//     if (!email) {
-//       return res.status(400).json({
-//         message: 'Email is required'
-//       });
-//     }
-
-//     // Find the account in the admin/users table
-//     const result = await pool.query(
-//       `SELECT id, name, email, role, isActive
-//        FROM users
-//        WHERE LOWER(email) = $1`,
-//       [email]
-//     );
-
-//     // IMPORTANT: rows[0], not rows
-//     const user = result.rows[0];
-//     console.log("the user is", user);
-//     // Do not reveal whether an email exists
-//     if (!user || !user.isactive) {
-//       return res.json(genericResponse);
-//     }
-
-//     // Generate a secure, random reset token
-//     const resetToken = crypto.randomBytes(32).toString('hex');
-
-//     const resetTokenExpiry = new Date(
-//       Date.now() + 30 * 60 * 1000
-//     ).toISOString();
-
-//     await pool.query(
-//       `UPDATE users
-//        SET resetToken = $1,
-//            resetTokenExpiry = $2,
-//            updatedAt = NOW()
-//        WHERE id = $3`,
-//       [resetToken, resetTokenExpiry, user.id]
-//     );
-
-//     const resetBaseUrl =
-//       process.env.RESET_PASSWORD_URL_BASE ||
-//       'https://www.planposeidon.com/reset-password';
-
-//     const resetUrl =
-//       `${resetBaseUrl}?token=${encodeURIComponent(resetToken)}`;
-
-//     // Send the email
-//     await sendPasswordResetEmail(user.email, resetUrl);
-
-//     await logActivity(
-//       user.id,
-//       'FORGOT_PASSWORD_REQUEST',
-//       { email: user.email },
-//       req
-//     );
-
-//     return res.json(genericResponse);
-
-//   } catch (error) {
-//     console.error('Forgot password error:', error.message);
-
-//     return res.status(500).json({
-//       message: 'Unable to process the password reset request right now.'
-//     });
-//   }
-// });  
+    res.status(201).json({
+      message: 'User registered successfully',
+      user: { id, name: name.trim(), email: email.toLowerCase(), role: 'client' }
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ message: 'Server error during registration' });
+  }
+});
 
 app.post('/api/auth/forgot-password', async (req, res) => {
   const genericResponse = {
@@ -890,30 +814,32 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       ]
     );
 
-    const baseUrl =
-      process.env.RESET_PASSWORD_URL_BASE ||
-      'https://your-frontend-domain.vercel.app/reset-password';
+    // const baseUrl =
+    //   process.env.RESET_PASSWORD_URL_BASE ||
+    //   'https://your-frontend-domain.vercel.app/reset-password';
+
+    const baseUrl = 'http://localhost:5173/reset-password';
 
     const resetUrl =
       `${baseUrl}?token=${encodeURIComponent(resetToken)}`;
 
     try {
       await sendPasswordResetEmail(client.email, resetUrl);
-
+      console.log("Reset URL sent to client:", resetUrl, client.email);
       logActivity(
         client.id,
         'CLIENT_FORGOT_PASSWORD_REQUEST',
         { email: client.email },
         req
       );
+
+      console.log("now after  here ");
     } catch (emailError) {
       console.error(
         'Client password reset email failed:',
         emailError.message
       );
 
-      // Do not report that an email was sent if delivery failed.
-      // The public response remains generic.
       return res.status(500).json({
         message:
           'Unable to process the password reset request right now. Please try again later.'
@@ -929,9 +855,6 @@ app.post('/api/auth/forgot-password', async (req, res) => {
     });
   }
 });
-
-
-
 
 
 app.post('/api/auth/login', async (req, res) => {
@@ -1093,53 +1016,140 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 });
 
 
-
-
-
-
-
 app.post('/api/auth/reset-password', async (req, res) => {
   try {
     const { token, newPassword } = req.body;
 
     if (!token || !newPassword) {
-      return res.status(400).json({ message: 'Token and new password are required' });
+      return res.status(400).json({
+        message: 'Token and new password are required'
+      });
     }
 
     if (newPassword.length < 8) {
-      return res.status(400).json({ message: 'Password must be at least 8 characters' });
+      return res.status(400).json({
+        message: 'Password must be at least 8 characters'
+      });
     }
+
     if (!/[A-Z]/.test(newPassword)) {
-      return res.status(400).json({ message: 'Password must contain at least one uppercase letter' });
+      return res.status(400).json({
+        message: 'Password must contain at least one uppercase letter'
+      });
     }
+
     if (!/[0-9]/.test(newPassword)) {
-      return res.status(400).json({ message: 'Password must contain at least one number' });
+      return res.status(400).json({
+        message: 'Password must contain at least one number'
+      });
     }
+
     if (!/[!@#$%^&*]/.test(newPassword)) {
-      return res.status(400).json({ message: 'Password must contain at least one special character (!@#$%^&*)' });
+      return res.status(400).json({
+        message: 'Password must contain at least one special character'
+      });
     }
 
-    const result = await pool.query('SELECT * FROM users WHERE resetToken = $1', [token]);
-    const user = result.rows[0];
+    // 1. Search the users table first.
+    const userResult = await pool.query(
+      `SELECT *,
+              resettokenexpiry AS reset_token_expiry
+       FROM public.users
+       WHERE resettoken = $1`,
+      [token]
+    );
 
-    if (!user || !user.resettokenexpiry || new Date(user.resettokenexpiry) < new Date()) {
-      return res.status(400).json({ message: 'This reset link is invalid or has expired. Please request a new one.' });
+    let account = null;
+    let accountType = null;
+
+    if (userResult.rows.length > 0) {
+      account = userResult.rows[0];
+      accountType = 'user';
+    } else {
+      // 2. If not found, search the clients table.
+      const clientResult = await pool.query(
+        `SELECT *,
+                "resetTokenExpiry" AS reset_token_expiry
+         FROM public.clients
+         WHERE "resetToken" = $1`,
+        [token]
+      );
+
+      if (clientResult.rows.length > 0) {
+        account = clientResult.rows[0];
+        accountType = 'client';
+      }
+    }
+
+    console.log('Reset password lookup:', {
+      accountFound: Boolean(account),
+      accountType,
+      hasExpiry: Boolean(account?.reset_token_expiry),
+      expiry: account?.reset_token_expiry ?? null
+    });
+
+    if (!account || !account.reset_token_expiry) {
+      return res.status(400).json({
+        message: 'This reset link is invalid or has expired. Please request a new one.'
+      });
+    }
+
+    const expiry = new Date(account.reset_token_expiry);
+
+    if (
+      Number.isNaN(expiry.getTime()) ||
+      expiry.getTime() <= Date.now()
+    ) {
+      return res.status(400).json({
+        message: 'This reset link is invalid or has expired. Please request a new one.'
+      });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
-    await pool.query(
-      'UPDATE users SET password = $1, resetToken = NULL, resetTokenExpiry = NULL, loginAttempts = 0, lockUntil = NULL, updatedAt = NOW() WHERE id = $2',
-      [hashedPassword, user.id]
-    );
 
-    await pool.query('UPDATE users SET refreshToken = NULL, refreshTokenExpiry = NULL, updatedAt = NOW() WHERE id = $1', [user.id]);
+    // 3. Update the correct account and invalidate the reset link.
+    if (accountType === 'user') {
+      await pool.query(
+        `UPDATE public.users
+         SET password = $1,
+             resettoken = NULL,
+             resettokenexpiry = NULL,
+             loginattempts = 0,
+             lockuntil = NULL,
+             refreshtoken = NULL,
+             refreshtokenexpiry = NULL,
+             updatedat = NOW()
+         WHERE id = $2`,
+        [hashedPassword, account.id]
+      );
 
-    logActivity(user.id, 'PASSWORD_RESET_COMPLETED', { email: user.email }, req);
+      logActivity(
+        account.id,
+        'PASSWORD_RESET_COMPLETED',
+        { email: account.email },
+        req
+      );
+    } else {
+      await pool.query(
+        `UPDATE public.clients
+         SET password = $1,
+             "resetToken" = NULL,
+             "resetTokenExpiry" = NULL
+         WHERE id = $2`,
+        [hashedPassword, account.id]
+      );
+    }
 
-    res.json({ message: 'Password reset successful. Please log in with your new password.' });
+    return res.json({
+      message: 'Password reset successful. Please log in with your new password.'
+    });
+
   } catch (error) {
     console.error('Reset password error:', error);
-    res.status(500).json({ message: 'Server error' });
+
+    return res.status(500).json({
+      message: 'Server error while resetting password'
+    });
   }
 });
 
@@ -1389,61 +1399,6 @@ app.get('/api/admin/registration-requests', verifyToken, verifyAdmin, async (req
 });
 
 // POST approve a registration request (admin only)
-// app.post('/api/admin/registration-requests/:id/approve', verifyToken, verifyAdmin, async (req, res) => {
-//   try {
-//     const reqResult = await pool.query(
-//       'SELECT * FROM registration_requests WHERE id = $1',
-//       [req.params.id]
-//     );
-//     const regReq = reqResult.rows[0];
-
-//     if (!regReq) {
-//       return res.status(404).json({ success: false, message: 'Registration request not found' });
-//     }
-//     if (regReq.status !== 'pending') {
-//       return res.status(400).json({ success: false, message: `Request is already ${regReq.status}` });
-//     }
-
-//     // Find the client record
-//     const clientResult = await pool.query(
-//       'SELECT * FROM clients WHERE email = $1',
-//       [regReq.email]
-//     );
-//     const client = clientResult.rows[0];
-
-//     if (!client) {
-//       // Mark as rejected since client doesn't exist
-//       await pool.query(
-//         `UPDATE registration_requests SET status = 'rejected', rejection_reason = $1, updated_at = NOW(), admin_id = $2 WHERE id = $3`,
-//         ['Client account not found', req.user.id, req.params.id]
-//       );
-//       return res.status(404).json({ success: false, message: 'Client account not found for this email' });
-//     }
-
-//     // Apply the hashed password and set status to Registered
-//     await pool.query(
-//       `UPDATE clients SET password = $1, status = 'Registered', registeredAt = NOW() WHERE id = $2`,
-//       [regReq.password_hash, client.id]
-//     );
-
-//     // Mark registration request as approved
-//     await pool.query(
-//       `UPDATE registration_requests SET status = 'approved', updated_at = NOW(), admin_id = $1 WHERE id = $2`,
-//       [req.user.id, req.params.id]
-//     );
-
-//     logActivity(req.user.id, 'APPROVE_REGISTRATION_REQUEST', {
-//       requestId: req.params.id, clientEmail: regReq.email
-//     }, req);
-
-//     res.json({ success: true, message: 'Registration approved. Client can now login.' });
-//   } catch (error) {
-//     console.error('Approve registration request error:', error);
-//     res.status(500).json({ success: false, message: 'Server error' });
-//   }
-// });
-
-
 app.post(
   '/api/admin/registration-requests/:id/approve',
   verifyToken,
@@ -1641,38 +1596,6 @@ app.post(
 );
 
 // POST reject a registration request (admin only)
-// app.post('/api/admin/registration-requests/:id/reject', verifyToken, verifyAdmin, async (req, res) => {
-//   try {
-//     const { reason } = req.body;
-//     const reqResult = await pool.query(
-//       'SELECT * FROM registration_requests WHERE id = $1',
-//       [req.params.id]
-//     );
-//     const regReq = reqResult.rows[0];
-
-//     if (!regReq) {
-//       return res.status(404).json({ success: false, message: 'Registration request not found' });
-//     }
-//     if (regReq.status !== 'pending') {
-//       return res.status(400).json({ success: false, message: `Request is already ${regReq.status}` });
-//     }
-
-//     await pool.query(
-//       `UPDATE registration_requests SET status = 'rejected', rejection_reason = $1, updated_at = NOW(), admin_id = $2 WHERE id = $3`,
-//       [reason || 'Rejected by admin', req.user.id, req.params.id]
-//     );
-
-//     logActivity(req.user.id, 'REJECT_REGISTRATION_REQUEST', {
-//       requestId: req.params.id, clientEmail: regReq.email, reason
-//     }, req);
-
-//     res.json({ success: true, message: 'Registration request rejected.' });
-//   } catch (error) {
-//     console.error('Reject registration request error:', error);
-//     res.status(500).json({ success: false, message: 'Server error' });
-//   }
-// });
-
 
 app.post(
   '/api/admin/registration-requests/:id/reject',
@@ -2042,30 +1965,6 @@ app.post('/api/client-auth/request-registration', async (req, res) => {
 });
 
 // GET polling endpoint — client checks their registration request status
-// app.get('/api/client-auth/registration-status/:requestId', async (req, res) => {
-//   try {
-//     const result = await pool.query(
-//       'SELECT id, email, status, rejection_reason, created_at FROM registration_requests WHERE id = $1',
-//       [req.params.requestId]
-//     );
-//     const regReq = result.rows[0];
-
-//     if (!regReq) {
-//       return res.status(404).json({ message: 'Registration request not found' });
-//     }
-
-//     res.json({
-//       success: true,
-//       status: regReq.status,
-//       rejectionReason: regReq.rejection_reason,
-//       email: regReq.email,
-//       createdAt: regReq.created_at
-//     });
-//   } catch (error) {
-//     console.error('Registration status check error:', error);
-//     res.status(500).json({ message: 'Server error' });
-//   }
-// });
 
 app.get(
   '/api/client-auth/registration-status/:id',
@@ -2608,7 +2507,6 @@ app.get('/api/clients/all', verifyToken, verifyAdmin, sessionTimeout, async (req
     res.status(500).json({ success: false, message: 'Server error' });
   }
 });
-
 
 
 

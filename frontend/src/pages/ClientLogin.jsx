@@ -138,6 +138,7 @@ const ClientLogin = () => {
 
                 <Link
                   to="/forgot-password"
+                  state={{ from: "/client-login" }}
                   className="text-xs sm:text-sm font-medium text-[#4D5324] hover:text-[#353A19] hover:underline underline-offset-4 transition-colors"
                 >
                   Forgot password?
@@ -183,7 +184,11 @@ const ClientLogin = () => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-12 mt-2 rounded-lg bg-[#4D5324] text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-[#3D421E] focus:outline-none focus:ring-2 focus:ring-[#4D5324]/30 focus:ring-offset-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full h-12 mt-2 rounded-lg bg-[#4D5324] 
+              text-white text-sm font-semibold flex items-center justify-center 
+              gap-2 hover:bg-[#3D421E] focus:outline-none focus:ring-2 
+              focus:ring-[#4D5324]/30 focus:ring-offset-2 transition-all 
+              disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <>
