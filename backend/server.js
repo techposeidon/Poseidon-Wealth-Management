@@ -859,7 +859,10 @@ app.post('/api/auth/forgot-password', async (req, res) => {
 
 app.post('/api/auth/login', async (req, res) => {
   try {
+
+    console.log("we coming in the login route");
     const { email, password } = req.body;
+
     if (!email || !password) return res.status(400).json({ message: 'Email and password are required' });
 
     const result = await pool.query('SELECT * FROM users WHERE email = $1', [email.toLowerCase()]);
@@ -2099,6 +2102,7 @@ app.post('/api/client-auth/register', async (req, res) => {
 
 app.post('/api/client-auth/login', async (req, res) => {
   try {
+    console.log("we are inclient server login page");
     const { email, password } = req.body;
     console.log("login is from this ", email);
     // ----------------------------------------

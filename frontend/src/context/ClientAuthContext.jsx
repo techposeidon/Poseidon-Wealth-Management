@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { 
-  clientLogin as apiClientLogin, 
+import {
+  clientLogin as apiClientLogin,
   clientLogout as apiClientLogout,
   getClientProfile,
   clientRegister as apiClientRegister
@@ -77,7 +77,7 @@ export const ClientAuthProvider = ({ children }) => {
   const clientLogin = async (email, password) => {
     try {
       const data = await apiClientLogin(email, password);
-      
+      console.log("we are here in context", data);
       if (data && data.user) {
         localStorage.setItem('clientUser', JSON.stringify(data.user));
         setClient(data.user);
