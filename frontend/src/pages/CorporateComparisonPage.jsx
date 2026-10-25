@@ -9,6 +9,8 @@ import {
 
 const COMPARISON_API_URL = import.meta.env.VITE_COMPARISON_API_URL || "https://corporate-project.onrender.com";
 
+
+
 const CorporateComparisonPage = () => {
   const navigate = useNavigate();
   const [companyAName, setCompanyAName] = useState('');
@@ -38,17 +40,20 @@ const CorporateComparisonPage = () => {
       formData.append('file_a', fileA);
       formData.append('file_b', fileB);
 
+      console.log(`Comparison ${COMPARISON_API_URL}`);
       const response = await fetch(`${COMPARISON_API_URL}/client/compare`, {
         method: 'POST',
         body: formData,
       });
-
+      console.log("before if");
       if (!response.ok) {
+        console.log("the respo", response);
         const errorText = await response.text();
         throw new Error(errorText || 'Comparison failed');
       }
 
       const data = await response.json();
+      console.log("the response from comparison api", data)
       setResult(data.data);
       toast.success('Comparison completed!');
     } catch (err) {
@@ -71,7 +76,7 @@ const CorporateComparisonPage = () => {
 
   return (
     <>
-      <Navbar />
+      {/* <Navbar /> */}
       <div className="min-h-screen bg-[#F6F6F2] pt-28 pb-12">
         <div className="container-custom max-w-6xl mx-auto px-4">
           {/* Header */}
@@ -222,7 +227,7 @@ const CorporateComparisonPage = () => {
           )}
         </div>
       </div>
-      <Footer />
+
     </>
   );
 };

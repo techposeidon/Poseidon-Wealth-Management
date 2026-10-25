@@ -9,7 +9,7 @@ const UnifiedLogin = () => {
   const navigate = useNavigate();
   const { adminLogin, isAuthenticated: isAdminAuth, user: adminUser } = useAuth();
   const { clientLogin, isAuthenticated: isClientAuth } = useClientAuth();
-  
+
   const [loginMode, setLoginMode] = useState('admin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,7 +27,7 @@ const UnifiedLogin = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!email || !password) {
       toast.error('Please fill in all fields');
       return;
@@ -37,7 +37,7 @@ const UnifiedLogin = () => {
     try {
       if (loginMode === 'admin') {
         const response = await adminLogin(email, password);
-        
+
         if (response && response.user) {
           if (response.user.setupComplete === false) {
             // ✅ Use setTimeout to ensure state updates complete before navigation
@@ -52,7 +52,7 @@ const UnifiedLogin = () => {
         }
       } else {
         const response = await clientLogin(email, password);
-        
+
         if (response && response.user) {
           setTimeout(() => {
             navigate('/client-dashboard', { replace: true });
@@ -88,22 +88,20 @@ const UnifiedLogin = () => {
         <div className="bg-white rounded-lg shadow-sm border border-neutral-200 p-1 flex mb-6">
           <button
             onClick={() => setLoginMode('admin')}
-            className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${
-              loginMode === 'admin'
+            className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${loginMode === 'admin'
                 ? 'bg-[#4D5324] text-white shadow-sm'
                 : 'text-neutral-600 hover:text-[#191919] hover:bg-neutral-50'
-            }`}
+              }`}
           >
             <User size={16} />
             Admin
           </button>
           <button
             onClick={() => setLoginMode('client')}
-            className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${
-              loginMode === 'client'
-                ? 'bg-[#4D5324] text-white shadow-sm'
-                : 'text-neutral-600 hover:text-[#191919] hover:bg-neutral-50'
-            }`}
+            className={`flex-1 py-2.5 px-4 rounded-md text-sm font-medium transition-all flex items-center justify-center gap-2 ${loginMode === 'client'
+              ? 'bg-[#4D5324] text-white shadow-sm'
+              : 'text-neutral-600 hover:text-[#191919] hover:bg-neutral-50'
+              }`}
           >
             <Users size={16} />
             Client

@@ -109,7 +109,7 @@ const TryNowPage = () => {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [activeTab, setActiveTab] = useState('retail');
-  
+
   // Retail form
   const [retailForm, setRetailForm] = useState({
     name: '',
@@ -207,15 +207,15 @@ const TryNowPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (activeTab === 'retail') {
       if (!validateRetailForm()) return;
-      
+
       setLoading(true);
       try {
         const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
         const response = await axios.post(`${API_URL}/api/leads/submit`, retailForm);
-        
+
         if (response.data.success) {
           setSubmitted(true);
           toast.success('✅ Thank you! We will contact you shortly to schedule a consultation.');
@@ -237,12 +237,12 @@ const TryNowPage = () => {
     } else {
       // Corporate
       if (!validateCorporateForm()) return;
-      
+
       setLoading(true);
       try {
         const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
         const response = await axios.post(`${API_URL}/api/leads/submit-corporate`, corporateForm);
-        
+
         if (response.data.success) {
           setSubmitted(true);
           toast.success('✅ Thank you! We will contact you shortly.');
@@ -344,29 +344,27 @@ const TryNowPage = () => {
               <p className="font-sans text-[#191919]/60 mt-2">
                 Share your contact details and our experts will reach out to you
               </p>
-              
+
               {/* Toggle */}
               <div className="flex justify-center mt-6">
                 <div className="bg-[#F6F6F2] rounded-full p-1.5 flex gap-2 border border-[#191919]/10">
                   <button
                     type="button"
                     onClick={() => setActiveTab('retail')}
-                    className={`px-6 py-2.5 rounded-full font-sans font-semibold text-sm transition-all ${
-                      activeTab === 'retail'
+                    className={`px-6 py-2.5 rounded-full font-sans font-semibold text-sm transition-all ${activeTab === 'retail'
                         ? 'bg-[#4D5324] text-white shadow-lg'
                         : 'text-[#191919]/60 hover:text-[#191919]'
-                    }`}
+                      }`}
                   >
                     Retail
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveTab('corporate')}
-                    className={`px-6 py-2.5 rounded-full font-sans font-semibold text-sm transition-all ${
-                      activeTab === 'corporate'
+                    className={`px-6 py-2.5 rounded-full font-sans font-semibold text-sm transition-all ${activeTab === 'corporate'
                         ? 'bg-[#4D5324] text-white shadow-lg'
                         : 'text-[#191919]/60 hover:text-[#191919]'
-                    }`}
+                      }`}
                   >
                     Corporate
                   </button>
@@ -678,7 +676,7 @@ const TryNowPage = () => {
                     required
                   />
                   <label htmlFor="privacy" className="font-sans text-sm text-[#191919]/60">
-                    I confirm that the information provided is accurate and I agree to the 
+                    I confirm that the information provided is accurate and I agree to the
                     <a href="/privacy" className="text-[#4D5324] font-medium hover:underline ml-1">Privacy Policy</a>
                     . My data will be encrypted and kept confidential.
                   </label>
@@ -721,7 +719,7 @@ const TryNowPage = () => {
           </div>
         </div>
       </div>
-      <Footer />
+
     </>
   );
 };

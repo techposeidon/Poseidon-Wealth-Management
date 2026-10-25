@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api'; // Use the api instance instead of raw axios
-import Navbar from '../components/Layout/Navbar';
-import Footer from '../components/Layout/Footer';
+import api from '../services/api';
+
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -15,6 +16,16 @@ const AdminLogin = () => {
     password: ''
   });
 
+  const location = useLocation();
+
+  useEffect(() => {
+    console.log('AdminLogin mounted:', location.pathname);
+
+    return () => {
+      console.log('AdminLogin unmounted');
+    };
+  }, [location.pathname]);
+  console.log("inside adminlogin", location.pathname);
   const handleChange = (e) => {
     setCredentials({
       ...credentials,
@@ -64,7 +75,7 @@ const AdminLogin = () => {
 
   return (
     <>
-      <Navbar />
+      {/* <Navbar /> */}
       <div className="min-h-screen bg-gray-50 pt-20 pb-12 flex items-center justify-center">
         <div className="container-custom max-w-md mx-auto px-4">
           <div className="bg-white rounded-2xl shadow-xl p-8 md:p-10">
@@ -112,7 +123,9 @@ const AdminLogin = () => {
                   required
                 />
                 <div className="text-right mt-2">
-                  <Link to="/forgot-password" className="text-xs font-medium text-primary-dark hover:underline">
+                  <Link to="/forgot-password"
+                    state={{ from: "/admin-login" }}
+                    className="text-xs font-medium text-primary-dark hover:underline">
                     Forgot password?
                   </Link>
                 </div>
@@ -121,7 +134,12 @@ const AdminLogin = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-primary-light text-primary-dark font-bold py-3 px-6 rounded-lg hover:shadow-lg transition-all duration-300 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full h-12 mt-2 rounded-lg bg-[#4D5324] 
+              text-white text-sm font-semibold flex items-center justify-center 
+              gap-2 hover:bg-[#3D421E] focus:outline-none focus:ring-2 
+              focus:ring-[#4D5324]/30 focus:ring-offset-2 transition-all 
+              disabled:opacity-60 disabled:cursor-not-allowed"
+
               >
                 {loading ? (
                   <span className="flex items-center justify-center gap-2">
@@ -143,7 +161,7 @@ const AdminLogin = () => {
           </div>
         </div>
       </div>
-      <Footer />
+      {/* <Footer /> */}
     </>
   );
 };
