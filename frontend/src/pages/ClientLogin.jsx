@@ -40,7 +40,7 @@ const ClientLogin = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("we are here in client login page");
+    console.log("we are here in clienitlogin page");
     if (!formData.email.trim() || !formData.password) {
       toast.error('Please enter your email and password.');
       return;

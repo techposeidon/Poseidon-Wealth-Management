@@ -764,6 +764,8 @@ app.post('/api/auth/forgot-password', async (req, res) => {
   };
 
   try {
+
+    console.log("the request is coming here line 768");
     const email = String(req.body.email || '')
       .trim()
       .toLowerCase();
@@ -1023,6 +1025,8 @@ app.post('/api/auth/reset-password', async (req, res) => {
   try {
     const { token, newPassword } = req.body;
 
+    console.log("the request is comming in rest password", token, newPassword);
+
     if (!token || !newPassword) {
       return res.status(400).json({
         message: 'Token and new password are required'
@@ -1052,7 +1056,7 @@ app.post('/api/auth/reset-password', async (req, res) => {
         message: 'Password must contain at least one special character'
       });
     }
-
+    console.log("we are entering here in rest password");
     // 1. Search the users table first.
     const userResult = await pool.query(
       `SELECT *,
