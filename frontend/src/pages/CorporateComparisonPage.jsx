@@ -6,8 +6,12 @@ import { toast } from 'react-hot-toast';
 import {
   ArrowLeft, Upload, FileSpreadsheet, Loader2, TrendingUp, BarChart3, CheckCircle2, XCircle
 } from 'lucide-react';
+import {
+  SUPPORTED_EXTENSIONS, validateComparisonFile, compareCompanies, collectVisualizations
+} from '../services/comparisonApi';
 
-const COMPARISON_API_URL = import.meta.env.VITE_COMPARISON_API_URL || "https://corporate-project.onrender.com";
+// Served by comparison_service/ (uvicorn comparison_server:app --port 8002); set VITE_COMPARISON_API_URL for deployments.
+const COMPARISON_API_URL = import.meta.env.VITE_COMPARISON_API_URL || "http://localhost:8002";
 
 
 
@@ -28,33 +32,22 @@ const CorporateComparisonPage = () => {
       return;
     }
 
+    const fileError = validateComparisonFile(fileA, 'Company A') || validateComparisonFile(fileB, 'Company B');
+    if (fileError) {
+      setError(fileError);
+      toast.error(fileError);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setResult(null);
 
     try {
-      const formData = new FormData();
-      if (companyAName.trim()) formData.append('company_a_name', companyAName.trim());
-      if (companyBName.trim()) formData.append('company_b_name', companyBName.trim());
-      if (year.trim()) formData.append('requested_year', year.trim());
-      formData.append('file_a', fileA);
-      formData.append('file_b', fileB);
-
-      console.log(`Comparison ${COMPARISON_API_URL}`);
-      const response = await fetch(`${COMPARISON_API_URL}/client/compare`, {
-        method: 'POST',
-        body: formData,
+      const data = await compareCompanies(COMPARISON_API_URL, {
+        fileA, fileB, companyAName, companyBName, year,
       });
-      console.log("before if");
-      if (!response.ok) {
-        console.log("the respo", response);
-        const errorText = await response.text();
-        throw new Error(errorText || 'Comparison failed');
-      }
-
-      const data = await response.json();
-      console.log("the response from comparison api", data)
-      setResult(data.data);
+      setResult(data);
       toast.success('Comparison completed!');
     } catch (err) {
       console.error('Comparison error:', err);
@@ -73,6 +66,8 @@ const CorporateComparisonPage = () => {
     }
     return `${(n * 100).toFixed(2)}%`;
   };
+
+  const visualizations = result ? collectVisualizations(result.visualizations, COMPARISON_API_URL) : [];
 
   return (
     <>
@@ -113,20 +108,20 @@ const CorporateComparisonPage = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
               <div className="border-2 border-dashed border-[#191919]/20 rounded-xl p-6 text-center hover:border-[#4D5324]/40 transition-colors">
-                <input type="file" id="fileA" accept=".xlsx,.xlsm,.xltx,.xltm ,.csv" onChange={(e) => setFileA(e.target.files[0])} className="hidden" />
+                <input type="file" id="fileA" accept={SUPPORTED_EXTENSIONS.join(',')} onChange={(e) => setFileA(e.target.files[0])} className="hidden" />
                 <label htmlFor="fileA" className="cursor-pointer">
                   <FileSpreadsheet size={40} className="mx-auto text-[#4D5324]/60 mb-3" />
                   <p className="font-sans font-semibold text-sm text-[#191919]">{fileA ? fileA.name : 'Upload Company A Excel'}</p>
-                  <p className="text-xs text-[#191919]/40 mt-1">.xlsx, .xlsm, .xltx, .xltm , .csv</p>
+                  <p className="text-xs text-[#191919]/40 mt-1">{SUPPORTED_EXTENSIONS.join(', ')}</p>
                 </label>
               </div>
 
               <div className="border-2 border-dashed border-[#191919]/20 rounded-xl p-6 text-center hover:border-[#4D5324]/40 transition-colors">
-                <input type="file" id="fileB" accept=".xlsx,.xlsm,.xltx,.xltm,.csv" onChange={(e) => setFileB(e.target.files[0])} className="hidden" />
+                <input type="file" id="fileB" accept={SUPPORTED_EXTENSIONS.join(',')} onChange={(e) => setFileB(e.target.files[0])} className="hidden" />
                 <label htmlFor="fileB" className="cursor-pointer">
                   <FileSpreadsheet size={40} className="mx-auto text-[#4D5324]/60 mb-3" />
                   <p className="font-sans font-semibold text-sm text-[#191919]">{fileB ? fileB.name : 'Upload Company B Excel'}</p>
-                  <p className="text-xs text-[#191919]/40 mt-1">.xlsx, .xlsm, .xltx, .xltm , .csv </p>
+                  <p className="text-xs text-[#191919]/40 mt-1">{SUPPORTED_EXTENSIONS.join(', ')}</p>
                 </label>
               </div>
             </div>
@@ -193,7 +188,7 @@ const CorporateComparisonPage = () => {
                     <tbody>
                       {result.comparison.metrics.map((metric, idx) => (
                         <tr key={idx} className="border-t">
-                          <td className="px-4 py-2 text-sm font-semibold">{metric.metric}</td>
+                          <td className="px-4 py-2 text-sm font-semibold">{metric.label || metric.metric}</td>
                           <td className="px-4 py-2 text-sm">{formatValue(metric.company_a_value, metric.metric)}</td>
                           <td className="px-4 py-2 text-sm">{formatValue(metric.company_b_value, metric.metric)}</td>
                           <td className="px-4 py-2 text-sm">{formatValue(metric.difference_a_minus_b, metric.metric)}</td>
@@ -207,19 +202,28 @@ const CorporateComparisonPage = () => {
                 </div>
               </div>
 
+              {/* Data notes (ratios that could not be calculated, and why) */}
+              {result.comparison.warnings?.length > 0 && (
+                <div className="bg-white rounded-2xl shadow-sm border p-6">
+                  <h3 className="font-serif text-lg mb-2">Data Notes</h3>
+                  <ul className="list-disc pl-5 space-y-1 text-sm text-[#191919]/70">
+                    {result.comparison.warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {/* Visualizations */}
-              {result.visualizations && Object.keys(result.visualizations).length > 0 && (
+              {visualizations.length > 0 && (
                 <div className="bg-white rounded-2xl shadow-sm border p-6">
                   <h3 className="font-serif text-lg mb-4">Visual Analysis</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {Object.entries(result.visualizations).map(([key, imagePath]) => {
-                      if (!imagePath || typeof imagePath !== 'string') return null;
-                      return (
-                        <div key={key} className="border rounded-xl p-4">
-                          <img src={`${COMPARISON_API_URL}${imagePath}`} alt={key} className="w-full h-auto rounded-lg" />
-                        </div>
-                      );
-                    })}
+                    {visualizations.map(({ key, src }) => (
+                      <div key={key} className="border rounded-xl p-4">
+                        <img src={src} alt={key} className="w-full h-auto rounded-lg" />
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
