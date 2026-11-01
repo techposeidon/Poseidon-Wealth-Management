@@ -10,8 +10,9 @@ import {
   SUPPORTED_EXTENSIONS, validateComparisonFile, compareCompanies, collectVisualizations
 } from '../services/comparisonApi';
 
-// Served by comparison_service/ (uvicorn comparison_server:app --port 8002); set VITE_COMPARISON_API_URL for deployments.
-const COMPARISON_API_URL = import.meta.env.VITE_COMPARISON_API_URL || "http://localhost:8002";
+// Served by comparison_service/ (deployed on Render). For local development run
+// `uvicorn comparison_server:app --port 8002` and set VITE_COMPARISON_API_URL=http://localhost:8002.
+const COMPARISON_API_URL = import.meta.env.VITE_COMPARISON_API_URL || "https://poseidon-wealth-management.onrender.com";
 
 
 

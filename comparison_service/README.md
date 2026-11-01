@@ -15,8 +15,8 @@ pip install -r requirements.txt
 uvicorn comparison_server:app --port 8002
 ```
 
-The frontend calls `http://localhost:8002` by default. To point it elsewhere, set
-`VITE_COMPARISON_API_URL` before starting or building the frontend.
+The frontend calls the deployed service (`https://poseidon-wealth-management.onrender.com`) by default.
+To use a local copy, set `VITE_COMPARISON_API_URL=http://localhost:8002` before starting the frontend.
 
 Try it with the files in `samples/` (synthetic figures, not real company data).
 
@@ -74,8 +74,9 @@ python -m pytest -q
 
 Create a Python web service with root directory `comparison_service`, build command
 `pip install -r requirements.txt` and start command
-`uvicorn comparison_server:app --host 0.0.0.0 --port $PORT`. Then set
-`VITE_COMPARISON_API_URL` to its URL in the frontend's (Vercel) environment and redeploy the frontend.
+`uvicorn comparison_server:app --host 0.0.0.0 --port $PORT`. If its URL differs from the default in
+`frontend/src/pages/CorporateComparisonPage.jsx`, set `VITE_COMPARISON_API_URL` to it in the frontend's
+(Vercel) environment and redeploy the frontend.
 Allowed browser origins are listed in `comparison_server.py`.
 
 The pinned requirements install from prebuilt wheels on Python 3.11 to 3.14 (tested on 3.11 and 3.14;
