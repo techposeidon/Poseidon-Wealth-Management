@@ -77,3 +77,7 @@ Create a Python web service with root directory `comparison_service`, build comm
 `uvicorn comparison_server:app --host 0.0.0.0 --port $PORT`. Then set
 `VITE_COMPARISON_API_URL` to its URL in the frontend's (Vercel) environment and redeploy the frontend.
 Allowed browser origins are listed in `comparison_server.py`.
+
+The pinned requirements install from prebuilt wheels on Python 3.11 to 3.14 (tested on 3.11 and 3.14;
+Render's default for new services is 3.14). `.python-version` asks for 3.14; to pin an exact version
+instead, set the `PYTHON_VERSION` environment variable on the service (e.g. `3.14.8`).
