@@ -262,4 +262,15 @@ export const rejectRegistrationRequest = async (id, reason) => {
   return response.data;
 };
 
+// ✅ Financial ratio comparison of two Excel reports (admin only).
+// The multipart header stops axios from converting the FormData to JSON (the instance default);
+// the browser then sets the multipart boundary itself.
+export const compareCompanies = async (formData) => {
+  const response = await api.post('/admin/comparison/compare', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000,
+  });
+  return response.data;
+};
+
 export default api;

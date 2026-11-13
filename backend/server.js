@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { randomUUID } = require('crypto');
 const nodemailer = require('nodemailer');
+const comparisonRoutes = require('./routes/comparison');
 require('dotenv').config();
 
 const app = express();
@@ -2751,6 +2752,9 @@ app.get('/api/clients/export/csv', verifyToken, verifyAdmin, sessionTimeout, asy
     res.status(500).json({ success: false, message: 'Error generating CSV export' });
   }
 });
+
+// ============ FINANCIAL RATIO COMPARISON ============
+app.use('/api/admin/comparison', verifyToken, verifyAdmin, sessionTimeout, comparisonRoutes);
 
 // ============ ERROR HANDLING ============
 app.use((req, res) => {
