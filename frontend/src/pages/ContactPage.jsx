@@ -83,7 +83,7 @@ const serviceTypes = ['Private Equity', 'Strategy & Consulting', 'M&A'];
 
 const ContactPage = () => {
   const [activeTab, setActiveTab] = useState('retail');
-  
+
   // Retail form state
   const [retailForm, setRetailForm] = useState({
     name: '', email: '', phone: '', message: ''
@@ -159,21 +159,19 @@ const ContactPage = () => {
             <div className="bg-gray-100 rounded-full p-1.5 flex gap-2">
               <button
                 onClick={() => setActiveTab('retail')}
-                className={`px-8 py-3 rounded-full font-semibold text-sm transition-all ${
-                  activeTab === 'retail'
+                className={`px-8 py-3 rounded-full font-semibold text-sm transition-all ${activeTab === 'retail'
                     ? 'bg-primary-dark text-white shadow-lg'
                     : 'text-gray-600 hover:text-primary-dark'
-                }`}
+                  }`}
               >
                 Retail
               </button>
               <button
                 onClick={() => setActiveTab('corporate')}
-                className={`px-8 py-3 rounded-full font-semibold text-sm transition-all ${
-                  activeTab === 'corporate'
+                className={`px-8 py-3 rounded-full font-semibold text-sm transition-all ${activeTab === 'corporate'
                     ? 'bg-primary-dark text-white shadow-lg'
                     : 'text-gray-600 hover:text-primary-dark'
-                }`}
+                  }`}
               >
                 Corporate
               </button>
@@ -387,7 +385,7 @@ const ContactPage = () => {
                         ))}
                       </select>
                     </div>
-                    {/* 11. Type of Service */}
+
                     <div>
                       <select
                         name="serviceType"
