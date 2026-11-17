@@ -78,24 +78,44 @@ api.interceptors.response.use(
 
         // Retry the original request
         return api(originalRequest);
-      } catch (refreshError) {
+      }
+      //   catch (refreshError) {
+      //     processQueue(refreshError);
+
+      //     // If refresh fails, clear local data and redirect to login
+      //     localStorage.removeItem('adminUser');
+      //     localStorage.removeItem('adminToken');
+      //     localStorage.removeItem('refreshToken');
+      //     localStorage.removeItem('clientUser');
+      //     localStorage.removeItem('clientToken');
+
+      //     // Only redirect if not already on login page
+      //     if (window.location.pathname !== '/client-login' &&
+      //       window.location.pathname !== '/admin-login') {
+      //       window.location.href = '/';
+      //     }
+
+      //     return Promise.reject(refreshError);
+
+
+      // } 
+
+      catch (refreshError) {
         processQueue(refreshError);
 
-        // If refresh fails, clear local data and redirect to login
-        localStorage.removeItem('adminUser');
-        localStorage.removeItem('adminToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('clientUser');
-        localStorage.removeItem('clientToken');
+        console.warn(
+          'Session refresh failed. User is not authenticated.'
+        );
 
-        // Only redirect if not already on login page
-        if (window.location.pathname !== '/client-login' &&
-          window.location.pathname !== '/admin-login') {
-          window.location.href = '/';
-        }
+        // Do not reload the browser.
+        // Do not force navigation to the homepage.
+        // Let the AuthContext handle the unauthenticated state.
 
         return Promise.reject(refreshError);
-      } finally {
+      }
+
+
+      finally {
         isRefreshing = false;
       }
     }
