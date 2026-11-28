@@ -143,8 +143,10 @@ export const generateCorporateClientCSV = (client) => {
     // DOWNLOAD
     // ============================================================
 
-    const filename =
-        'corporate_client_financial_report.csv';
+    // const filename =
+    //     'corporate_client_financial_report.csv';
+
+    const filename = `${client.name}.csv`;
 
 
     downloadCSV(

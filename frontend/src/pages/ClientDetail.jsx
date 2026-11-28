@@ -142,7 +142,7 @@ const ClientDetail = () => {
     try {
 
       if (client.clientType === 'Corporate') {
-
+        console.log("the client corporate info is ", client);
         generateCorporateClientCSV(client);
 
         toast.success(

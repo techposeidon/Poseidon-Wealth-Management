@@ -8,7 +8,7 @@ import { compareCompanies } from '../services/api';
 import { NormalizedComparisonChart, PerformanceDifferenceChart } from '../components/Comparison/ComparisonCharts';
 import { COMPANY_COLORS } from '../components/Comparison/chartColors';
 
-const ACCEPTED_EXTENSIONS = ['.xlsx', '.xlsm', '.xltx', '.xltm'];
+const ACCEPTED_EXTENSIONS = ['.xlsx', '.xlsm', '.xltx', '.xltm', '.csv', '.xls'];
 const MAX_FILE_MB = 10;
 
 const fileProblem = (file) => {
@@ -73,9 +73,8 @@ const ReportUpload = ({ side, file, onSelect, onClear, disabled }) => {
 
   return (
     <div
-      className={`relative border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
-        dragging ? 'border-[#4D5324] bg-[#4D5324]/5' : file ? 'border-[#4D5324]/40 bg-[#4D5324]/[0.03]' : 'border-[#191919]/20 hover:border-[#4D5324]/40'
-      }`}
+      className={`relative border-2 border-dashed rounded-xl p-6 text-center transition-colors ${dragging ? 'border-[#4D5324] bg-[#4D5324]/5' : file ? 'border-[#4D5324]/40 bg-[#4D5324]/[0.03]' : 'border-[#191919]/20 hover:border-[#4D5324]/40'
+        }`}
       onDragOver={(e) => { e.preventDefault(); if (!disabled) setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => {

@@ -2079,8 +2079,8 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
         ["other", "Other"],
         ["depreciation", "Depreciation"],
         ["interest", "Interest"],
-        ["currentTax", "Current Tax"],
-        ["deferredTax", "Deferred Tax"]
+        // ["currentTax", "Current Tax"],
+        //["deferredTax", "Deferred Tax"]
       ];
 
 
@@ -6672,7 +6672,16 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
               MAIN CARD
           ====================================================== */}
 
-          <div className="bg-white rounded-2xl shadow-sm p-4 md:p-6">
+          {/* <div className="bg-white rounded-2xl shadow-sm p-4 md:p-6"> */}
+
+          <div className="
+  bg-white rounded-2xl shadow-sm p-4 md:p-6
+  [&_input]:!text-2xl
+  [&_select]:!text-2xl
+  [&_textarea]:!text-2xl
+">
+
+
 
             {/* ====================================================
                 STEP 1
