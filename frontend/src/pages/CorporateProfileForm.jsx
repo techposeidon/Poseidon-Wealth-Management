@@ -383,10 +383,29 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
     formData.corporateFinancialData?.drivers?.waccPeers || [];
 
 
+  const isCompleteWaccPeer = (peer) => {
+    return [
+      peer?.name,
+      peer?.region,
+      peer?.debt,
+      peer?.equity,
+      peer?.taxRate,
+      peer?.leveredBeta
+    ].every(
+      (value) =>
+        value !== undefined &&
+        value !== null &&
+        String(value).trim() !== ""
+    );
+  };
+
+
+
   // Average Unlevered Beta from WACC Peer Comparison
   const getAverageUnleveredBeta = () => {
 
     const values = getWaccPeers()
+      .filter(isCompleteWaccPeer)
       .map((peer) => {
 
         const debt = Number(peer.debt);
@@ -1782,92 +1801,145 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       // WACC PEER VALIDATION
       // ==========================================================
 
+      // for (let i = 0; i < waccPeers.length; i++) {
+
+      //   const peer = waccPeers[i];
+
+
+      //   // NAME
+      //   if (!peer.name?.trim()) {
+
+      //     toast.error(
+      //       `WACC Peer ${i + 1}: Name is required`
+      //     );
+
+      //     return false;
+      //   }
+
+
+      //   // REGION
+      //   if (!peer.region?.trim()) {
+
+      //     toast.error(
+      //       `WACC Peer ${i + 1}: Region is required`
+      //     );
+
+      //     return false;
+      //   }
+
+
+      //   // DEBT
+      //   if (
+      //     peer.debt === "" ||
+      //     peer.debt === undefined ||
+      //     peer.debt === null
+      //   ) {
+
+      //     toast.error(
+      //       `WACC Peer ${i + 1}: Debt is required`
+      //     );
+
+      //     return false;
+      //   }
+
+
+      //   // EQUITY
+      //   if (
+      //     peer.equity === "" ||
+      //     peer.equity === undefined ||
+      //     peer.equity === null
+      //   ) {
+
+      //     toast.error(
+      //       `WACC Peer ${i + 1}: Equity is required`
+      //     );
+
+      //     return false;
+      //   }
+
+
+      //   // AVERAGE TAX RATE
+      //   if (
+      //     peer.taxRate === "" ||
+      //     peer.taxRate === undefined ||
+      //     peer.taxRate === null
+      //   ) {
+
+      //     toast.error(
+      //       `WACC Peer ${i + 1}: Average Tax Rate is required`
+      //     );
+
+      //     return false;
+      //   }
+
+
+      //   // LEVERED BETA
+      //   if (
+      //     peer.leveredBeta === "" ||
+      //     peer.leveredBeta === undefined ||
+      //     peer.leveredBeta === null
+      //   ) {
+
+      //     toast.error(
+      //       `WACC Peer ${i + 1}: Levered Beta is required`
+      //     );
+
+      //     return false;
+      //   }
+      // }
+
+
+      // ==========================================================
+      // WACC PEER VALIDATION
+      // ==========================================================
+
+      const peerFields = [
+        ["name", "Name"],
+        ["region", "Region"],
+        ["debt", "Debt"],
+        ["equity", "Equity"],
+        ["taxRate", "Average Tax Rate"],
+        ["leveredBeta", "Levered Beta"]
+      ];
+
       for (let i = 0; i < waccPeers.length; i++) {
 
         const peer = waccPeers[i];
 
+        // Check whether this row contains any user input
+        const hasAnyValue = peerFields.some(([field]) => {
+          const value = peer?.[field];
 
-        // NAME
-        if (!peer.name?.trim()) {
+          return value !== undefined &&
+            value !== null &&
+            String(value).trim() !== "";
+        });
 
-          toast.error(
-            `WACC Peer ${i + 1}: Name is required`
-          );
-
-          return false;
+        // Rows 2–5 can remain completely empty
+        if (i > 0 && !hasAnyValue) {
+          continue;
         }
 
+        // Row 1 is mandatory.
+        // Any optional row that has been started must also be completed.
+        for (const [field, label] of peerFields) {
 
-        // REGION
-        if (!peer.region?.trim()) {
+          const value = peer?.[field];
 
-          toast.error(
-            `WACC Peer ${i + 1}: Region is required`
-          );
+          if (
+            value === undefined ||
+            value === null ||
+            String(value).trim() === ""
+          ) {
+            toast.error(
+              `WACC Peer ${i + 1}: ${label} is required`
+            );
 
-          return false;
-        }
-
-
-        // DEBT
-        if (
-          peer.debt === "" ||
-          peer.debt === undefined ||
-          peer.debt === null
-        ) {
-
-          toast.error(
-            `WACC Peer ${i + 1}: Debt is required`
-          );
-
-          return false;
-        }
-
-
-        // EQUITY
-        if (
-          peer.equity === "" ||
-          peer.equity === undefined ||
-          peer.equity === null
-        ) {
-
-          toast.error(
-            `WACC Peer ${i + 1}: Equity is required`
-          );
-
-          return false;
-        }
-
-
-        // AVERAGE TAX RATE
-        if (
-          peer.taxRate === "" ||
-          peer.taxRate === undefined ||
-          peer.taxRate === null
-        ) {
-
-          toast.error(
-            `WACC Peer ${i + 1}: Average Tax Rate is required`
-          );
-
-          return false;
-        }
-
-
-        // LEVERED BETA
-        if (
-          peer.leveredBeta === "" ||
-          peer.leveredBeta === undefined ||
-          peer.leveredBeta === null
-        ) {
-
-          toast.error(
-            `WACC Peer ${i + 1}: Levered Beta is required`
-          );
-
-          return false;
+            return false;
+          }
         }
       }
+
 
 
       // ==========================================================
@@ -6652,10 +6724,10 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                         });
                       }}
                       className={`flex items-center gap-2 px-3 py-2 rounded-full cursor-pointer transition-all duration-200 hover:opacity-80 ${step === s.num
-                          ? 'bg-[#4D5324] text-white'
-                          : step > s.num
-                            ? 'bg-[#4D5324]/10 text-[#4D5324]'
-                            : 'bg-white text-[#191919]/40'
+                        ? 'bg-[#4D5324] text-white'
+                        : step > s.num
+                          ? 'bg-[#4D5324]/10 text-[#4D5324]'
+                          : 'bg-white text-[#191919]/40'
                         }`}
                     >
                       <StepIcon size={14} />
@@ -7573,7 +7645,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
 
                         {/* AVERAGE */}
-
+                        {/* 
                         <tr className="border-t-2 border-[#4D5324]">
 
                           <td colSpan={4} />
@@ -7681,12 +7753,132 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                           </td>
 
+                        </tr> */}
+
+
+                        {/* AVERAGE */}
+
+                        <tr className="border-t-2 border-[#4D5324]">
+
+                          <td colSpan={4} />
+
+                          <td className="px-2 py-2 text-sm font-bold">
+                            Average
+                          </td>
+
+                          {/* Average Debt / Equity */}
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .filter(isCompleteWaccPeer)
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    return equity !== 0
+                                      ? (debt / equity) * 100
+                                      : null;
+
+                                  })
+                                  .filter((v) => v !== null);
+
+                              return values.length
+                                ? `${(
+                                  values.reduce(
+                                    (a, b) => a + b,
+                                    0
+                                  ) / values.length
+                                ).toFixed(2)}%`
+                                : "—";
+
+                            })()}
+                          </td>
+
+                          {/* Average Debt / Capital */}
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .filter(isCompleteWaccPeer)
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    return debt + equity !== 0
+                                      ? (
+                                        debt /
+                                        (debt + equity)
+                                      ) * 100
+                                      : null;
+
+                                  })
+                                  .filter((v) => v !== null);
+
+                              return values.length
+                                ? `${(
+                                  values.reduce(
+                                    (a, b) => a + b,
+                                    0
+                                  ) / values.length
+                                ).toFixed(2)}%`
+                                : "—";
+
+                            })()}
+                          </td>
+
+                          {/* Average Levered Beta */}
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .filter(isCompleteWaccPeer)
+                                  .map((p) =>
+                                    Number(p.leveredBeta)
+                                  )
+                                  .filter(
+                                    (v) => Number.isFinite(v)
+                                  );
+
+                              return values.length
+                                ? (
+                                  values.reduce(
+                                    (a, b) => a + b,
+                                    0
+                                  ) / values.length
+                                ).toFixed(2)
+                                : "—";
+
+                            })()}
+                          </td>
+
+                          {/* Average Unlevered Beta */}
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {getAverageUnleveredBeta() !== 0
+                              ? getAverageUnleveredBeta().toFixed(2)
+                              : "—"}
+
+                          </td>
+
                         </tr>
+
 
 
                         {/* MEDIAN */}
 
-                        <tr>
+                        {/* <tr>
 
                           <td colSpan={4} />
 
@@ -7868,7 +8060,199 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
                           </td>
 
+                        </tr> */}
+
+
+                        {/* MEDIAN */}
+
+                        <tr>
+
+                          <td colSpan={4} />
+
+                          <td className="px-2 py-2 text-sm font-bold">
+                            Median
+                          </td>
+
+                          {/* Median Debt / Equity */}
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .filter(isCompleteWaccPeer)
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    return equity !== 0
+                                      ? (debt / equity) * 100
+                                      : null;
+
+                                  })
+                                  .filter((v) => v !== null)
+                                  .sort((a, b) => a - b);
+
+                              if (!values.length) return "—";
+
+                              const mid =
+                                Math.floor(values.length / 2);
+
+                              return values.length % 2
+                                ? `${values[mid].toFixed(2)}%`
+                                : `${(
+                                  (
+                                    values[mid - 1] +
+                                    values[mid]
+                                  ) / 2
+                                ).toFixed(2)}%`;
+
+                            })()}
+
+                          </td>
+
+                          {/* Median Debt / Capital */}
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .filter(isCompleteWaccPeer)
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    return debt + equity !== 0
+                                      ? (
+                                        debt /
+                                        (debt + equity)
+                                      ) * 100
+                                      : null;
+
+                                  })
+                                  .filter((v) => v !== null)
+                                  .sort((a, b) => a - b);
+
+                              if (!values.length) return "—";
+
+                              const mid =
+                                Math.floor(values.length / 2);
+
+                              return values.length % 2
+                                ? `${values[mid].toFixed(2)}%`
+                                : `${(
+                                  (
+                                    values[mid - 1] +
+                                    values[mid]
+                                  ) / 2
+                                ).toFixed(2)}%`;
+
+                            })()}
+
+                          </td>
+
+                          {/* Median Levered Beta */}
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .filter(isCompleteWaccPeer)
+                                  .map((p) =>
+                                    Number(p.leveredBeta)
+                                  )
+                                  .filter(
+                                    (v) => Number.isFinite(v)
+                                  )
+                                  .sort((a, b) => a - b);
+
+                              if (!values.length) return "—";
+
+                              const mid =
+                                Math.floor(values.length / 2);
+
+                              return values.length % 2
+                                ? values[mid].toFixed(2)
+                                : (
+                                  (
+                                    values[mid - 1] +
+                                    values[mid]
+                                  ) / 2
+                                ).toFixed(2);
+
+                            })()}
+
+                          </td>
+
+                          {/* Median Unlevered Beta */}
+                          <td className="px-2 py-2 text-sm font-semibold text-center">
+
+                            {(() => {
+
+                              const values =
+                                getWaccPeers()
+                                  .filter(isCompleteWaccPeer)
+                                  .map((p) => {
+
+                                    const debt =
+                                      Number(p.debt) || 0;
+
+                                    const equity =
+                                      Number(p.equity) || 0;
+
+                                    const taxRate =
+                                      Number(p.taxRate) || 0;
+
+                                    const leveredBeta =
+                                      Number(p.leveredBeta) || 0;
+
+                                    if (equity === 0) {
+                                      return null;
+                                    }
+
+                                    return (
+                                      leveredBeta /
+                                      (
+                                        1 +
+                                        (1 - taxRate / 100) *
+                                        (debt / equity)
+                                      )
+                                    );
+
+                                  })
+                                  .filter((v) => v !== null)
+                                  .sort((a, b) => a - b);
+
+                              if (!values.length) return "—";
+
+                              const mid =
+                                Math.floor(values.length / 2);
+
+                              return values.length % 2
+                                ? values[mid].toFixed(2)
+                                : (
+                                  (
+                                    values[mid - 1] +
+                                    values[mid]
+                                  ) / 2
+                                ).toFixed(2);
+
+                            })()}
+
+                          </td>
+
                         </tr>
+
 
                       </tbody>
 
