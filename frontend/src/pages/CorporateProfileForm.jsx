@@ -2484,6 +2484,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   };
 
 
+
   // Get individual variable cost per unit
   const getVariableCostPerUnitByItem = (item, year) => {
     const yearIndex = ALL_MODEL_YEARS.indexOf(year);
@@ -2608,6 +2609,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
   };
 
 
+
   // Total fixed costs for a year
   const getFixedCostTotal = (year) => {
     const labor =
@@ -2646,6 +2648,13 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
       getFixedCostPerUnit('insurance', year)
     );
   };
+
+  console.log("FIXED COST PER UNIT DEBUG", {
+    labor: getFixedCostPerUnit("labor", "2023"),
+    utilities: getFixedCostPerUnit("utilities", "2023"),
+    insurance: getFixedCostPerUnit("insurance", "2023"),
+    subtotal: getFixedCostTotalPerUnit("2023")
+  });
 
 
   // step 5 helpers fucntions /
@@ -6589,7 +6598,7 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
 
           <div className="mb-6">
             <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-              {steps.map((s) => {
+              {/*    {steps.map((s) => {
                 const StepIcon = s.icon;
 
                 return (
@@ -6620,7 +6629,53 @@ const CorporateProfileForm = ({ mode = 'complete' }) => {
                     )}
                   </div>
                 );
+              })}     */}
+
+
+
+              {steps.map((s) => {
+                const StepIcon = s.icon;
+
+                return (
+                  <div
+                    key={s.num}
+                    className="flex items-center gap-2"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep(s.num);
+
+                        window.scrollTo({
+                          top: 0,
+                          behavior: 'smooth'
+                        });
+                      }}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-full cursor-pointer transition-all duration-200 hover:opacity-80 ${step === s.num
+                          ? 'bg-[#4D5324] text-white'
+                          : step > s.num
+                            ? 'bg-[#4D5324]/10 text-[#4D5324]'
+                            : 'bg-white text-[#191919]/40'
+                        }`}
+                    >
+                      <StepIcon size={14} />
+
+                      <span className="text-xs font-semibold hidden sm:inline">
+                        {s.label}
+                      </span>
+                    </button>
+
+                    {s.num < 6 && (
+                      <ChevronRight
+                        size={14}
+                        className="text-[#191919]/20"
+                      />
+                    )}
+                  </div>
+                );
               })}
+
+
             </div>
 
             <div className="h-1.5 bg-[#191919]/10 rounded-full">
