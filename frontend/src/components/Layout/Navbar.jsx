@@ -99,6 +99,18 @@ const Navbar = () => {
     setOpenDropdown((current) => current === dropdownName ? null : dropdownName)
   }
 
+
+  console.log("ADMIN AUTH:", isAdminAuth);
+  console.log("ADMIN USER:", adminUser);
+  console.log("CLIENT AUTH:", isClientAuth);
+  console.log("CLIENT USER:", client);
+  console.log("FINAL LOGIN STATUS:", isAdminAuth || isClientAuth);
+
+
+
+
+
+
   const handleLogout = async () => {
     if (isAdminAuth) {
       await adminLogout()

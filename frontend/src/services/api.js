@@ -45,6 +45,11 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    // Client authentication must not trigger admin token refresh.
+    if (originalRequest?.url?.startsWith('/client-auth/')) {
+      return Promise.reject(error);
+    }
+
     // ✅ If 401 and not already retried, try to refresh token
     if (error.response?.status === 401 && !originalRequest._retry) {
       // Don't try to refresh if it's a login or refresh request itself
